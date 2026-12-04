@@ -109,7 +109,7 @@ private:
   // カーソルに追従して自機位置・姿勢を更新する
   void UpdateBodyTransform_(const Vector3& cursorRayDir, float dodgeRollOffset, float deltaTime);
   // 照準点（カーソルレイ上）と発射基点から、3重レティクルのワールド座標を求める
-  void UpdateReticles_(const Vector3& cursorRayDir, const Vector3& muzzlePos);
+  void UpdateReticles_(const Vector3& cursorRayDir, const Vector3& muzzlePos, float aimDistance);
   // 弾・リボンの尾・ミサイルの発射位置（muzzle ボーンの今のワールド位置。無ければ自機中心）
   Vector3 GetMuzzlePosition_() const;
   void UpdateFire_(const PlayerInputState& in, const Vector3& muzzlePos);

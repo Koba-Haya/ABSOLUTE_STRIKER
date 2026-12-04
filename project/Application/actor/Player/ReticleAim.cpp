@@ -1,10 +1,60 @@
 #include "ReticleAim.h"
+#include "AbsoluteEngine/scene/ColliderComponent.h"
+#include "AbsoluteEngine/scene/GameObject.h"
+#include "AbsoluteEngine/scene/ISceneQuery.h"
 #include "AbsoluteEngine/scene/IScreenView.h"
+#include "Application/occlusion/OcclusionWorld.h"
+#include "LockOnTarget.h"
 #include "Method.h" // Multiply, Inverse
 #include "Application/ScreenSize.h"
+#include <algorithm>
 #include <cmath>
 
+namespace {
+// 当たり判定の外側にも持たせる、照準の余裕(カメラから見た角度。ラジアン)。
+// 角度で持つので、画面上の余裕は奥行きによらず同じになる(約 20 ピクセル)
+constexpr float kAimAssistAngle = 0.012f;
+
+// 対象の当たり判定の半径。球はその半径、箱はいちばん長い半幅を使う
+float TargetRadius(const AbsoluteEngine::ColliderComponent::Settings& settings) {
+  if (settings.type == AbsoluteEngine::ColliderComponent::Type::AABB) {
+    return (std::max)({settings.size.x, settings.size.y, settings.size.z});
+  }
+  return settings.radius;
+}
+} // namespace
+
 namespace ReticleAim {
+
+float AimDistance(const AbsoluteEngine::ISceneQuery& query, const Vector3& eye, const Vector3& rayDir,
+                  float defaultDistance, float minDistance, float maxDistance) {
+  float nearest = maxDistance;
+  bool found = false;
+
+  for (const auto& obj : query.Objects()) {
+    if (!obj || !LockOnTarget::IsTargetTag(obj->GetTag()) || !LockOnTarget::IsAlive(*obj)) continue;
+    const auto* collider = obj->GetComponent<AbsoluteEngine::ColliderComponent>();
+    if (!collider || !collider->GetShape()) continue;
+
+    // 対象の中心を、レイに沿った奥行きと、レイからの離れに分ける
+    const Vector3 center = collider->GetCollisionPlacement().center;
+    const Vector3 toTarget = {center.x - eye.x, center.y - eye.y, center.z - eye.z};
+    const float depth = toTarget.x * rayDir.x + toTarget.y * rayDir.y + toTarget.z * rayDir.z;
+    if (depth < minDistance || depth > nearest) continue;
+
+    const Vector3 offset = {toTarget.x - rayDir.x * depth, toTarget.y - rayDir.y * depth, toTarget.z - rayDir.z * depth};
+    const float reach = TargetRadius(collider->GetSettings()) + depth * kAimAssistAngle;
+    if (offset.x * offset.x + offset.y * offset.y + offset.z * offset.z > reach * reach) continue;
+
+    // 島の陰の対象には、照準を合わせない。距離の判定を通ったものだけに行い、問い合わせを減らす
+    if (OcclusionWorld::GetInstance().IsSegmentBlocked(eye, center, OccluderKind::kIsland)) continue;
+
+    nearest = depth;
+    found = true;
+  }
+
+  return found ? nearest : defaultDistance;
+}
 
 Vector3 CursorRayDirection(const AbsoluteEngine::IScreenView& screen, const Vector2& cursorPos) {
   // カーソルのスクリーン座標 → NDC
