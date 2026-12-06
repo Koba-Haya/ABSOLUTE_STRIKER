@@ -1,127 +1,95 @@
 #define NOMINMAX
 #include "GameHUD.h"
-#include "Camera.h"
-#include "Method.h"   // Multiply, Inverse, TransformPoint
+#include "AimPalette.h"
 #include "Application/ScreenSize.h"
-#include "graphics/pipeline/BlendMode.h" // BlendMode::Add
+#include "Camera.h"
+#include "Method.h" // Multiply, TransformPoint
 #include <algorithm>
-#include <cmath>
 
-// レティクルの見た目サイズ
-static constexpr float kNearSize =  80.0f; // 近：大（遠近法に合わせて手前を大きく）
-static constexpr float kMidSize  =  56.0f; // 中：中
-static constexpr float kFarSize  =  32.0f; // 遠：小（遠近法に合わせて奥を小さく）
+namespace {
+// 弧の画像。claude/tools/gen_reticle_textures.py で生成する
+constexpr const char *kLineName = "Reticle/glow_line";
 
-void GameHUD::Initialize() {
-    // -----------------------------------------------------------------------
-    // 3重レティクルの初期化（パンツァードラグーン風）
-    // 加算合成（BlendMode::Add）で描画することで背景に埋もれず発光して見える。
-    // 近 → 中 → 遠 の順にサイズと輝度を上げ、奥行き感を演出する。
-    // -----------------------------------------------------------------------
+constexpr float kDeltaTime = 1.0f / 60.0f; // シーンの固定の時間刻みと同じ
+constexpr float kTwoPi = 6.28318530718f;
+constexpr int kArcCount = 4;
+constexpr float kArcStep = kTwoPi / kArcCount;
 
-    // 近レティクル（距離 10）：細く小さい、半透明の水色
-    {
-        Sprite::CreateInfo info;
-        info.texturePath = "resources/app/Reticle/reticle.png";
-        info.size        = { kNearSize, kNearSize };
-        info.color       = { 0.5f, 0.8f, 1.0f, 0.6f }; // 薄い水色（控えめ）
-        reticleNear_ = std::make_unique<Sprite>();
-        reticleNear_->Initialize(info);
-        reticleNear_->SetBlendMode(BlendMode::Add); // 加算合成で発光感を出す
-    }
+// --- 手前の大きい輪 ---
+constexpr float kNearRadius = 28.0f;
+constexpr float kNearWidth = 12.0f;      // 描く幅(px。光の芯はこの 3 割)
+constexpr float kNearSweep = 1.1f;       // 弧 1 本の角度(ラジアン)
+constexpr float kNearStart = -2.05f;     // 1 本目の始まり(上の弧が真上に来る角度)
+// --- 奥の小さい輪 ---
+constexpr float kFarRadius = 12.0f;
+constexpr float kFarWidth = 10.0f;
+constexpr float kFarSweep = 0.9f;
+constexpr float kFarStart = -1.16f;      // 大きい輪の弧と、弧の中心が 45 度ずれる角度
 
-    // 中レティクル（距離 30）：明るい白、やや大きく
-    {
-        Sprite::CreateInfo info;
-        info.texturePath = "resources/app/Reticle/reticle.png";
-        info.size        = { kMidSize, kMidSize };
-        info.color       = { 1.0f, 1.0f, 1.0f, 0.85f }; // 明るい白
-        reticleMid_ = std::make_unique<Sprite>();
-        reticleMid_->Initialize(info);
-        reticleMid_->SetBlendMode(BlendMode::Add); // 加算合成
-    }
+// --- 敵に重なったとき ---
+constexpr float kOpenScale = 1.25f;      // 敵の見かけの半径に掛ける倍率
+constexpr float kOpenMargin = 8.0f;      // さらに足す余白(px)
+constexpr float kMinOpenRadius = 38.0f;  // 遠くの敵でも、開いたことが分かる下限
+constexpr float kMaxOpenRadius = 100.0f; // 近くの敵やボスで広がりすぎない上限
+constexpr float kTargetBlendSeconds = 0.1f;
 
-    // 遠レティクル（距離 60）：弾道の照準、最大・最も明るい黄緑で際立たせる
-    {
-        Sprite::CreateInfo info;
-        info.texturePath = "resources/app/Reticle/reticle.png";
-        info.size        = { kFarSize, kFarSize };
-        info.color       = { 0.2f, 1.0f, 0.4f, 1.0f }; // 鮮やかな黄緑（フル不透明）
-        reticleFar_ = std::make_unique<Sprite>();
-        reticleFar_->Initialize(info);
-        reticleFar_->SetBlendMode(BlendMode::Add); // 加算合成で最も明るく
-    }
+constexpr float kShotKickSeconds = 0.12f; // 撃った反動が戻るまでの時間
+constexpr float kShotKickScale = 0.18f;   // 反動で広がる割合
+constexpr float kRotationSpeed = 0.6f;    // 輪が回る速さ(ラジアン / 秒)。奥の輪は逆に回る
 
+float Mix(float a, float b, float t) { return a + (b - a) * t; }
+} // namespace
+
+void GameHUD::Initialize() { arcs_.Initialize(kLineName); }
+
+bool GameHUD::WorldToScreen_(Camera *camera, const Vector3 &worldPos, Vector2 &outScreen) const {
+  if (!camera) return false;
+  const Matrix4x4 vp = Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
+  const Vector3 ndc = TransformPoint(worldPos, vp);
+  // NDC の z が 0 から 1 の範囲外は、カメラの後ろか、描く範囲の外
+  if (ndc.z < 0.0f || ndc.z > 1.0f) return false;
+  outScreen.x = (ndc.x + 1.0f) * 0.5f * ScreenSize::kWidth;
+  outScreen.y = (1.0f - ndc.y) * 0.5f * ScreenSize::kHeight;
+  return true;
 }
 
-// -----------------------------------------------------------------------
-// ヘルパー：ワールド座標 → スクリーン座標
-// カメラ前方にある場合のみ true を返す。
-// -----------------------------------------------------------------------
-bool GameHUD::WorldToScreen(Camera* camera, const Vector3& worldPos, Vector2& outScreen) const {
-    if (!camera) return false;
-    Matrix4x4 vp = Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
-    Vector3 ndc = TransformPoint(worldPos, vp);
-    // NDC.z が 0〜1 の範囲外はカメラ後方またはクリップ外
-    if (ndc.z < 0.0f || ndc.z > 1.0f) return false;
-    outScreen.x = (ndc.x + 1.0f) * 0.5f * ScreenSize::kWidth;
-    outScreen.y = (1.0f - ndc.y) * 0.5f * ScreenSize::kHeight;
-    return true;
+void GameHUD::Update(Camera *camera, const ReticleState &state) {
+  aimVisible_ = WorldToScreen_(camera, state.aimWorldPos, aimScreen_);
+  guideVisible_ = WorldToScreen_(camera, state.guideWorldPos, guideScreen_);
+  lockingMode_ = state.lockingMode;
+
+  const bool onTarget = state.targetRadius > 0.0f;
+  if (onTarget) {
+    openRadius_ = std::clamp(state.targetRadius * kOpenScale + kOpenMargin, kMinOpenRadius, kMaxOpenRadius);
+  }
+  const float step = kDeltaTime / kTargetBlendSeconds;
+  targetBlend_ = std::clamp(targetBlend_ + (onTarget ? step : -step), 0.0f, 1.0f);
+
+  if (state.shotCount > lastShotCount_) shotKick_ = 1.0f;
+  lastShotCount_ = state.shotCount;
+  shotKick_ = std::max(0.0f, shotKick_ - kDeltaTime / kShotKickSeconds);
+
+  rotation_ += kRotationSpeed * kDeltaTime;
+  if (rotation_ > kTwoPi) rotation_ -= kTwoPi;
 }
 
-// -----------------------------------------------------------------------
-// Update
-// -----------------------------------------------------------------------
-void GameHUD::Update(bool isLockingMode,
-                     Camera* camera,
-                     const Vector3& nearWorldPos,
-                     const Vector3& midWorldPos,
-                     const Vector3& farWorldPos) {
-    isLockingMode_ = isLockingMode;
-
-    // -----------------------------------------------------------------------
-    // 3重レティクルのスクリーン座標を計算する
-    // -----------------------------------------------------------------------
-    reticleNearVisible_ = WorldToScreen(camera, nearWorldPos, reticleNearScreen_);
-    reticleMidVisible_  = WorldToScreen(camera, midWorldPos,  reticleMidScreen_);
-    reticleFarVisible_  = WorldToScreen(camera, farWorldPos,  reticleFarScreen_);
-
-    // --- 各スプライトの位置を更新（中心揃え） ---
-    if (reticleNearVisible_ && reticleNear_) {
-        reticleNear_->SetPosition({ reticleNearScreen_.x - kNearSize * 0.5f,
-                                    reticleNearScreen_.y - kNearSize * 0.5f, 0.0f });
-    }
-    if (reticleMidVisible_ && reticleMid_) {
-        reticleMid_->SetPosition({ reticleMidScreen_.x - kMidSize * 0.5f,
-                                   reticleMidScreen_.y - kMidSize * 0.5f, 0.0f });
-    }
-    if (reticleFarVisible_ && reticleFar_) {
-        reticleFar_->SetPosition({ reticleFarScreen_.x - kFarSize * 0.5f,
-                                   reticleFarScreen_.y - kFarSize * 0.5f, 0.0f });
-    }
-
-    // ロックオン時は遠レティクルを明るい黄色に切り替え（加算合成でより目立つ）
-    if (reticleFar_ && isLockingMode_) {
-        reticleFar_->SetColor({ 1.0f, 1.0f, 0.0f, 1.0f }); // 明るい黄色（ロックオン中）
-    } else if (reticleFar_) {
-        reticleFar_->SetColor({ 0.2f, 1.0f, 0.4f, 1.0f });
-    }
-}
-
-// -----------------------------------------------------------------------
-// Draw
-// -----------------------------------------------------------------------
 void GameHUD::Draw() {
-    // -----------------------------------------------------------------------
-    // 3重レティクルを奥から描画（遠→中→近の順で手前が上書き）
-    // -----------------------------------------------------------------------
-    if (reticleFarVisible_ && reticleFar_) {
-        reticleFar_->Draw();
-    }
-    if (reticleMidVisible_ && reticleMid_) {
-        reticleMid_->Draw();
-    }
-    if (reticleNearVisible_ && reticleNear_) {
-        reticleNear_->Draw();
-    }
+  // ロックオン中は、通常のレティクルを出さない(ロックオンの輪と取り違えないように)
+  if (lockingMode_ || !aimVisible_) return;
+
+  // 手前の輪: ふだんは弾道の途中の点。敵に重なると照準点へ寄り、敵の外側まで開く
+  const Vector2 guide = guideVisible_ ? guideScreen_ : aimScreen_;
+  const Vector2 nearCenter{Mix(guide.x, aimScreen_.x, targetBlend_), Mix(guide.y, aimScreen_.y, targetBlend_)};
+  const float nearRadius = Mix(kNearRadius, openRadius_, targetBlend_) * (1.0f + kShotKickScale * shotKick_);
+  for (int i = 0; i < kArcCount; ++i) {
+    arcs_.AddArc(nearCenter, nearRadius, kNearWidth, kNearStart + rotation_ + kArcStep * i, kNearSweep);
+  }
+  arcs_.Draw(AimPalette::kAim);
+
+  // 奥の輪: 敵に重なる間は消す(敵の体の上に重なるため)
+  if (targetBlend_ >= 1.0f) return;
+  for (int i = 0; i < kArcCount; ++i) {
+    arcs_.AddArc(aimScreen_, kFarRadius, kFarWidth, kFarStart - rotation_ + kArcStep * i, kFarSweep);
+  }
+  arcs_.Draw(AimPalette::kAim, 1.0f - targetBlend_);
 }

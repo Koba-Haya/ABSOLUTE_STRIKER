@@ -42,9 +42,6 @@ public:
     // いま捕まえている数
     int GetLockedCount() const { return static_cast<int>(lockedTargets_.size()); }
 
-    // HUDに渡すための、ロック中対象のスクリーン座標を計算して返す
-    std::vector<Vector2> GetLockedScreenPositions(const AbsoluteEngine::IScreenView& screen) const;
-
 private:
     // weak_ptrで保持することで、ターゲットが破棄された後も安全に参照できる
     std::vector<std::weak_ptr<AbsoluteEngine::GameObject>> lockedTargets_;

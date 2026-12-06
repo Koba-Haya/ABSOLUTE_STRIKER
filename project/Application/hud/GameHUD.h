@@ -1,57 +1,52 @@
 #pragma once
-#include <memory>
-#include <vector>
+#include "../ui/UiGlowBatch.h"
 #include "Type/Vector.h"
-#include "graphics/2d/Sprite.h"
 
 class Camera;
 
+/// <summary>レティクルの表示に使う値。シーンが毎フレーム作って渡す</summary>
+struct ReticleState {
+  bool lockingMode = false;  // ロックオン中(通常のレティクルは出さない)
+  float targetRadius = 0.0f; // カーソルが重なっている敵の画面上の半径(px)。重なっていなければ 0
+  int shotCount = 0;         // 通常弾を撃った累計。増えたら、撃った反動の動きを出す
+  Vector3 guideWorldPos{};   // 弾道の途中の点(手前の輪)のワールド座標
+  Vector3 aimWorldPos{};     // 照準点(奥の輪)のワールド座標
+};
+
 /// <summary>
-/// ゲーム中のヘッドアップディスプレイ（HUD）管理クラス。
-/// パンツァードラグーン風3重レティクルを担当。(ロックオンの輪、カッコ、数の枠は HudStatusView が出す)(HP は、文字と数値の表示を担当する HudStatusView のバーが出す)
+/// 通常弾のレティクル。手前の大きい輪と、奥(照準点)の小さい輪の 2 つで奥行きを示す。
+/// 敵に重なると、大きい輪が敵の外側まで開いて囲み、小さい輪は消える(敵の体の上に何も描かないため)。
+/// ロックオンの輪と敵の印は HudStatusView(HudLockRing, HudLockMarkEffect)、HP などの文字も HudStatusView が出す。
 /// </summary>
 class GameHUD {
 public:
-    GameHUD() = default;
-    ~GameHUD() = default;
+  GameHUD() = default;
+  ~GameHUD() = default;
 
-    void Initialize();
+  void Initialize();
 
-    /// <summary>
-    /// 毎フレーム呼び出す更新関数。
-    /// </summary>
-    /// <param name="isLockingMode">ロックオン長押し中かどうか</param>
-    /// <param name="camera">3Dレティクルのスクリーン変換に使うカメラ</param>
-    /// <param name="nearWorldPos">近レティクル（距離10）のワールド座標</param>
-    /// <param name="midWorldPos">中レティクル（距離30）のワールド座標</param>
-    /// <param name="farWorldPos">遠レティクル（距離60）のワールド座標</param>
-    void Update(bool isLockingMode,
-                Camera* camera,
-                const Vector3& nearWorldPos,
-                const Vector3& midWorldPos,
-                const Vector3& farWorldPos);
+  /// <summary>毎フレーム呼ぶ</summary>
+  /// <param name="camera">ワールド座標を画面座標へ変えるカメラ(nullptr なら何も描かない)</param>
+  /// <param name="state">表示する値</param>
+  void Update(Camera *camera, const ReticleState &state);
 
-    void Draw();
+  void Draw();
 
 private:
-    // -----------------------------------------------------------------------
-    // 3D パンツァードラグーン風レティクル（3重）
-    // -----------------------------------------------------------------------
-    std::unique_ptr<Sprite> reticleNear_;   // 近レティクル（小・細線）
-    std::unique_ptr<Sprite> reticleMid_;    // 中レティクル（中・常時白）
-    std::unique_ptr<Sprite> reticleFar_;    // 遠レティクル（大・弾道照準）
+  /// ワールド座標を画面座標へ変える。カメラの前にあれば true
+  bool WorldToScreen_(Camera *camera, const Vector3 &worldPos, Vector2 &outScreen) const;
 
-    // スクリーン座標（Update で計算・キャッシュ）
-    Vector2 reticleNearScreen_{ 640, 360 };
-    Vector2 reticleMidScreen_ { 640, 360 };
-    Vector2 reticleFarScreen_ { 640, 360 };
+  UiGlowBatch arcs_;
 
-    bool reticleNearVisible_ = false;
-    bool reticleMidVisible_  = false;
-    bool reticleFarVisible_  = false;
+  Vector2 aimScreen_{};
+  Vector2 guideScreen_{};
+  bool aimVisible_ = false;
+  bool guideVisible_ = false;
+  bool lockingMode_ = false;
 
-    bool isLockingMode_ = false;
-
-    // ヘルパー：3Dワールド座標 → スクリーン座標変換。カメラ前方にあればtrueを返す。
-    bool WorldToScreen(Camera* camera, const Vector3& worldPos, Vector2& outScreen) const;
+  float targetBlend_ = 0.0f; // 敵に重なった度合い(0 から 1)
+  float openRadius_ = 0.0f;  // 敵を囲むときの輪の半径(外れたあとも、戻る間は使う)
+  float shotKick_ = 0.0f;    // 撃った反動の残り(1 から 0)
+  float rotation_ = 0.0f;    // 輪の回転
+  int lastShotCount_ = 0;
 };

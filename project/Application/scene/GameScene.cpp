@@ -78,6 +78,7 @@
 #include "AbsoluteEngine/scene/ColliderComponent.h"
 #include "graphics/particle/EffectManager.h"
 #include "component/ExplosionLightComponent.h"
+#include "Application/hud/LockMarkSources.h"
 #include "Application/occlusion/OcclusionWorld.h"
 
 namespace {
@@ -1504,21 +1505,24 @@ void GameScene::UpdateHud_() {
     status.lockRadius = lockOn.GetLockRadius(); // 強化で広がった値
     status.lockingMode = lockOn.IsLockingMode();
     status.cursorPos = pComp->GetCursorPos();
-    status.lockedPositions = lockOn.GetLockedScreenPositions(GetScreenView());
+    status.lockMarks = CollectLockMarkSources(lockOn, GetSceneQuery(), GetScreenView());
     status.lockedCount = lockOn.GetLockedCount();
     status.lockMax = lockOn.GetMaxLockTargets();
   }
   hudStatus_.SetStatus(status);
 
   if (!pComp) {
-      gameHUD_->Update(false, hudCam, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 });
+      gameHUD_->Update(nullptr, ReticleState{}); // 自機がいない間は、レティクルを出さない
       return;
   }
 
-  const bool isLockingMode = pComp->GetLockOn().IsLockingMode();
-
-  gameHUD_->Update(isLockingMode, hudCam,
-                   pComp->GetNearReticleWorldPos(), pComp->GetMidReticleWorldPos(), pComp->GetFarReticleWorldPos());
+  ReticleState reticle;
+  reticle.lockingMode = pComp->GetLockOn().IsLockingMode();
+  reticle.targetRadius = pComp->GetAimTargetScreenRadius();
+  reticle.shotCount = pComp->GetShotCount();
+  reticle.guideWorldPos = pComp->GetGuideReticleWorldPos();
+  reticle.aimWorldPos = pComp->GetAimReticleWorldPos();
+  gameHUD_->Update(hudCam, reticle);
 }
 
 void GameScene::Update() {

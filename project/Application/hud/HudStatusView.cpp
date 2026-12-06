@@ -93,8 +93,16 @@ void HudStatusView::Initialize() {
 
   // ロックオンの表示(位置は、描くときに画面の右下から決まる)
   lockSlots_.Initialize(&font_);
-  lockMarkers_.Initialize();
+  lockRing_.Initialize();
+  lockMarkEffect_.Initialize();
   hpBar_.SetBounds({kHpBarLeft, ScreenSize::kHeight - kHpBarBottomMargin - kGaugeBarHeight}, {kGaugeBarWidth, kGaugeBarHeight});
+}
+
+void HudStatusView::SetStatus(const HudStatus &status) {
+  status_ = status;
+  const bool isFull = status_.lockMax > 0 && status_.lockedCount >= status_.lockMax;
+  lockRing_.Update(status_.lockingMode, isFull);
+  lockMarkEffect_.Update(status_.lockMarks, isFull);
 }
 
 void HudStatusView::Draw() {
@@ -132,9 +140,9 @@ void HudStatusView::DrawHp_() {
 }
 
 void HudStatusView::DrawLockOn_() {
-  const bool isFull = status_.lockMax > 0 && status_.lockedCount >= status_.lockMax;
   lockSlots_.Draw(status_.lockedCount, status_.lockMax, scorePanel_.GetContentAlpha());
-  lockMarkers_.Draw(status_.lockingMode, status_.cursorPos, status_.lockRadius, status_.lockedPositions, isFull);
+  lockRing_.Draw(status_.cursorPos, status_.lockRadius);
+  lockMarkEffect_.Draw();
 }
 
 void HudStatusView::DrawScore_() {

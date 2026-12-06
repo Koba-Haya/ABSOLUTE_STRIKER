@@ -136,37 +136,3 @@ void LockOnSystem::SearchAndLockTargets(const AbsoluteEngine::IScreenView& scree
         }
     }
 }
-
-std::vector<Vector2> LockOnSystem::GetLockedScreenPositions(const AbsoluteEngine::IScreenView& screen) const {
-    std::vector<Vector2> positions;
-    if (!screen.HasCamera()) return positions;
-
-    Matrix4x4 viewMat = screen.GetViewMatrix();
-    Matrix4x4 projMat = screen.GetProjectionMatrix();
-    Matrix4x4 vpMat = Multiply(viewMat, projMat);
-
-    for (const auto& weak : lockedTargets_) {
-        // weak_ptr.lock()で生存確認（破棄済みオブジェクトへのアクセスを防ぐ）
-        auto obj = weak.lock();
-        if (!obj) continue;
-        Vector3 worldPos = obj->GetTransform().translate;
-        Vector3 posV = {
-            worldPos.x * vpMat.m[0][0] + worldPos.y * vpMat.m[1][0] + worldPos.z * vpMat.m[2][0] + vpMat.m[3][0],
-            worldPos.x * vpMat.m[0][1] + worldPos.y * vpMat.m[1][1] + worldPos.z * vpMat.m[2][1] + vpMat.m[3][1],
-            worldPos.x * vpMat.m[0][2] + worldPos.y * vpMat.m[1][2] + worldPos.z * vpMat.m[2][2] + vpMat.m[3][2]
-        };
-        float w = worldPos.x * vpMat.m[0][3] + worldPos.y * vpMat.m[1][3] + worldPos.z * vpMat.m[2][3] + vpMat.m[3][3];
-
-        if (w > 0.001f) {
-            float ndcX = posV.x / w;
-            float ndcY = posV.y / w;
-            
-            // NDC(-1〜1) から スクリーン座標(0〜ScreenSize) への変換
-            float sx = (ndcX + 1.0f) * 0.5f * ScreenSize::kWidth;
-            float sy = (1.0f - ndcY) * 0.5f * ScreenSize::kHeight;
-            
-            positions.push_back({sx, sy});
-        }
-    }
-    return positions;
-}
