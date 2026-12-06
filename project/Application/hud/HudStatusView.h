@@ -1,8 +1,9 @@
 #pragma once
 #include "../ui/UiPanel.h"
 #include "BitmapFont.h"
-#include "HudLockOnMarkers.h"
+#include "HudLockMarkEffect.h"
 #include "HudLockOnSlots.h"
+#include "HudLockRing.h"
 #include "HudProgressBar.h"
 #include <vector>
 
@@ -24,10 +25,10 @@ struct HudStatus {
   int kills = 0;                                 // 撃破数
   HudObjective objective = HudObjective::Advance; // いまの目的
   // --- ロックオン(照準まわりと、右下の枠) ---
-  bool lockingMode = false;                      // ロックオンモード(長押し中)か。輪とカッコは、この間だけ出す
+  bool lockingMode = false;                      // ロックオンモード(長押し中)か。鱗粉の輪は、この間だけ出す
   Vector2 cursorPos{0.0f, 0.0f};                 // カーソルの画面座標(輪の中心)
   float lockRadius = 0.0f;                       // 範囲の輪の半径(画面ピクセル。ロックオンの判定の半径と同じ値を渡す)
-  std::vector<Vector2> lockedPositions;          // 捕まえている敵の画面座標(カッコの中心)
+  std::vector<LockMarkSource> lockMarks;         // 印を出す敵(捕まえた敵と、ロック弾が向かっている敵)
   int lockedCount = 0;                           // いま捕まえている数
   int lockMax = 0;                               // ロックオンできる上限(右下の枠の数)
   HudGauge gauge = HudGauge::Progress;           // バーが表すもの
@@ -37,7 +38,7 @@ struct HudStatus {
 
 /// <summary>
 /// ゲーム中の HUD の文字まわり(目的、スコアと撃破数、進行バー)をまとめて描くクラス。
-/// 画面の配置: 左上に目的、右上にスコア、上の中央にバー(進行度、ボス戦ではボスの体力)、左下に自機の HP のバー、右下にロックオン数の枠。ロックオンモードの間は、カーソルの周りに輪、捕まえた敵にカッコ。画面の占有を抑えるため小さく作り、
+/// 画面の配置: 左上に目的、右上にスコア、上の中央にバー(進行度、ボス戦ではボスの体力)、左下に自機の HP のバー、右下にロックオン数の枠。ロックオンモードの間は、カーソルの周りに鱗粉の輪。捕まえた敵には蝶の紋。画面の占有を抑えるため小さく作り、
 /// レティクル(中央)には重ならない。
 /// 分けた理由: レティクルや HP を持つ GameHUD(スプライトで描く)に文字の描画を足すと責務が混ざるため、
 /// 「文字と数値の表示」を別クラスにした。GameHUD と同じく、シーンは Update で値を渡し、Draw を呼ぶだけにする。
@@ -51,8 +52,8 @@ public:
   /// <summary>文字の資源とパネルを用意する。ファイルが無いときは、探した場所を表示して終了する</summary>
   void Initialize();
 
-  /// <summary>表示する値を更新する(毎フレーム呼んでよい)</summary>
-  void SetStatus(const HudStatus &status) { status_ = status; }
+  /// <summary>表示する値を更新し、ロックオンの演出を 1 フレーム進める(毎フレーム 1 回呼ぶ)</summary>
+  void SetStatus(const HudStatus &status);
 
   /// <summary>描く。GameHUD の描画のあと(雲の合成のあと)に呼ぶ</summary>
   void Draw();
@@ -66,7 +67,7 @@ private:
   void DrawGauge_();
   /// 左下の HP のバーを描く
   void DrawHp_();
-  /// ロックオンの表示(右下の枠、輪、カッコ)を描く
+  /// ロックオンの表示(右下の枠、鱗粉の輪、敵の紋)を描く
   void DrawLockOn_();
 
   BitmapFont font_;           // 文字(日本語可)
@@ -75,7 +76,8 @@ private:
   HudProgressBar gaugeBar_;    // 上の中央: 進行バー / ボスの体力バー
   HudProgressBar hpBar_;       // 左下: 自機の HP のバー
   HudLockOnSlots lockSlots_;   // 右下: ロックオン数の枠
-  HudLockOnMarkers lockMarkers_; // カーソルまわりの輪と、捕まえた敵のカッコ(ロックオンモードの間だけ)
+  HudLockRing lockRing_;             // カーソルまわりの鱗粉の輪(ロックオンモードの間だけ)
+  HudLockMarkEffect lockMarkEffect_; // 敵の上の蝶の紋
   HudStatus status_;
   bool opened_ = false;       // 出現の動きを始めたか
 };

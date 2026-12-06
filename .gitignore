@@ -344,3 +344,6 @@ project/imgui.ini
 # 蝶の生成スクリプト・確認画像・確認用ツール、Claude の引き継ぎ書・計画書
 project/tools/
 project/claude/
+
+# ===== 提出資料(スライド・ポートフォリオの素材と生成スクリプト) =====
+presentation/

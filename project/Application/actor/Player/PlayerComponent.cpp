@@ -3,6 +3,7 @@
 #include "GameCamera.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <random>
 #include "AbsoluteEngine/scene/IPlayState.h"
 #include "AbsoluteEngine/scene/ISceneQuery.h"
@@ -18,19 +19,20 @@
 #include "../Bullet/BulletFactory.h"
 #include "../Bullet/BulletBuilder.h"
 #include "../Bullet/BulletCatalog.h"
+#include "../Bullet/BulletComponent.h"
 #include "Logger.h"
 #include "../Bullet/BulletTag.h"
 #include "../Enemy/BossOrbTags.h"
 #include "PlayerModelDefs.h"
 
 // 照準点（世界で狙う1点）：カメラからカーソルレイ上に kAimDistance 進んだ点
-static constexpr float kAimDistance = 80.0f; // カメラから照準点までの距離（m）
-
-// 3重レティクルの位置：発射基点から照準点へ向かう線を、この割合で分割した点に置く
-// （0 = 発射基点、1 = 照準点）。遠レティクルは照準点そのものになる。
-static constexpr float kNearReticleRatio = 0.17f; // 近レティクル
-static constexpr float kMidReticleRatio  = 0.5f;  // 中レティクル
-static constexpr float kFarReticleRatio  = 1.0f;  // 遠レティクル（弾道の照準）
+// カーソルに敵が重なっていないときの距離。重なっているときは、その敵の奥行きになる(ReticleAim::FindTarget)
+static constexpr float kDefaultAimDistance = 80.0f; // カメラから照準点までの距離（m）
+// 弾道の途中の小さな目印の位置: 発射基点(0)から照準点(1)へ向かう線の上の割合
+static constexpr float kGuideReticleRatio = 0.45f;
+// 敵の奥行きに合わせる範囲。手前は自機より少し奥まで(自機より手前へは撃てない)、奥は通常弾が寿命内に届く程度まで
+static constexpr float kMinAimDepthBeyondPlayer = 4.0f;
+static constexpr float kMaxAimDistance = 150.0f;
 
 // バンク角の最大値・補間速度（スターフォックス64風：素早く傾き、素早く戻る）
 static constexpr float kMaxBankRoll  = 0.6f;  // 最大ロール角（ラジアン）：機敏な動きに合わせて強調
@@ -133,7 +135,10 @@ void PlayerComponent::Update(float deltaTime) {
 
   // 発射基点は1フレーム内で1回だけ求め、レティクル配置と弾の発射で同じ値を使う
   const Vector3 muzzlePos = GetMuzzlePosition_();
-  UpdateReticles_(cursorRayDir, muzzlePos);
+  const std::optional<ReticleAim::AimTarget> target = ReticleAim::FindTarget(
+      query_, screen_.GetEye(), cursorRayDir, cameraDistance_ + kMinAimDepthBeyondPlayer, kMaxAimDistance);
+  aimTargetScreenRadius_ = target ? ReticleAim::ScreenRadius(screen_, target->center, target->radius) : 0.0f;
+  UpdateReticles_(cursorRayDir, muzzlePos, target ? target->depth : kDefaultAimDistance);
 
   // ロックオン・弾発射はPlayMode::Playのときのみ処理する
   // （タイムラインのエディットモードプレビュー（レールカメラのシーク同期）でも
@@ -263,29 +268,23 @@ void PlayerComponent::UpdateBodyTransform_(const Vector3& cursorRayDir,
 }
 
 // 「照準点」を1つだけ決め、レティクルと弾の両方をそこから派生させる。
-//   照準点 A = カメラ位置 + カーソルレイ * kAimDistance（カーソルのレイ上なので、画面上で必ずカーソル位置に見える）
-//   レティクル = 発射基点 M と A を結ぶ線上の点（遠レティクル = A）
-// 弾も M から A へ飛ぶため、近・中・遠のどのレティクルも弾道上にあり、
-// 自機の追従遅れや画面端でもレティクルと弾の方向が一致する。
-// 画面上の視差（近・中・遠が一列に並ぶ見た目）は HUD 側の WorldToScreen（透視変換）が処理する。
+//   照準点 A = カメラ位置 + カーソルレイ * aimDistance（カーソルのレイ上なので、画面上で必ずカーソル位置に見える）
+//   主のレティクル = A。小さな目印 = 発射基点 M と A を結ぶ線上の点
+// 弾も M から A へ飛ぶため、どちらも弾道上にある。
 void PlayerComponent::UpdateReticles_(const Vector3& cursorRayDir,
-                                      const Vector3& muzzlePos) {
+                                      const Vector3& muzzlePos, float aimDistance) {
   const Vector3 eye = screen_.GetEye();
   const Vector3 aimPoint = {
-      eye.x + cursorRayDir.x * kAimDistance,
-      eye.y + cursorRayDir.y * kAimDistance,
-      eye.z + cursorRayDir.z * kAimDistance
+      eye.x + cursorRayDir.x * aimDistance,
+      eye.y + cursorRayDir.y * aimDistance,
+      eye.z + cursorRayDir.z * aimDistance
   };
-  auto place = [&](float ratio) -> Vector3 {
-      return {
-          muzzlePos.x + (aimPoint.x - muzzlePos.x) * ratio,
-          muzzlePos.y + (aimPoint.y - muzzlePos.y) * ratio,
-          muzzlePos.z + (aimPoint.z - muzzlePos.z) * ratio
-      };
+  aimReticleWorldPos_ = aimPoint;
+  guideReticleWorldPos_ = {
+      muzzlePos.x + (aimPoint.x - muzzlePos.x) * kGuideReticleRatio,
+      muzzlePos.y + (aimPoint.y - muzzlePos.y) * kGuideReticleRatio,
+      muzzlePos.z + (aimPoint.z - muzzlePos.z) * kGuideReticleRatio
   };
-  nearReticleWorldPos_ = place(kNearReticleRatio);
-  midReticleWorldPos_  = place(kMidReticleRatio);
-  farReticleWorldPos_  = place(kFarReticleRatio);
 }
 
 Vector3 PlayerComponent::GetMuzzlePosition_() const {
@@ -365,17 +364,16 @@ void PlayerComponent::FireHomingBullets_(const Vector3& muzzlePos) {
   }
 }
 
-// 通常弾：発射基点から「遠レティクル（= 照準点）」へ向けて発射する。
-// 遠レティクルは UpdateReticles_ で発射基点と同じ値から求めているため、
-// 近・中レティクルも必ずこの弾道上に載る。
+// 通常弾：発射基点から照準点へ向けて発射する。
+// レティクルは UpdateReticles_ で発射基点と同じ値から求めているため、必ずこの弾道上に載る。
 void PlayerComponent::FireNormalBullet_(const Vector3& muzzlePos) {
   if (shootCooldown_ > 0.0f) return;
   shootCooldown_ = kNormalShootInterval * fireIntervalScale_;
 
   Vector3 aimDir = {
-      farReticleWorldPos_.x - muzzlePos.x,
-      farReticleWorldPos_.y - muzzlePos.y,
-      farReticleWorldPos_.z - muzzlePos.z
+      aimReticleWorldPos_.x - muzzlePos.x,
+      aimReticleWorldPos_.y - muzzlePos.y,
+      aimReticleWorldPos_.z - muzzlePos.z
   };
   const float aimLen = std::sqrt(aimDir.x * aimDir.x + aimDir.y * aimDir.y + aimDir.z * aimDir.z);
   if (aimLen > kMinAimDistance) {
@@ -391,7 +389,12 @@ void PlayerComponent::FireNormalBullet_(const Vector3& muzzlePos) {
   const Vector3 velocity = { aimDir.x * kNormalBulletSpeed, aimDir.y * kNormalBulletSpeed, aimDir.z * kNormalBulletSpeed };
   auto bullet = BulletBuilder::AcquireOrBuild(normalBulletPool_, *normalBulletDef_, BulletTag::kPlayer);
   BulletBuilder::Launch(*bullet, muzzlePos, velocity);
+  // カメラと一緒に進ませて、画面上でレティクルの方向へ飛んで見えるようにする
+  if (auto* motion = bullet->GetComponent<BulletComponent>()) {
+      motion->FollowView(screen_);
+  }
   spawner_.Spawn(bullet);
+  ++shotCount_;
 }
 
 

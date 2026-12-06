@@ -1,5 +1,5 @@
 #include "RibbonTrailFadeComponent.h"
-#include "Renderer.h"
+#include "ShadowedRibbonPainter.h"
 
 void RibbonTrailFadeComponent::Initialize(const RibbonTrail& trail) {
     trail_ = trail;
@@ -18,5 +18,6 @@ void RibbonTrailFadeComponent::Update(float deltaTime) {
 }
 
 void RibbonTrailFadeComponent::Draw() {
-    Renderer::GetInstance()->DrawRibbon(trail_);
+    // 弾の尾と同じ描き方(影の帯 + 光る帯)で、消えていく尾を描く
+    ShadowedRibbonPainter::Draw(trail_);
 }

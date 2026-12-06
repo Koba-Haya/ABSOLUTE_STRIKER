@@ -1,10 +1,72 @@
 #include "ReticleAim.h"
+#include "AbsoluteEngine/scene/ColliderComponent.h"
+#include "AbsoluteEngine/scene/GameObject.h"
+#include "AbsoluteEngine/scene/ISceneQuery.h"
 #include "AbsoluteEngine/scene/IScreenView.h"
+#include "Application/occlusion/OcclusionWorld.h"
+#include "LockOnTarget.h"
 #include "Method.h" // Multiply, Inverse
 #include "Application/ScreenSize.h"
+#include <algorithm>
 #include <cmath>
 
+namespace {
+// 当たり判定の外側にも持たせる、照準の余裕(カメラから見た角度。ラジアン)。
+// 角度で持つので、画面上の余裕は奥行きによらず同じになる(約 20 ピクセル)
+constexpr float kAimAssistAngle = 0.012f;
+constexpr float kMinClipW = 0.001f; // これ以下はカメラの後ろとみなす
+} // namespace
+
 namespace ReticleAim {
+
+float TargetRadius(const AbsoluteEngine::GameObject& target) {
+  const auto* collider = target.GetComponent<AbsoluteEngine::ColliderComponent>();
+  if (!collider) return 0.0f;
+  const auto& settings = collider->GetSettings();
+  if (settings.type == AbsoluteEngine::ColliderComponent::Type::AABB) {
+    return (std::max)({settings.size.x, settings.size.y, settings.size.z});
+  }
+  return settings.radius;
+}
+
+float ScreenRadius(const AbsoluteEngine::IScreenView& screen, const Vector3& center, float worldRadius) {
+  const Matrix4x4 projection = screen.GetProjectionMatrix();
+  const Matrix4x4 vp = Multiply(screen.GetViewMatrix(), projection);
+  const float w = center.x * vp.m[0][3] + center.y * vp.m[1][3] + center.z * vp.m[2][3] + vp.m[3][3];
+  if (w <= kMinClipW) return 0.0f;
+  // 射影行列の縦の倍率と奥行きから、画面の高さの半分を基準にした大きさにする
+  return worldRadius * projection.m[1][1] / w * ScreenSize::kHeight * 0.5f;
+}
+
+std::optional<AimTarget> FindTarget(const AbsoluteEngine::ISceneQuery& query, const Vector3& eye, const Vector3& rayDir,
+                                 float minDistance, float maxDistance) {
+  float nearest = maxDistance;
+  std::optional<AimTarget> found;
+
+  for (const auto& obj : query.Objects()) {
+    if (!obj || !LockOnTarget::IsTargetTag(obj->GetTag()) || !LockOnTarget::IsAlive(*obj)) continue;
+    const auto* collider = obj->GetComponent<AbsoluteEngine::ColliderComponent>();
+    if (!collider || !collider->GetShape()) continue;
+
+    // 対象の中心を、レイに沿った奥行きと、レイからの離れに分ける
+    const Vector3 center = collider->GetCollisionPlacement().center;
+    const Vector3 toTarget = {center.x - eye.x, center.y - eye.y, center.z - eye.z};
+    const float depth = toTarget.x * rayDir.x + toTarget.y * rayDir.y + toTarget.z * rayDir.z;
+    if (depth < minDistance || depth > nearest) continue;
+
+    const Vector3 offset = {toTarget.x - rayDir.x * depth, toTarget.y - rayDir.y * depth, toTarget.z - rayDir.z * depth};
+    const float reach = TargetRadius(*obj) + depth * kAimAssistAngle;
+    if (offset.x * offset.x + offset.y * offset.y + offset.z * offset.z > reach * reach) continue;
+
+    // 島の陰の対象には、照準を合わせない。距離の判定を通ったものだけに行い、問い合わせを減らす
+    if (OcclusionWorld::GetInstance().IsSegmentBlocked(eye, center, OccluderKind::kIsland)) continue;
+
+    nearest = depth;
+    found = AimTarget{depth, center, TargetRadius(*obj)};
+  }
+
+  return found;
+}
 
 Vector3 CursorRayDirection(const AbsoluteEngine::IScreenView& screen, const Vector2& cursorPos) {
   // カーソルのスクリーン座標 → NDC

@@ -1,6 +1,6 @@
 #include "RibbonTrailComponent.h"
 #include "RibbonTrailFadeComponent.h"
-#include "Renderer.h"
+#include "ShadowedRibbonPainter.h"
 #include "../../../AbsoluteEngine/scene/ISpawner.h"
 #include <memory>
 
@@ -36,6 +36,6 @@ void RibbonTrailComponent::DetachToScene() {
 }
 
 void RibbonTrailComponent::Draw() {
-    // 帯の頂点生成と描画は、Renderer と RibbonDrawer が行う
-    Renderer::GetInstance()->DrawRibbon(trail_);
+    // 影の帯と光る帯の二度描きは ShadowedRibbonPainter、帯の頂点生成と描画は Renderer と RibbonDrawer が行う
+    ShadowedRibbonPainter::Draw(trail_);
 }

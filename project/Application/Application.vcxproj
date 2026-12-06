@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -184,6 +184,7 @@
     <ClCompile Include="actor\Bullet\HomingBulletComponent.cpp" />
     <ClCompile Include="actor\Bullet\RibbonTrailComponent.cpp" />
     <ClCompile Include="actor\Bullet\RibbonTrailFadeComponent.cpp" />
+    <ClCompile Include="actor\Bullet\ShadowedRibbonPainter.cpp" />
     <ClCompile Include="actor\Bullet\BulletComponent.cpp" />
     <ClCompile Include="actor\Enemy\BossAttackEffects.cpp" />
     <ClCompile Include="actor\Enemy\BossEffectParticles.cpp" />
@@ -242,7 +243,9 @@
     <ClCompile Include="hud\GameHUD.cpp" />
     <ClCompile Include="hud\HudProgressBar.cpp" />
     <ClCompile Include="hud\HudLockOnSlots.cpp" />
-    <ClCompile Include="hud\HudLockOnMarkers.cpp" />
+    <ClCompile Include="hud\HudLockRing.cpp" />
+    <ClCompile Include="hud\HudLockMarkEffect.cpp" />
+    <ClCompile Include="hud\LockMarkSources.cpp" />
     <ClCompile Include="hud\HudStatusView.cpp" />
     <ClCompile Include="hud\UpgradeToast.cpp" />
     <ClCompile Include="inheritance\InheritanceState.cpp" />
@@ -327,6 +330,8 @@
     <ClCompile Include="ui\UiMenuInput.cpp" />
     <ClCompile Include="ui\UiMenuList.cpp" />
     <ClCompile Include="ui\UiRectRenderer.cpp" />
+    <ClCompile Include="ui\UiGlowBatch.cpp" />
+    <ClCompile Include="ui\UiImageBatch.cpp" />
     <ClCompile Include="scene\StageNameBoard.cpp" />
     <ClCompile Include="scene\VoronoiFracture.cpp" />
     <ClCompile Include="scene\StageNameFragments.cpp" />
@@ -374,6 +379,7 @@
     <ClInclude Include="actor\Bullet\HomingBulletComponent.h" />
     <ClInclude Include="actor\Bullet\RibbonTrailComponent.h" />
     <ClInclude Include="actor\Bullet\RibbonTrailFadeComponent.h" />
+    <ClInclude Include="actor\Bullet\ShadowedRibbonPainter.h" />
     <ClInclude Include="actor\Bullet\BulletComponent.h" />
     <ClInclude Include="actor\Enemy\BossActions.h" />
     <ClInclude Include="actor\Enemy\BossAttackEffects.h" />
@@ -437,7 +443,9 @@
     <ClInclude Include="hud\GameHUD.h" />
     <ClInclude Include="hud\HudProgressBar.h" />
     <ClInclude Include="hud\HudLockOnSlots.h" />
-    <ClInclude Include="hud\HudLockOnMarkers.h" />
+    <ClInclude Include="hud\HudLockRing.h" />
+    <ClInclude Include="hud\HudLockMarkEffect.h" />
+    <ClInclude Include="hud\LockMarkSources.h" />
     <ClInclude Include="hud\HudStyle.h" />
     <ClInclude Include="hud\HudStatusView.h" />
     <ClInclude Include="hud\UpgradeToast.h" />
@@ -545,6 +553,9 @@
     <ClInclude Include="ui\UiMenuInput.h" />
     <ClInclude Include="ui\UiMenuList.h" />
     <ClInclude Include="ui\UiRectRenderer.h" />
+    <ClInclude Include="ui\UiGlowBatch.h" />
+    <ClInclude Include="hud\AimPalette.h" />
+    <ClInclude Include="ui\UiImageBatch.h" />
     <ClInclude Include="scene\StageNameBoard.h" />
     <ClInclude Include="scene\VoronoiFracture.h" />
     <ClInclude Include="scene\StageNameFragments.h" />

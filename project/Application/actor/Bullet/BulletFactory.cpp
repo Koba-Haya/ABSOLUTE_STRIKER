@@ -12,10 +12,19 @@ constexpr Vector4 kHomingTrailColor = { 1.0f, 0.55f, 0.15f, 1.0f };
 // ホーミング弾の GameObject の名前
 constexpr const char* kHomingBulletName = "PlayerHomingBullet";
 
-// ホーミング弾の尾の設定(間隔・寿命・幅などは RibbonTrail::Params の既定値を使い、色だけ変える)
+// ホーミング弾の尾の太さ・長さ。画面全体が動く中でも目で追えるよう、既定値(幅 0.4、寿命 0.5 秒、尾は尖る)より太く長くする
+constexpr float kHomingTrailWidth = 0.8f;
+constexpr float kHomingTrailLifetime = 0.7f;
+// 尾の幅の割合。0 だと尾が針のように細くなり、見えなくなるので、少し幅を残す
+constexpr float kHomingTrailTailWidthRatio = 0.2f;
+
+// ホーミング弾の尾の設定(間隔と点の上限は RibbonTrail::Params の既定値を使う)
 RibbonTrail::Params MakeHomingTrailParams() {
   RibbonTrail::Params params;
   params.color = kHomingTrailColor;
+  params.width = kHomingTrailWidth;
+  params.lifetime = kHomingTrailLifetime;
+  params.tailWidthRatio = kHomingTrailTailWidthRatio;
   return params;
 }
 } // namespace

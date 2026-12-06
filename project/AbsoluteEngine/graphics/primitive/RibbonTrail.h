@@ -99,6 +99,16 @@ public:
     void SetColor(const Vector4& color) { params_.color = color; }
 
     /// <summary>
+    /// 帯の先端の幅(ワールド単位)。幅を一時的に変えて描くとき、元へ戻すために読む。
+    /// </summary>
+    float GetWidth() const { return params_.width; }
+
+    /// <summary>
+    /// 帯の色(頂点カラー)。色を一時的に変えて描くとき、元へ戻すために読む。
+    /// </summary>
+    const Vector4& GetColor() const { return params_.color; }
+
+    /// <summary>
     /// 帯の寿命(秒)。SetPath で、年齢の割合から age を作るときに使う。
     /// </summary>
     float GetLifetime() const { return params_.lifetime; }
