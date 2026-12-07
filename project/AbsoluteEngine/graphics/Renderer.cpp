@@ -2,6 +2,7 @@
 #include "Renderer.h"
 #include "Camera.h"
 #include "CloudNoiseTextures.h"
+#include "cloud/CloudObjectGpuData.h"
 #include "DirectXCommon.h"
 #include "ModelInstance.h"
 #include "ModelResource.h"
@@ -153,6 +154,9 @@ void Renderer::Initialize(DirectXCommon *dx) {
     volumeCloudCompositePipeline_ = std::make_unique<UnifiedPipeline>();
     CHECK_INIT(volumeCloudCompositePipeline_->Initialize(device, utils, compiler, includeHandler,
                                                          UnifiedPipeline::MakeVolumeCloudCompositeDesc()));
+    cloudObjectsPipeline_ = std::make_unique<UnifiedPipeline>();
+    CHECK_INIT(cloudObjectsPipeline_->Initialize(device, utils, compiler, includeHandler,
+                                                 UnifiedPipeline::MakeCloudObjectsDesc()));
   }
 
   // SeaSky Pipeline(新方式の雲海の背景)
@@ -487,6 +491,10 @@ void Renderer::Initialize(DirectXCommon *dx) {
   // ボリューム雲用の 3D ノイズ。全シーンで共有するので、起動時に 1 回だけ作る
   cloudNoise_ = std::make_unique<CloudNoiseTextures>();
   cloudNoise_->Initialize(dx_);
+  cloudObjectData_ = std::make_unique<CloudObjectGpuData>();
+  if (!cloudObjectData_->Initialize(dx_)) {
+    cloudObjectData_.reset(); // 作れなければ、地形の雲だけを描かない
+  }
 }
 
 void Renderer::InitSkinningPipeline_() {
@@ -1100,6 +1108,18 @@ void Renderer::AddVolumeCloud(const VolumeCloudSettings &settings, const Vector3
   volumeCloudRequests_.push_back({settings, Normalize(sunDirection), time});
 }
 
+void Renderer::AddCloudObjects(const VolumeCloudSettings &look, const std::vector<CloudVolume> &volumes,
+                               const Vector3 &sunDirection, float time) {
+  const bool alreadyAdded = std::any_of(volumeCloudRequests_.begin(), volumeCloudRequests_.end(),
+                                        [](const VolumeCloudRequest &request) { return request.objects != nullptr; });
+  if (!look.enabled || volumes.empty() || alreadyAdded || volumeCloudRequests_.size() >= kMaxVolumeClouds) {
+    return;
+  }
+  VolumeCloudSettings settings = look;
+  settings.shape = VolumeCloudShape::Box; // 合成のぼかしや、層だけの効果の無効化は、箱の扱いにする
+  volumeCloudRequests_.push_back({settings, Normalize(sunDirection), time, &volumes});
+}
+
 void Renderer::FillVolumeCloudParam_(VolumeCloudParam &param, const VolumeCloudSettings &s, const Vector3 &sunDirection, float time,
                                      const Matrix4x4 &invViewProj, const Vector3 &cameraPosition, uint32_t sceneWidth,
                                      uint32_t sceneHeight, int32_t divisor) {
@@ -1168,6 +1188,7 @@ void Renderer::FillVolumeCloudParam_(VolumeCloudParam &param, const VolumeCloudS
   param.seaFill = impactEnabled ? impact.seaFill : 0.0f;
   param.seaFillThreshold = impact.seaFillThreshold;
   param.seaFillRelief = impact.seaFillRelief;
+  param.objectCount = 0.0f; // 地形の雲を描くときだけ、描く側で数を入れる
 }
 
 bool Renderer::DrawVolumeCloudPass_() {
@@ -1240,18 +1261,37 @@ bool Renderer::DrawVolumeCloudPass_() {
   for (size_t i = 0; i < count; ++i) {
     const D3D12_GPU_VIRTUAL_ADDRESS paramAddress = volumeCloudParamCBs_[i]->GetGPUVirtualAddress();
 
+    // 地形の雲は、見えている雲の一覧と残量マスを先に用意する。見えている雲が無ければ、描かない
+    const std::vector<CloudVolume> *objects = volumeCloudRequests_[i].objects;
+    if (objects) {
+      if (!cloudObjectData_ || !cloudObjectsPipeline_) {
+        continue;
+      }
+      const Vector3 forward = Normalize({invView.m[2][0], invView.m[2][1], invView.m[2][2]});
+      const uint32_t visible = cloudObjectData_->Prepare(cmdList, *objects, cameraPosition, forward, effective[i].maxDistance);
+      if (visible == 0) {
+        continue;
+      }
+      volumeCloudParamMapped_[i]->objectCount = static_cast<float>(visible);
+    }
+
     // パス 2: 雲を低解像度で描く(描く範囲を低解像度の大きさへ)
     {
       GpuTimer::Scope scope(gpuTimer, cmdList, "VolumeCloud.March");
       dx_->SetViewportAndScissor(lowWidth, lowHeight);
       dx_->SetRenderTargetColorOnly(volumeCloudColorLow_.get());
-      volumeCloudPipeline_->SetPipelineState(cmdList);
-      // ルートパラメータの並び: 0 = b0、1 = t0(形のノイズ)、2 = t1(細かい模様)、3 = t2(縮めた距離)、4 = t3(青色雑音)
+      (objects ? cloudObjectsPipeline_ : volumeCloudPipeline_)->SetPipelineState(cmdList);
+      // ルートパラメータの並び: 0 = b0、1 = t0(形のノイズ)、2 = t1(細かい模様)、3 = t2(縮めた距離)、4 = t3(青色雑音)、
+      // 地形の雲だけ 5 = t4(雲の一覧)、6 = t5(残量マス)
       cmdList->SetGraphicsRootConstantBufferView(0, paramAddress);
       cmdList->SetGraphicsRootDescriptorTable(1, cloudNoise_->GetShapeSrvGpu());
       cmdList->SetGraphicsRootDescriptorTable(2, cloudNoise_->GetDetailSrvGpu());
       cmdList->SetGraphicsRootDescriptorTable(3, volumeCloudDistanceLow_->GetSrvGpuHandle());
       cmdList->SetGraphicsRootDescriptorTable(4, cloudNoise_->GetBlueNoiseSrvGpu());
+      if (objects) {
+        cmdList->SetGraphicsRootDescriptorTable(5, cloudObjectData_->GetInstanceSrvGpu());
+        cmdList->SetGraphicsRootDescriptorTable(6, cloudObjectData_->GetMaskSrvGpu());
+      }
       cmdList->DrawInstanced(3, 1, 0, 0);
       dx_->TransitionToShaderResource(volumeCloudColorLow_.get());
     }

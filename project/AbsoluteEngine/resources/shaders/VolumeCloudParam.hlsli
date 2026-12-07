@@ -58,6 +58,7 @@ cbuffer VolumeCloudParam : register(b0) {
     float32_t gMoundAmplitude;         // 層: 上面の起伏(盛り上がり)の大きさ(層の厚みに対する割合。山と谷の差)。0 で平ら
     float32_t gMoundScale;             // 層: 起伏の細かさ(形のノイズの細かさに対する倍率。大きいほど、小さな盛り上がり)
     float32_t gDebugView;              // 層: 確認用の表示(0 = 通常、1 = 光の厚み(1 - 透過率)、2 = 雲の表面の高さ)
+    float32_t gObjectCount;            // 地形の雲(CloudObjects.PS)を描くときの、雲の数
 };
 
 static const float32_t kFarDepth = 0.99999f;           // これ以上の深度は、何も描かれていない(無限遠)

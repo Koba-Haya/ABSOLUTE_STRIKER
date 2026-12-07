@@ -1,0 +1,22 @@
+{
+  "types": [
+    {
+      "id": "NormalSmall",
+      "halfSize": [14.0, 7.0, 14.0],
+      "densityScale": 1.0,
+      "clearResistance": 1.0
+    },
+    {
+      "id": "NormalLarge",
+      "halfSize": [40.0, 16.0, 45.0],
+      "densityScale": 1.0,
+      "clearResistance": 1.0
+    },
+    {
+      "id": "Thunder",
+      "halfSize": [22.0, 12.0, 22.0],
+      "densityScale": 1.6,
+      "clearResistance": 1.5
+    }
+  ]
+}

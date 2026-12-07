@@ -1,0 +1,76 @@
+#include "StageClouds.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "Application/camera/RailCameraComponent.h"
+#include "AbsoluteEngine/graphics/Renderer.h"
+
+namespace {
+// 晴らすのに必要な量の基準になる大きさ(3 軸の halfSize の平均がこの値なら、clearResistance がそのまま必要な量)
+constexpr float kReferenceHalfSize = 10.0f;
+// 雲ごとのノイズのずらし(番号に掛けて小数部を取る。割り切れない値にして、似た形が並ばないようにする)
+constexpr Vector3 kNoiseOffsetStep{0.618f, 0.381f, 0.173f};
+
+float Fraction(float value) { return value - std::floor(value); }
+} // namespace
+
+void StageClouds::Initialize(const CloudCatalog &catalog, const RailCameraComponent &rail) {
+  catalog_ = &catalog;
+  volumes_.clear();
+  volumes_.reserve(catalog.GetPlacements().size());
+  for (const CloudPlacement &placement : catalog.GetPlacements()) {
+    const CloudTypeDefinition &type = catalog.GetTypes()[placement.typeIndex];
+    const AbsoluteEngine::RailFrame frame = rail.GetRailFrame(placement.distance);
+    const Vector3 center{frame.position.x + frame.right.x * placement.lateral,
+                         frame.position.y + frame.right.y * placement.lateral + placement.height,
+                         frame.position.z + frame.right.z * placement.lateral};
+    const float number = static_cast<float>(volumes_.size());
+    const Vector3 noiseOffset{Fraction(number * kNoiseOffsetStep.x), Fraction(number * kNoiseOffsetStep.y),
+                              Fraction(number * kNoiseOffsetStep.z)};
+    volumes_.emplace_back(center, type.halfSize, noiseOffset, type.densityScale);
+  }
+}
+
+void StageClouds::Draw(Renderer *renderer, const Vector3 &sunDirection, float time) const {
+  renderer->AddCloudObjects(look_, volumes_, sunDirection, time);
+}
+
+const CloudTypeDefinition &StageClouds::GetType(size_t index) const {
+  return catalog_->GetTypes()[catalog_->GetPlacements()[index].typeIndex];
+}
+
+int StageClouds::Carve(const Vector3 &position, float radius, float power) {
+  int changed = 0;
+  for (size_t i = 0; i < volumes_.size(); ++i) {
+    const Vector3 &half = volumes_[i].GetHalfSize();
+    const float meanHalfSize = (half.x + half.y + half.z) / 3.0f;
+    const float required = GetType(i).clearResistance * meanHalfSize / kReferenceHalfSize;
+    if (volumes_[i].Carve(position, radius, power / required)) {
+      ++changed;
+    }
+  }
+  return changed;
+}
+
+void StageClouds::RestoreAll() {
+  for (CloudVolume &volume : volumes_) {
+    volume.Restore();
+  }
+}
+
+float StageClouds::RemainingAt(const Vector3 &position) const {
+  float remaining = 0.0f;
+  for (const CloudVolume &volume : volumes_) {
+    remaining = (std::max)(remaining, volume.RemainingAt(position, look_.edgeFade));
+  }
+  return remaining;
+}
+
+float StageClouds::RemainingAlong(const Vector3 &from, const Vector3 &to) const {
+  float sum = 0.0f;
+  for (const CloudVolume &volume : volumes_) {
+    sum += volume.RemainingAlong(from, to, look_.edgeFade);
+  }
+  return sum;
+}

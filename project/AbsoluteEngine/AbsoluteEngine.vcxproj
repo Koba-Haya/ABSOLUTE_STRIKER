@@ -139,6 +139,9 @@
     <ClCompile Include="editor\InspectorEditTracker.cpp" />
     <ClCompile Include="graphics\Renderer.cpp" />
     <ClCompile Include="graphics\VolumeCloudQuality.cpp" />
+    <ClCompile Include="graphics\cloud\CloudMaskAtlas.cpp" />
+    <ClCompile Include="graphics\cloud\CloudObjectGpuData.cpp" />
+    <ClCompile Include="graphics\cloud\CloudVolume.cpp" />
     <ClCompile Include="graphics\Skybox.cpp" />
     <ClCompile Include="graphics\2d\Sprite.cpp" />
     <ClCompile Include="graphics\2d\BitmapFont.cpp" />
@@ -243,6 +246,9 @@
     <ClInclude Include="graphics\LightTypes.h" />
     <ClInclude Include="graphics\Renderer.h" />
     <ClInclude Include="graphics\VolumeCloudQuality.h" />
+    <ClInclude Include="graphics\cloud\CloudMaskAtlas.h" />
+    <ClInclude Include="graphics\cloud\CloudObjectGpuData.h" />
+    <ClInclude Include="graphics\cloud\CloudVolume.h" />
     <ClInclude Include="graphics\Skybox.h" />
     <ClInclude Include="graphics\2d\Sprite.h" />
     <ClInclude Include="graphics\2d\BitmapFont.h" />

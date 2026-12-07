@@ -10,18 +10,11 @@ namespace VolumeCloudDebugUi {
 #ifdef USE_IMGUI
 namespace {
 // スライダーの範囲
-constexpr float kPositionXRange = 300.0f;
-constexpr float kPositionYMin = -80.0f;
-constexpr float kPositionYMax = 120.0f;
-constexpr float kPositionZMin = -100.0f;
-constexpr float kPositionZMax = 1300.0f; // レールの終点(z = 1200)より少し先まで
 constexpr float kLayerHeightMin = -200.0f;
 constexpr float kLayerHeightMax = 100.0f;
 constexpr float kMaxDistanceMin = 100.0f;
 constexpr float kMaxDistanceMax = 1000.0f; // カメラの遠方クリップ(1000)まで
 constexpr float kFogDensityMax = 0.01f;
-constexpr float kHalfSizeMin = 2.0f;
-constexpr float kHalfSizeMax = 300.0f;
 constexpr float kNoiseScaleMin = 0.003f;
 constexpr float kNoiseScaleMax = 0.1f;
 constexpr float kDetailScaleMin = 1.0f;
@@ -66,14 +59,6 @@ bool Draw(VolumeCloudSettings &settings) {
     changed |= ImGui::SliderFloat("Layer Top", &settings.layerTop, kLayerHeightMin, kLayerHeightMax, "%.1f");
     changed |= ImGui::SliderFloat("Max Distance", &settings.maxDistance, kMaxDistanceMin, kMaxDistanceMax, "%.0f");
     changed |= ImGui::SliderFloat("Fog Density", &settings.fogDensity, 0.0f, kFogDensityMax, "%.4f");
-  } else {
-    ImGui::SeparatorText("Box");
-    changed |= ImGui::SliderFloat("Center X", &settings.center.x, -kPositionXRange, kPositionXRange, "%.1f");
-    changed |= ImGui::SliderFloat("Center Y", &settings.center.y, kPositionYMin, kPositionYMax, "%.1f");
-    changed |= ImGui::SliderFloat("Center Z", &settings.center.z, kPositionZMin, kPositionZMax, "%.1f");
-    changed |= ImGui::SliderFloat("Half Size X", &settings.halfSize.x, kHalfSizeMin, kHalfSizeMax, "%.1f");
-    changed |= ImGui::SliderFloat("Half Size Y", &settings.halfSize.y, kHalfSizeMin, kHalfSizeMax, "%.1f");
-    changed |= ImGui::SliderFloat("Half Size Z", &settings.halfSize.z, kHalfSizeMin, kHalfSizeMax, "%.1f");
   }
 
   ImGui::SeparatorText("Shape");
@@ -115,7 +100,7 @@ bool Draw(VolumeCloudSettings &settings) {
   changed |= ImGui::SliderFloat("Light Step Length", &settings.lightStepLength, kLightStepLengthMin, kLightStepLengthMax, "%.1f");
 
   if (ImGui::Button("Reset")) {
-    settings = settings.shape == VolumeCloudShape::Layer ? MakeSeaLayerSettings() : VolumeCloudSettings{};
+    settings = settings.shape == VolumeCloudShape::Layer ? MakeSeaLayerSettings() : MakeCloudObjectSettings();
     changed = true;
   }
   ImGui::SameLine();

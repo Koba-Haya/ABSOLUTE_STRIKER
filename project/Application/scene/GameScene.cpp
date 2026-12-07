@@ -108,12 +108,6 @@ EnemyBulletPools *FindEnemyBulletPools(const AbsoluteEngine::ComponentDeps &deps
 constexpr float kGameCameraFovY = 0.45f;
 constexpr float kGameCameraNear = 0.1f;
 constexpr float kGameCameraFar = 1000.0f;
-// 箱の雲(volumeCloud_)を置く、レール上の距離(ユニット)。レールが直線だったころの位置(ワールド z=267、始点が z=-50)と同じ地点。
-// 箱はワールド固定ではなく、この地点のレールの上に置く(レールを曲げても、カメラが箱の中を通り抜ける)
-constexpr float kVolumeCloudRailDistance = 317.0f;
-// 箱の中心の、レールの高さからの相対の高さ(負は下)。以前は、レールが y=0 で、箱の中心が y=-2.8 だった。
-// レールが上下しても、カメラが箱の同じ位置(やや上寄り)を通るよう、レール基準にした
-constexpr float kVolumeCloudHeightFromRail = -2.8f;
 // ステージ名の板のモデル(板に貼る画像は、ステージの定義(StageDefinition::stageNameTexture)が持つ)
 constexpr const char *kStageNameModelPath = "resources/app/stage/stage_name_board.obj";
 // 雲の文字のパフの画像(タイトルの雲の粒と同じ)
@@ -558,9 +552,8 @@ void GameScene::Initialize(const SceneServices &services) {
   // 浮島。レールの形から配置を決めるので、レールカメラを読み込んだあとに行う(失敗しても、島が出ないだけで、ゲームは進められる)
   if (const auto *rail = FindRailCamera_()) {
     stageIslands_.Initialize(*rail, volumeCloudSea_.layerTop);
-    // 箱の雲を、レール上の決めた地点へ置く(x と z と高さをレールに合わせる。大きさと向きは変えない)
-    const AbsoluteEngine::RailFrame cloudFrame = rail->GetRailFrame(kVolumeCloudRailDistance);
-    volumeCloud_.center = {cloudFrame.position.x, cloudFrame.position.y + kVolumeCloudHeightFromRail, cloudFrame.position.z};
+    // 地形の雲を、データのとおりにレールに沿って置く
+    stageClouds_.Initialize(gameData_.GetCloudCatalog(), *rail);
   }
   // 島を遮蔽物として登録する(前のシーンの登録は消す)。島が 1 つも無ければ、空のまとまりが登録されるだけで、何も遮らない
   OcclusionWorld::GetInstance().Clear();
@@ -1751,15 +1744,13 @@ void GameScene::Draw() {
   }
 
   // ボリューム雲。実際の描画は、物体を描き終えたあと(EndRenderScene)に行われる。毎フレーム依頼する。
-  // 重なるときは奥から手前の順に追加する: 雲海の層(下)→ 箱の雲。太陽の向きは背景と同じにして、光の向きをそろえる
+  // 重なるときは奥から手前の順に追加する: 雲海の層(下)→ 地形の雲。太陽の向きは背景と同じにして、光の向きをそろえる
   const Vector3 sunDirection = newMethod ? seaSky_.SunDirection() : cloudSea_.SunDirection();
   if (newMethod) {
       cloudImpact_.ApplyToSea(volumeCloudSea_); // 着地の反応(続いていなければ強さ 0 で、何も起きない)
       renderer->AddVolumeCloud(volumeCloudSea_, sunDirection, time_);
   }
-  if (useVolumeCloud_) {
-      renderer->AddVolumeCloud(volumeCloud_, sunDirection, time_);
-  }
+  stageClouds_.Draw(renderer, sunDirection, time_);
   VolumeCloudSettings impactPuff;
   if (cloudImpact_.BuildPuff(impactPuff)) {
       renderer->AddVolumeCloud(impactPuff, sunDirection, time_); // 着地点に湧く雲の塊(手前の雲として、最後に追加する)
@@ -1987,22 +1978,28 @@ void GameScene::DrawEditorUI() {
     }
 
     if (ImGui::CollapsingHeader("Volume Cloud")) {
-        ImGui::Checkbox("Use Volume Cloud (box)", &useVolumeCloud_);
-        // 調整する雲。新方式のときは、雲海の層と箱を選べる(旧方式のときは、箱だけ)
+        // 調整する雲。新方式のときは、雲海の層と地形の雲を選べる(旧方式のときは、地形の雲だけ)
         const bool canEditSea = seaCloudMode_ == SeaCloudMode::NewMethod;
         if (canEditSea) {
             int editTarget = volumeCloudEditSea_ ? 0 : 1;
             ImGui::RadioButton("Edit: sea layer", &editTarget, 0);
             ImGui::SameLine();
-            ImGui::RadioButton("Edit: box", &editTarget, 1);
+            ImGui::RadioButton("Edit: cloud objects", &editTarget, 1);
             volumeCloudEditSea_ = editTarget == 0;
         }
-        VolumeCloudSettings &editing = (canEditSea && volumeCloudEditSea_) ? volumeCloudSea_ : volumeCloud_;
+        // 地形の雲の見た目は、コピーを編集して戻す
+        const bool editSea = canEditSea && volumeCloudEditSea_;
+        VolumeCloudSettings cloudLook = stageClouds_.GetLook();
+        VolumeCloudSettings &editing = editSea ? volumeCloudSea_ : cloudLook;
         VolumeCloudDebugUi::Draw(editing);
         // 品質の自動調整の設定は、コピーを編集して、Renderer へ戻す
         VolumeCloudQualityConfig qualityConfig = Renderer::GetInstance()->GetVolumeCloudQuality().GetConfig();
         VolumeCloudDebugUi::DrawQuality(Renderer::GetInstance()->GetVolumeCloudQuality(), editing, qualityConfig);
         Renderer::GetInstance()->SetVolumeCloudQualityConfig(qualityConfig);
+        stageClouds_.SetLook(cloudLook);
+        if (const auto *camera = GetMainCamera()) {
+            cloudObjectDebugUi_.Draw(stageClouds_, camera->GetEye(), camera->GetTarget());
+        }
         ImGui::Separator();
     }
     

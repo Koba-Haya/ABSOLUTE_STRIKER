@@ -13,6 +13,7 @@
 #include "graphics/CloudSeaSettings.h"
 #include "graphics/VolumeCloudSettings.h"
 #include "graphics/VolumeCloudQuality.h"
+#include "graphics/cloud/CloudVolume.h"
 #include "graphics/SeaSkySettings.h"
 #include "graphics/TransitionStyle.h"
 
@@ -42,6 +43,7 @@ class EnergyRibbonParamsRing;
 class ShieldDome;
 class Cylinder;
 class CloudNoiseTextures;
+class CloudObjectGpuData;
 struct ID3D12Resource;
 class TextureResource;
 
@@ -187,6 +189,12 @@ public:
   // sunDirection: 太陽へ向かう向き(正規化は内部で行う)、time: 雲が風で流れるアニメーション用の秒。
   // 3D ノイズの生成に失敗しているときや、settings.enabled が false のときは何もしない
   void AddVolumeCloud(const VolumeCloudSettings &settings, const Vector3 &sunDirection, float time);
+  // 地形の雲(CloudVolume の一覧)を、まとめて 1 回で描くよう依頼する。AddVolumeCloud と同じ並びの 1 件として扱うので、
+  // 重ねる順は呼んだ順(雲海の層より後に呼ぶ)。1 フレームに 1 回まで(2 回目以降は無視する)。
+  // look: 全部の雲で共通の見た目(箱の位置と大きさは使わない)。濃さは look.density に雲ごとの倍率を掛ける。
+  // volumes は、このフレームの描画が終わるまで(EndRenderScene まで)生きていること
+  void AddCloudObjects(const VolumeCloudSettings &look, const std::vector<CloudVolume> &volumes, const Vector3 &sunDirection,
+                       float time);
   // 依頼済みのボリューム雲を、今ここで描いてシーンへ合成する(通常は EndRenderScene の中で描かれる)。
   // 雲は深度を見て重ねるので、深度を持たないスプライトは、先に描くと雲に隠れる。雲より手前に出したいスプライト
   // (見出しなど)は、この関数を呼んだあと、EndRenderScene の前に DrawSprite する。
@@ -587,10 +595,13 @@ private:
     float moundAmplitude;
     float moundScale;
     float debugView;
+    float objectCount;  // 地形の雲を描くときの、雲の数
   };
   std::unique_ptr<UnifiedPipeline> volumeCloudDepthPipeline_;     // パス 1: 深度を低解像度へ縮める
   std::unique_ptr<UnifiedPipeline> volumeCloudPipeline_;          // パス 2: 雲を低解像度で描く
   std::unique_ptr<UnifiedPipeline> volumeCloudCompositePipeline_; // パス 3: 拡大してシーンへ重ねる
+  std::unique_ptr<UnifiedPipeline> cloudObjectsPipeline_;         // 地形の雲のパス 2
+  std::unique_ptr<CloudObjectGpuData> cloudObjectData_;           // 地形の雲の一覧と残量マス(GPU 側)
   // 低解像度の描画先。解像度の分母を実行中に変えられるよう、シーンと同じ大きさで作り、左上の一部だけを使う
   std::unique_ptr<RenderTexture> volumeCloudDistanceLow_; // R32_FLOAT: 物体までの距離
   std::unique_ptr<RenderTexture> volumeCloudColorLow_;    // R16G16B16A16_FLOAT: 雲の光と alpha
@@ -601,6 +612,7 @@ private:
     VolumeCloudSettings settings;
     Vector3 sunDirection;
     float time;
+    const std::vector<CloudVolume> *objects = nullptr; // 地形の雲の依頼なら、その一覧(箱や層の依頼は nullptr)
   };
   std::vector<VolumeCloudRequest> volumeCloudRequests_;
   // 定数バッファは、雲 1 つにつき 1 つ(同じフレームに複数の雲を描くとき、設定が上書きされないように)

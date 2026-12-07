@@ -1,5 +1,6 @@
 #pragma once
 #include "actor/Bullet/BulletCatalog.h"
+#include "cloud/CloudCatalog.h"
 #include "inheritance/InheritanceState.h"
 #include "item/ItemCatalog.h"
 #include "item/PlayerUpgradeState.h"
@@ -16,7 +17,7 @@
 // 読み込みは Load で明示的に行う(ファイルの場所の設定が済んだあと、アプリの初期化で 1 回呼ぶ)。
 class GameData {
 public:
-  // 定義の表(ステージ、アイテム、評価の基準、弾)と、保存データ(進行、継承)を、ファイルから読む。
+  // 定義の表(ステージ、アイテム、評価の基準、弾、雲)と、保存データ(進行、継承)を、ファイルから読む。
   // 定義の表は、ファイルが無い、書式が違うときは、探した場所を表示して終了する。保存データは、無い、壊れているときは、最初の状態で始める
   void Load();
 
@@ -28,6 +29,9 @@ public:
   const RatingCatalog &GetRatingCatalog() const { return ratingCatalog_; }
   // 弾の定義(モデル、大きさ、当たり判定の半径など)
   const BulletCatalog &GetBulletCatalog() const { return bulletCatalog_; }
+
+  // 地形の雲の種類と配置
+  const CloudCatalog &GetCloudCatalog() const { return cloudCatalog_; }
 
   // ステージの進行(解放、ベスト記録)。プレイで変わる保存データ
   StageProgress &GetStageProgress() { return stageProgress_; }
@@ -44,6 +48,7 @@ private:
   ItemCatalog itemCatalog_;
   RatingCatalog ratingCatalog_;
   BulletCatalog bulletCatalog_;
+  CloudCatalog cloudCatalog_;
   StageProgress stageProgress_;
   InheritanceState inheritanceState_;
   PlayerUpgradeState playerUpgradeState_;

@@ -259,6 +259,27 @@ float32_t BoxFade(float32_t3 p) {
     return 1.0f - smoothstep(1.0f - max(gEdgeFade, kMinEdgeFade), 1.0f, radius);
 }
 
+// ノイズの値から雲の濃さ(0〜1)を作る。雲海の層、箱の雲、地形の雲(CloudObjects.PS)で共通の「形の作り方」。
+// shape: 形のノイズの値、noisePos: それを引いた座標、fade: 外形の縁の重み、threshold: 雲になるしきい値、
+// fill: 雲の量を押し上げる割合(層の着地の波だけが使う。ほかは 0)
+float32_t ShapeDensity(float32_t4 shape, float32_t3 noisePos, float32_t fade, float32_t threshold, float32_t fill, bool useDetail, float32_t lod) {
+    // 形: Perlin-Worley の起伏を、細かさの違う Worley の fbm で削る(遠くでは、fbm を平均へ寄せる)
+    float32_t lowFbm = shape.g * kFbmWeightA + shape.b * kFbmWeightB + shape.a * kFbmWeightC;
+    lowFbm = lerp(lowFbm, kLowFbmMean, lod);
+    float32_t base = saturate(Remap(shape.r, lowFbm - 1.0f, 1.0f, 0.0f, 1.0f));
+    base = lerp(base, 1.0f, fill); // 着地の波の縁: 雲の量を押し上げる(隙間にも雲が湧く)
+
+    // 縁を薄くしてから、しきい値より小さい所を雲なしにする(縁ほど隙間が増え、塊の輪郭になる)
+    float32_t cloud = saturate(Remap(base * fade, threshold, 1.0f, 0.0f, 1.0f));
+
+    if (useDetail && cloud > 0.0f && lod < 1.0f) {
+        float32_t3 detail = gDetail.SampleLevel(gWrap, noisePos * gDetailScale, 0.0f).rgb;
+        float32_t highFbm = detail.r * kFbmWeightA + detail.g * kFbmWeightB + detail.b * kFbmWeightC;
+        cloud = saturate(Remap(cloud, highFbm * gErosion * (1.0f - lod), 1.0f, 0.0f, 1.0f));
+    }
+    return cloud;
+}
+
 // 点 p の雲の濃さ(0〜1)。useDetail: 細かい模様でも削る(光の計算では、軽くするために使わない)。
 // lod: 細かさを省く割合(0 = そのまま、1 = 細かい模様を全部省く)。遠くの層で、粒や縞になるのを防ぐ
 float32_t SampleDensity(float32_t3 p, bool useDetail, float32_t lod) {
@@ -312,22 +333,9 @@ float32_t SampleDensity(float32_t3 p, bool useDetail, float32_t lod) {
         fade *= lerp(coverageFade, 1.0f, max(impactFill, gSeaFill * (1.0f - gSeaFillRelief)));
     }
 
-    // 形: Perlin-Worley の起伏を、細かさの違う Worley の fbm で削る(遠くでは、fbm を平均へ寄せる)
-    float32_t lowFbm = shape.g * kFbmWeightA + shape.b * kFbmWeightB + shape.a * kFbmWeightC;
-    lowFbm = lerp(lowFbm, kLowFbmMean, lod);
-    float32_t base = saturate(Remap(shape.r, lowFbm - 1.0f, 1.0f, 0.0f, 1.0f));
-    base = lerp(base, 1.0f, impactFill); // 着地の波の縁: 雲の量を押し上げる(隙間にも雲が湧く)
-
-    // 縁を薄くしてから、しきい値より小さい所を雲なしにする(縁ほど隙間が増え、塊の輪郭になる)
     // 雲海を常に満たす量(層のみ): しきい値を下げて、雲海自身のノイズのまま、雲の領域を広げる(隙間を減らす)
     float32_t threshold = layer ? lerp(gThreshold, min(gSeaFillThreshold, gThreshold), gSeaFill) : gThreshold;
-    float32_t cloud = saturate(Remap(base * fade, threshold, 1.0f, 0.0f, 1.0f));
-
-    if (useDetail && cloud > 0.0f && lod < 1.0f) {
-        float32_t3 detail = gDetail.SampleLevel(gWrap, noisePos * gDetailScale, 0.0f).rgb;
-        float32_t highFbm = detail.r * kFbmWeightA + detail.g * kFbmWeightB + detail.b * kFbmWeightC;
-        cloud = saturate(Remap(cloud, highFbm * gErosion * (1.0f - lod), 1.0f, 0.0f, 1.0f));
-    }
+    float32_t cloud = ShapeDensity(shape, noisePos, fade, threshold, impactFill, useDetail, lod);
     if (layer) {
         // 縁を急にして、輪郭と起伏の陰影をくっきりさせる(ゆるい勾配のままだと、全体がぼやけて見える)
         cloud = smoothstep(0.0f, kLayerEdgeSharpness, cloud);

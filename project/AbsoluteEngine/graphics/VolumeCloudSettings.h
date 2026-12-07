@@ -91,6 +91,18 @@ struct VolumeCloudSettings {
   float lightStepLength = 8.0f;   // 太陽方向の 1 歩目の長さ(ユニット)
 };
 
+// 地形の雲(CloudVolume。晴らせる雲)の、全部の雲で共通の見た目の既定の設定を作る。
+// 箱の既定値より濃く、隙間を少なくする。小さい雲は視線が通る厚みが短く、薄い霧のように見えて、穴を開けても分からないため。
+// 向こうを隠すかたまりに見えることを、実画面で確認した値(調整 UI で詰める)
+inline VolumeCloudSettings MakeCloudObjectSettings() {
+  VolumeCloudSettings s;
+  s.threshold = 0.55f;
+  s.density = 0.12f;
+  s.edgeFade = 0.50f;
+  s.ambientIntensity = 0.6f;
+  return s;
+}
+
 // 雲海(下に広がる雲の層)の既定の設定を作る。箱の雲と同じ構造体を、層の外形で使う。
 // 値は、旧方式の雲海に見た目を寄せるための出発点(調整 UI で詰める)
 inline VolumeCloudSettings MakeSeaLayerSettings() {

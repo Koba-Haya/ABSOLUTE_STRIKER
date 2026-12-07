@@ -120,6 +120,15 @@
     <ClCompile Include="graphics\Renderer.cpp">
       <Filter>engine\graphics</Filter>
     </ClCompile>
+    <ClCompile Include="graphics\cloud\CloudMaskAtlas.cpp">
+      <Filter>engine\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="graphics\cloud\CloudObjectGpuData.cpp">
+      <Filter>engine\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="graphics\cloud\CloudVolume.cpp">
+      <Filter>engine\graphics</Filter>
+    </ClCompile>
     <ClCompile Include="graphics\VolumeCloudQuality.cpp">
       <Filter>engine\graphics</Filter>
     </ClCompile>
@@ -383,6 +392,15 @@
       <Filter>engine\graphics</Filter>
     </ClInclude>
     <ClInclude Include="graphics\Renderer.h">
+      <Filter>engine\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\cloud\CloudMaskAtlas.h">
+      <Filter>engine\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\cloud\CloudObjectGpuData.h">
+      <Filter>engine\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\cloud\CloudVolume.h">
       <Filter>engine\graphics</Filter>
     </ClInclude>
     <ClInclude Include="graphics\VolumeCloudQuality.h">
