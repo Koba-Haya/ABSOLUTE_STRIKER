@@ -1595,6 +1595,10 @@ void GameScene::Update() {
       // パーティクルの更新（爆発エフェクト等）
       // 世界の時間の速さに合わせる(ヒットストップで止まり、スローモーションで遅くなる)
       const float worldDeltaTime = deltaTime * GetWorldTimeScale();
+      // 地形の雲を抜けるときのレンズの水滴。水滴はレンズに付くので、自機ではなくカメラの位置の雲で決める
+      if (const auto *lens = GetMainCamera()) {
+          cloudLensWetness_.Update(worldDeltaTime, stageClouds_.RemainingAt(lens->GetEye()));
+      }
       ParticleManager::GetInstance()->Update(worldDeltaTime);
 
       // 強化を取ったことを知らせる文字を動かす
@@ -1868,6 +1872,10 @@ void GameScene::Draw() {
       // 雲は通常 EndRenderScene で描かれるため、先に描いた HUD が雲に隠れてしまう。
       // HUD を描く前に雲を合成しておく(GameOverBackdrop::ResolveClouds と同じ方法)。以降の 2D は、深度なしのパイプラインで描かれる
       renderer->FlushVolumeClouds();
+      // 雲を抜けた水滴は、HUD より先に重ねる(HUD は歪ませない)。デバッグカメラは、水滴を判定したレンズと別なので出さない
+      if (!isDebugCamera_) {
+          cloudLensWetness_.Draw(renderer);
+      }
       gameHUD_->Draw();
       hudStatus_.Draw();
       itemSystem_.Draw();

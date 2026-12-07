@@ -302,6 +302,15 @@ public:
   PostProcessMode GetPostProcessMode() const { return postProcessMode_; }
   void SetPostProcessMode(PostProcessMode mode) { postProcessMode_ = mode; }
 
+  // --- プレイ中のレンズの水滴 ---
+  // ここまでに描いた画面を屈折させて、レンズに付いた水滴を重ねる(画面遷移の水滴と同じシェーダー)。
+  // HUD など、歪ませたくないものより前に呼ぶ(この関数のあとに描いたものは歪まない)。
+  // edge: 水滴を画面の縁へ寄せる設定と、数と見た目。wetness: 濡れ具合(0 から 1。大きいほど水滴が多い)。
+  // wetSeconds: 水滴が付き始めてからの秒(大粒が流れる位置に使う)。
+  // 依頼済みのボリューム雲は、ここで先に合成する(FlushVolumeClouds と同じ。以降のスプライトは深度なしで描かれる)。
+  // wetness が 0 以下のときと、画面遷移の覆いの間(遷移の水滴を優先する)は、何もしない
+  void DrawLensDrops(const LensEdgeStyle &edge, float wetness, float wetSeconds);
+
   // --- 画面遷移の覆い ---
   // ポストエフェクトのあと(画面へ出す直前)に、覆い具合 cover(0 = 透明、1 = 完全に覆う)で style の効果をかける。
   // 毎フレーム、シーンの Draw の前に呼ぶ。cover が 0 以下のフレームは何もしない
@@ -528,6 +537,12 @@ private:
 
   // 画面遷移の覆いを、ポストエフェクト後のテクスチャ(postProcessTexture_)へ上書きでかける
   void ApplyTransitionPass_();
+  // 水滴のシェーダー(LensDrops.PS.hlsl)が読む項目のうち、水滴の量と形の分を埋める(画面遷移とプレイ中で共通)
+  static void FillLensDropParam_(TransitionParam &param, const LensEdgeStyle &edge, float wetness, float wetSeconds);
+
+  // プレイ中の水滴の定数バッファ。同じフレームの画面遷移の値と上書きし合わないように、遷移とは別に持つ
+  ComPtr<ID3D12Resource> lensDropParamCB_;
+  TransitionParam *lensDropParamMapped_ = nullptr;
 
   // SeaSky.PS.hlsl の cbuffer SeaSkyParam と同じ並び(16 バイト区切り)にすること
   struct alignas(16) SeaSkyParam {

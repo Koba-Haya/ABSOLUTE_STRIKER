@@ -42,6 +42,7 @@
 #include "StageIslands.h"
 #include "CloudObjectDebugUi.h"
 #include "Application/cloud/StageClouds.h"
+#include "Application/cloud/CloudLensWetness.h"
 #include "IslandTurretSpawner.h"
 #include "gameflow/GameFlow.h"
 #include "gameflow/IGameFlowActions.h"
@@ -247,6 +248,7 @@ private:
   bool useCloudSea_ = true;
   // 地形の雲(ステージに置いた、晴らせる雲の群れ)。配置と種類は resources/cloud の JSON
   StageClouds stageClouds_;
+  CloudLensWetness cloudLensWetness_; // 地形の雲を抜けるときの、レンズの水滴
   CloudObjectDebugUi cloudObjectDebugUi_; // 雲に穴を開ける確認用の UI(指定中の位置と半径を保持する)
   // 雲海を、どちらの方式で描くか(比較用。既定は新方式)。
   //   OldMethod: 旧方式(高さの地図を探す簡易版。空と雲を CloudSea.hlsli が 1 つのシェーダーで描く。cloudSea_)

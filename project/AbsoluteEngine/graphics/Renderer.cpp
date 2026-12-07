@@ -486,6 +486,10 @@ void Renderer::Initialize(DirectXCommon *dx) {
   transitionParamCB_ = CreateUploadBuffer(align256(sizeof(TransitionParam)));
   transitionParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&transitionParamMapped_));
 
+  lensDropParamCB_ = CreateUploadBuffer(align256(sizeof(TransitionParam)));
+  lensDropParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&lensDropParamMapped_));
+  *lensDropParamMapped_ = TransitionParam{}; // 水滴が読まない項目は 0 のままにする
+
   InitSkinningPipeline_();
 
   // ボリューム雲用の 3D ノイズ。全シーンで共有するので、起動時に 1 回だけ作る
@@ -1463,6 +1467,62 @@ void Renderer::SetTransition(const TransitionStyle &style, float cover, float ti
     transitionDuration_ = duration;
 }
 
+void Renderer::FillLensDropParam_(TransitionParam &param, const LensEdgeStyle &edge, float wetness, float wetSeconds) {
+    param.mistDrop[0] = wetness;
+    param.mistDrop[2] = wetSeconds;
+    param.lensEdge[0] = edge.innerEdge;
+    param.lensEdge[1] = edge.outerEdge;
+    param.lensEdge[2] = edge.jitter;
+    param.lensEdge[3] = edge.centerKeep;
+    param.lensEdge2[0] = edge.jitterScale;
+    param.lensEdge2[1] = edge.blurRadius;
+    param.lensEdge2[2] = edge.largeBias;
+    param.lensEdge2[3] = edge.enabled ? 1.0f : 0.0f;
+    param.lensEdge3[0] = edge.smallDensity;
+    param.lensEdge3[1] = edge.largeDensity;
+    param.lensEdge3[2] = edge.refractScale;
+    param.lensEdge3[3] = edge.highlightScale;
+    param.lensEdge4[0] = edge.bodyDarken;
+    param.lensEdge4[1] = edge.rimDarken;
+    param.lensEdge4[2] = edge.shadowTint;
+    param.lensEdge4[3] = 0.0f;
+}
+
+void Renderer::DrawLensDrops(const LensEdgeStyle &edge, float wetness, float wetSeconds) {
+    if (wetness <= 0.0f || transitionCover_ > 0.0f || !lensDropsPipeline_ || !lensDropParamMapped_ || !renderTexture_ ||
+        !depthTexture_ || !gaussianTempTexture_) {
+        return;
+    }
+    // 雲を合成してから読む(水滴の中にも雲が映るように)
+    FlushVolumeClouds();
+
+    FillLensDropParam_(*lensDropParamMapped_, edge, wetness, wetSeconds);
+    lensDropParamMapped_->aspect = GetAspectRatio();
+    lensDropParamMapped_->mistDrop[3] = 1.0f; // 水滴のパスを使う
+
+    auto *cmdList = dx_->GetCommandList();
+    GpuTimer::Scope gpuScope(dx_->GetGpuTimer(), cmdList, "LensDrops");
+    ID3D12DescriptorHeap *heaps[] = {dx_->GetSRVHeap()};
+    cmdList->SetDescriptorHeaps(1, heaps);
+    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    // パス1: シーンの色を読んで、水滴で屈折させた画面を一時のテクスチャへ描く
+    // (一時のテクスチャは、このあとのポストエフェクトでも使うが、ここで読み終えるので重ならない)
+    dx_->TransitionToShaderResource(renderTexture_.get());
+    dx_->SetRenderTarget(gaussianTempTexture_.get());
+    lensDropsPipeline_->SetPipelineState(cmdList);
+    cmdList->SetGraphicsRootConstantBufferView(0, lensDropParamCB_->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootDescriptorTable(1, renderTexture_->GetSrvGpuHandle());
+    cmdList->DrawInstanced(3, 1, 0, 0);
+    dx_->FinishRendering(gaussianTempTexture_.get());
+
+    // パス2: 結果をシーンの色へ戻し、描画先を雲の合成のあとと同じ状態(色だけ)にする
+    dx_->SetRenderTarget(renderTexture_.get());
+    DrawFullscreen(gaussianTempTexture_->GetSrvGpuHandle(), PostProcessMode::Normal);
+    dx_->BeginColorPassReadingDepth(renderTexture_.get(), depthTexture_.get());
+    spriteColorOnly_ = true;
+}
+
 void Renderer::ApplyTransitionPass_() {
     if (transitionCover_ <= 0.0f || !transitionPipeline_ || !transitionParamMapped_ || !postProcessTexture_ || !gaussianTempTexture_) {
         return;
@@ -1505,32 +1565,15 @@ void Renderer::ApplyTransitionPass_() {
     param->mistFog2[1] = transitionStyle_.mist.wrapStart;
     param->mistFog2[2] = transitionStyle_.mist.sunGlow;
     param->mistFog2[3] = transitionStyle_.mist.debugDistance ? 1.0f : 0.0f;
-    param->mistDrop[0] = transitionStyle_.mist.wetness;
     param->mistDrop[1] = transitionStyle_.mist.fogScale;
-    param->mistDrop[2] = transitionStyle_.mist.lensTime;
     param->mistDrop[3] = transitionStyle_.mist.lensDrops ? 1.0f : 0.0f;
     param->mistPlane[0] = transitionStyle_.mist.backgroundPlaneY;
     param->mistPlane[1] = transitionStyle_.mist.backgroundPlane ? 1.0f : 0.0f;
     param->mistPlane[2] = 0.0f;
     param->mistPlane[3] = 0.0f;
-    // 水滴の縁寄せ。ImGui の調整用の上書きが有効なら、そちらを使う
+    // 水滴の量と縁寄せ。ImGui の調整用の上書きが有効なら、そちらの縁寄せを使う
     const LensEdgeStyle &edge = lensEdgeOverride_.enabled ? lensEdgeOverride_.style : transitionStyle_.mist.edge;
-    param->lensEdge[0] = edge.innerEdge;
-    param->lensEdge[1] = edge.outerEdge;
-    param->lensEdge[2] = edge.jitter;
-    param->lensEdge[3] = edge.centerKeep;
-    param->lensEdge2[0] = edge.jitterScale;
-    param->lensEdge2[1] = edge.blurRadius;
-    param->lensEdge2[2] = edge.largeBias;
-    param->lensEdge2[3] = edge.enabled ? 1.0f : 0.0f;
-    param->lensEdge3[0] = edge.smallDensity;
-    param->lensEdge3[1] = edge.largeDensity;
-    param->lensEdge3[2] = edge.refractScale;
-    param->lensEdge3[3] = edge.highlightScale;
-    param->lensEdge4[0] = edge.bodyDarken;
-    param->lensEdge4[1] = edge.rimDarken;
-    param->lensEdge4[2] = edge.shadowTint;
-    param->lensEdge4[3] = 0.0f;
+    FillLensDropParam_(*param, edge, transitionStyle_.mist.wetness, transitionStyle_.mist.lensTime);
 
     // パス1: postProcessTexture_ を読み、遷移の効果をかけて一時のテクスチャへ描く
     auto *cmdList = dx_->GetCommandList();

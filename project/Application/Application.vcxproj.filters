@@ -129,6 +129,7 @@
     <ClCompile Include="actor\Bullet\BulletCatalog.cpp" />
     <ClCompile Include="cloud\CloudCatalog.cpp" />
     <ClCompile Include="cloud\StageClouds.cpp" />
+    <ClCompile Include="cloud\CloudLensWetness.cpp" />
     <ClCompile Include="scene\CloudObjectDebugUi.cpp" />
     <ClCompile Include="actor\Bullet\BulletBuilder.cpp" />
     <ClCompile Include="actor\Enemy\EnemyBulletLauncher.cpp" />
@@ -353,6 +354,7 @@
     <ClInclude Include="actor\Bullet\BulletCatalog.h" />
     <ClInclude Include="cloud\CloudCatalog.h" />
     <ClInclude Include="cloud\StageClouds.h" />
+    <ClInclude Include="cloud\CloudLensWetness.h" />
     <ClInclude Include="scene\CloudObjectDebugUi.h" />
     <ClInclude Include="actor\Bullet\BulletTag.h" />
     <ClInclude Include="actor\Bullet\BulletBuilder.h" />
