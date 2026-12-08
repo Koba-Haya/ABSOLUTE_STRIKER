@@ -1,5 +1,7 @@
 #define NOMINMAX
 #include "GameScene.h"
+#include "GustDebugUi.h"
+#include "Application/cloud/GustCloudClearing.h"
 #include "Renderer.h"
 #include "DirectXCommon.h"
 #include "DirectXResourceUtils.h"
@@ -339,9 +341,7 @@ void GameScene::Initialize(const SceneServices &services) {
   });
   // コンポーネントファクトリの登録
   AbsoluteEngine::ComponentFactory::GetInstance().RegisterWithServices("PlayerComponent", [](const AbsoluteEngine::ComponentDeps& deps) -> std::unique_ptr<AbsoluteEngine::IComponent> {
-      const BulletCatalog* bullets = FindBulletCatalog(deps, "PlayerComponent");
-      if (!bullets) return nullptr;
-      auto comp = std::make_unique<PlayerComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *deps.playState, *deps.input, *bullets);
+      auto comp = std::make_unique<PlayerComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *deps.playState, *deps.input);
       comp->Initialize();
       return comp;
   });
@@ -425,8 +425,7 @@ void GameScene::Initialize(const SceneServices &services) {
   // PlayerComponent がアタッチされているか確認し、無ければ追加・初期化
   auto playerComp = playerObj_->GetComponent<PlayerComponent>();
   if (!playerComp) {
-      auto pComp = std::make_unique<PlayerComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), GetPlayState(), *GetInput(),
-                                                     gameData_.GetBulletCatalog());
+      auto pComp = std::make_unique<PlayerComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), GetPlayState(), *GetInput());
       pComp->Initialize();
       playerObj_->AddComponent(std::move(pComp));
   } else {
@@ -1515,6 +1514,7 @@ void GameScene::UpdateHud_() {
   reticle.lockingMode = pComp->GetLockOn().IsLockingMode();
   reticle.targetRadius = pComp->GetAimTargetScreenRadius();
   reticle.shotCount = pComp->GetShotCount();
+  reticle.reload = pComp->GetReloadRatio();
   reticle.guideWorldPos = pComp->GetGuideReticleWorldPos();
   reticle.aimWorldPos = pComp->GetAimReticleWorldPos();
   gameHUD_->Update(hudCam, reticle);
@@ -1560,6 +1560,8 @@ void GameScene::Update() {
   for (int i = 0; i < worldSteps; ++i) {
       UpdateWorld();
   }
+  // 突風が通った所の雲を晴らす
+  GustCloudClearing::Apply(GetRootObjects(), stageClouds_);
 
   UpdateMouseCapture_();
 
@@ -1919,6 +1921,12 @@ void GameScene::DrawEditorUI() {
     ImGui::Begin("GameScene Controls##LeftPanel");
     ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
     ImGui::Separator();
+
+    if (playerObj_) {
+        if (auto *player = playerObj_->GetComponent<PlayerComponent>()) {
+            GustDebugUi::Draw(*player, stageClouds_);
+        }
+    }
 
     if (ImGui::CollapsingHeader("Death Director")) {
         // 死亡演出の確認用。設定は、次に死んだとき(Begin)に反映される。「Hold at Cover」を入れると、遷移を要求せず、演出をその場で保つ

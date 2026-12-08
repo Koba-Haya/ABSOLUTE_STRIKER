@@ -1,48 +1,14 @@
 #include "BulletComponent.h"
 
 #include "AbsoluteEngine/scene/BaseScene.h"
-#include "AbsoluteEngine/scene/IScreenView.h"
 #include "../Enemy/EnemyComponent.h"
 #include "../Enemy/BossComponent.h"
 #include "../Player/LockOnTarget.h"
 #include "Application/actor/Player/PlayerComponent.h"
 #include "Application/occlusion/OcclusionWorld.h"
 
-namespace {
-// ワールドの向きを、カメラの右、上、前の成分に分ける
-Vector3 ToViewAxes(const AbsoluteEngine::IScreenView &view, const Vector3 &world) {
-  const Vector3 right = view.GetRight();
-  const Vector3 up = view.GetActualUp();
-  const Vector3 forward = view.GetForward();
-  return {world.x * right.x + world.y * right.y + world.z * right.z,
-          world.x * up.x + world.y * up.y + world.z * up.z,
-          world.x * forward.x + world.y * forward.y + world.z * forward.z};
-}
-
-// カメラの右、上、前の成分を、いまのカメラの向きでワールド座標の位置に戻す
-Vector3 ToWorldPosition(const AbsoluteEngine::IScreenView &view, const Vector3 &local) {
-  const Vector3 eye = view.GetEye();
-  const Vector3 right = view.GetRight();
-  const Vector3 up = view.GetActualUp();
-  const Vector3 forward = view.GetForward();
-  return {eye.x + right.x * local.x + up.x * local.y + forward.x * local.z,
-          eye.y + right.y * local.x + up.y * local.y + forward.y * local.z,
-          eye.z + right.z * local.x + up.z * local.y + forward.z * local.z};
-}
-} // namespace
-
-void BulletComponent::FollowView(const AbsoluteEngine::IScreenView &view) {
-  if (!GetOwner() || !view.HasCamera()) return;
-  const Vector3 eye = view.GetEye();
-  const Vector3 position = GetOwner()->GetTransform().translate;
-  followView_ = &view;
-  localPosition_ = ToViewAxes(view, {position.x - eye.x, position.y - eye.y, position.z - eye.z});
-  localVelocity_ = ToViewAxes(view, velocity_);
-}
-
 void BulletComponent::Initialize(const Vector3 &vel) {
   velocity_ = vel;
-  followView_ = nullptr; // 使い回す弾に、前回の指定を残さない
   isActive_ = true;
   lifeTimer_ = 0.0f;
 }
@@ -58,18 +24,11 @@ void BulletComponent::Update(float deltaTime) {
   }
 
   const Vector3 previousPos = GetOwner()->GetTransform().translate;
-  if (followView_) {
-    localPosition_.x += localVelocity_.x * deltaTime;
-    localPosition_.y += localVelocity_.y * deltaTime;
-    localPosition_.z += localVelocity_.z * deltaTime;
-    GetOwner()->SetPosition(ToWorldPosition(*followView_, localPosition_));
-  } else {
-    GetOwner()->Translate({velocity_.x * deltaTime, velocity_.y * deltaTime, velocity_.z * deltaTime});
-  }
+  GetOwner()->Translate({velocity_.x * deltaTime, velocity_.y * deltaTime, velocity_.z * deltaTime});
 
-  // 今フレームの移動の線分が、島に遮られたら消える(自機の弾も敵弾も、島を貫通しない)。
+  // 今フレームの移動の線分が、島に遮られたら消える(島は貫通しない)。
   // 点ではなく線分で調べるので、速い弾が 1 フレームで島を飛び越えることもない。
-  // 雲は含めない(雲の裏へは、通常弾は届く)。移動のあとで調べるので、島の内側で終わった弾も、ここで消える
+  // 雲は含めない(弾は雲を通り抜ける)。移動のあとで調べるので、島の内側で終わった弾も、ここで消える
   if (OcclusionWorld::GetInstance().IsSegmentBlocked(previousPos, GetOwner()->GetTransform().translate,OccluderKind::kIsland)) {
     isActive_ = false;
     GetOwner()->Destroy();

@@ -1,4 +1,6 @@
 #include "BulletFactory.h"
+#include "GustComponent.h"
+#include "GustVisualComponent.h"
 #include "BulletTag.h"
 #include "HomingBulletComponent.h"
 #include "RibbonTrailComponent.h"
@@ -51,6 +53,25 @@ std::shared_ptr<AbsoluteEngine::GameObject> CreatePlayerHoming(const HomingBulle
   trailComp->Initialize(MakeHomingTrailParams());
   bulletObj->AddComponent(std::move(trailComp));
   return bulletObj;
+}
+
+std::shared_ptr<AbsoluteEngine::GameObject> CreatePlayerGust(const Vector3& position, const Vector3& direction,
+                                                             const GustSettings& settings, const AbsoluteEngine::IScreenView& view) {
+  auto gustObj = std::make_shared<AbsoluteEngine::GameObject>("PlayerGust");
+  gustObj->SetTag(BulletTag::kPlayer);
+
+  AbsoluteEngine::ColliderComponent::Settings colliderSettings;
+  colliderSettings.type = AbsoluteEngine::ColliderComponent::Type::Sphere;
+  colliderSettings.radius = settings.startRadius; // 進むと、GustComponent が広げる
+  gustObj->AddComponent(std::make_unique<AbsoluteEngine::ColliderComponent>(colliderSettings));
+  gustObj->SetPosition(position);
+
+  auto motion = std::make_unique<GustComponent>(settings, view);
+  GustComponent* launcher = motion.get();
+  gustObj->AddComponent(std::move(motion));
+  launcher->Launch(direction); // 持ち主が決まったあとに呼ぶ
+  gustObj->AddComponent(std::make_unique<GustVisualComponent>());
+  return gustObj;
 }
 
 } // namespace BulletFactory

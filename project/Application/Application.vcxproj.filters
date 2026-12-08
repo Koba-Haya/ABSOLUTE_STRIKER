@@ -131,6 +131,11 @@
     <ClCompile Include="cloud\StageClouds.cpp" />
     <ClCompile Include="cloud\CloudLensWetness.cpp" />
     <ClCompile Include="cloud\HiddenThreatMarkers.cpp" />
+    <ClCompile Include="actor\Bullet\GustComponent.cpp" />
+    <ClCompile Include="actor\Bullet\GustVisualComponent.cpp" />
+    <ClCompile Include="actor\Bullet\PlayerShotHit.cpp" />
+    <ClCompile Include="cloud\GustCloudClearing.cpp" />
+    <ClCompile Include="scene\GustDebugUi.cpp" />
     <ClCompile Include="scene\CloudObjectDebugUi.cpp" />
     <ClCompile Include="actor\Bullet\BulletBuilder.cpp" />
     <ClCompile Include="actor\Enemy\EnemyBulletLauncher.cpp" />
@@ -358,6 +363,12 @@
     <ClInclude Include="cloud\StageClouds.h" />
     <ClInclude Include="cloud\CloudLensWetness.h" />
     <ClInclude Include="cloud\HiddenThreatMarkers.h" />
+    <ClInclude Include="actor\Bullet\GustComponent.h" />
+    <ClInclude Include="actor\Bullet\GustVisualComponent.h" />
+    <ClInclude Include="actor\Bullet\PlayerShotHit.h" />
+    <ClInclude Include="cloud\GustCloudClearing.h" />
+    <ClInclude Include="scene\GustDebugUi.h" />
+    <ClInclude Include="actor\Bullet\GustSettings.h" />
     <ClInclude Include="scene\CloudObjectDebugUi.h" />
     <ClInclude Include="actor\Bullet\BulletTag.h" />
     <ClInclude Include="actor\Bullet\BulletBuilder.h" />

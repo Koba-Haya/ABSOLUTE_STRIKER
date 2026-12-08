@@ -1,17 +1,15 @@
 #pragma once
 #include "AbsoluteEngine/scene/Component.h"
 #include "AbsoluteEngine/scene/GameObject.h"
-#include "AbsoluteEngine/scene/GameObjectPool.h"
 #include "AbsoluteEngine/graphics/3d/model/ModelInstance.h"
 #include "Type/Vector.h"
 #include "LockOnSystem.h"
 #include "PlayerInput.h"
 #include "PlayerAnimator.h"
+#include "../Bullet/GustSettings.h"
 #include <memory>
 
 class Input;
-class BulletCatalog;
-struct BulletDefinition;
 namespace AbsoluteEngine {
 class ISpawner;
 class IScreenView;
@@ -25,11 +23,10 @@ public:
   static constexpr int kBaseMaxHp = 5;
 
   // spawner: 弾を出す窓口。screen: 照準や追従に使う、カメラの位置・向き・行列を知る窓口。query: 敵を探す窓口(ロックオン用)。
-  // playState: 再生状態を知る窓口。input: 入力。bullets: 弾の定義の表(通常弾の見た目と大きさを引く)。
-  // いずれも所有しない。このコンポーネントより長く生きること。
-  // 生成のときに、通常弾の定義の prewarm の数だけ、弾を前もって作って置き場所へ入れる
+  // playState: 再生状態を知る窓口。input: 入力。
+  // いずれも所有しない。このコンポーネントより長く生きること
   PlayerComponent(AbsoluteEngine::ISpawner& spawner, AbsoluteEngine::IScreenView& screen, AbsoluteEngine::ISceneQuery& query,
-                  AbsoluteEngine::IPlayState& playState, Input& input, const BulletCatalog& bullets);
+                  AbsoluteEngine::IPlayState& playState, Input& input);
   ~PlayerComponent() override = default;
 
 
@@ -43,7 +40,7 @@ public:
   void SetMaxHp(int maxHp);
   // 回避(バレルロール)のクールダウンを、seconds 秒だけ短くする(強化用。短縮しても、下限より短くならない)
   void SetDodgeCooldownReduction(float seconds) { dodgeCooldownReduction_ = seconds < 0.0f ? 0.0f : seconds; }
-  // 通常弾の間隔の倍率(強化用。1 で通常、小さいほど連射が速い。下限より小さくならない)
+  // 突風の間隔の倍率(強化用。1 で通常、小さいほど連射が速い。下限より小さくならない)
   void SetFireIntervalScale(float scale);
 
   void Initialize();
@@ -88,8 +85,13 @@ public:
   // カーソルが敵に重なっているか(レティクルの見た目を変える)
   // 照準が重なっている敵の、画面上の見かけの半径(ピクセル)。重なっていなければ 0
   float GetAimTargetScreenRadius() const { return aimTargetScreenRadius_; }
-  // 通常弾を撃った累計(レティクルの反動の動きに使う)
+  // 突風を撃った累計(レティクルの反動の動きに使う)
   int GetShotCount() const { return shotCount_; }
+  // 突風の再装填の進み(0 = 撃った直後、1 = 撃てる)
+  float GetReloadRatio() const;
+  // 突風の調整値(調整 UI は、コピーを編集して SetGustSettings で戻す)
+  const GustSettings& GetGustSettings() const { return gust_; }
+  void SetGustSettings(const GustSettings& settings) { gust_ = settings; }
 
 private:
   AbsoluteEngine::ISpawner& spawner_; // 弾を出す窓口
@@ -97,11 +99,6 @@ private:
   AbsoluteEngine::ISceneQuery& query_;  // 敵を探すために、シーンのオブジェクト一覧を調べる窓口(ロックオン用)
   AbsoluteEngine::IPlayState& playState_; // 再生状態(エディットか、プレイか)を知る窓口
   Input& input_;                        // 入力(キーボード、マウス、パッド)
-  // 通常弾の定義(bullets.json の PlayerBullet)。表に無ければ nullptr(通常弾を撃たない)
-  const BulletDefinition* normalBulletDef_ = nullptr;
-  // 撃ち終わった通常弾を預かって使い回す置き場所(Object Pool)。撃つのは自機だけなので、自機が持つ。
-  // 自機が消えると置き場所も消え、そのあと手放された弾は、戻らずに普通に削除される
-  AbsoluteEngine::GameObjectPool normalBulletPool_;
   LockOnSystem lockon_;
   PlayerAnimator animator_; // 蝶のアニメーション(羽ばたき / 被弾)の切り替え
 
@@ -119,7 +116,7 @@ private:
   void UpdateFire_(const PlayerInputState& in, const Vector3& muzzlePos);
   void EmitMuzzleFlash_(const Vector3& muzzlePos) const;
   void FireHomingBullets_(const Vector3& muzzlePos);
-  void FireNormalBullet_(const Vector3& muzzlePos);
+  void FireGust_(const Vector3& muzzlePos);
 
   bool dying_ = false; // true の間は、操作・追従・発射を止める(SetDying)
   bool inputLocked_ = false; // true の間は操作を受け付けない(SetInputLocked)
@@ -143,15 +140,17 @@ private:
   int shotCount_ = 0;
 
   // カーソル方向のカメラ射線ベクトルキャッシュ（毎フレーム更新）
-  // 通常弾は発射基点から照準点へ飛ばすため、これは基点と照準点が
+  // 突風は発射基点から照準点へ飛ばすため、これは基点と照準点が
   // 重なって方向が定まらない場合のフォールバックにのみ使う。
   Vector3 camDirCached_{ 0, 0, 1 }; // 初期値は正面方向
 
   int hp_ = kBaseMaxHp;
   int maxHp_ = kBaseMaxHp;
   float dodgeCooldownReduction_ = 0.0f; // 回避のクールダウンの短縮(秒。強化)
-  float fireIntervalScale_ = 1.0f;      // 通常弾の間隔の倍率(強化)
-  float shootCooldown_ = 0.0f;
+  float fireIntervalScale_ = 1.0f;      // 突風の間隔の倍率(強化)
+  float shootCooldown_ = 0.0f;          // 突風を次に撃てるまでの残り秒
+  float reloadDuration_ = 0.0f;         // 直前に撃ったときの間隔(再装填の表示に使う)
+  GustSettings gust_;                   // 突風の調整値
 
   // 回避行動（バレルロール）：残り無敵時間・クールダウン・ロール方向（+1/-1）
   float dodgeTimer_ = 0.0f;
