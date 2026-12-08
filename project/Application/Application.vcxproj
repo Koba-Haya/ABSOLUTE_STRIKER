@@ -307,7 +307,6 @@
     <ClCompile Include="cloud\CloudCatalog.cpp" />
     <ClCompile Include="cloud\StageClouds.cpp" />
     <ClCompile Include="cloud\CloudLensWetness.cpp" />
-    <ClCompile Include="cloud\HiddenThreatMarkers.cpp" />
     <ClCompile Include="actor\Bullet\GustComponent.cpp" />
     <ClCompile Include="actor\Bullet\GustVisualComponent.cpp" />
     <ClCompile Include="actor\Bullet\GustEffectParticles.cpp" />
@@ -534,7 +533,6 @@
     <ClInclude Include="cloud\CloudCatalog.h" />
     <ClInclude Include="cloud\StageClouds.h" />
     <ClInclude Include="cloud\CloudLensWetness.h" />
-    <ClInclude Include="cloud\HiddenThreatMarkers.h" />
     <ClInclude Include="actor\Bullet\GustComponent.h" />
     <ClInclude Include="actor\Bullet\GustVisualComponent.h" />
     <ClInclude Include="actor\Bullet\GustEffectParticles.h" />

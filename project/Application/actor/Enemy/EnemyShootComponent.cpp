@@ -35,7 +35,7 @@ void EnemyShootComponent::Update(float deltaTime) {
     hasPrevPos_ = true;
 
     // 島の陰に隠れているかを毎フレーム追う(隠れている間は撃たない。出てきてから少し待つ)
-    hideGate_.Update(screen_, currentPos, deltaTime);
+    hideGate_.Update(screen_, *GetOwner(), deltaTime);
 
     // タイマー更新
     shootTimer_ += deltaTime;

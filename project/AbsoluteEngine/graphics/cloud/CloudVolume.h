@@ -55,6 +55,9 @@ public:
   // 線分 from-to に沿った残量の合計(ユニット)。残量 1 の雲を 10 ユニット通れば 10 になる。通らなければ 0
   float RemainingAlong(const Vector3 &from, const Vector3 &to, float edgeFade) const;
 
+  // 点 position の残量マスの値(縁の薄まりを掛けない。箱の外は、端のマスの値)。濃さの計算(CloudDensitySampler)用
+  float MaskValueAt(const Vector3 &position) const;
+
   // 残りの量の割合(0 から 1。全部のマスの平均)。確認用
   float GetRemainingRatio() const;
 

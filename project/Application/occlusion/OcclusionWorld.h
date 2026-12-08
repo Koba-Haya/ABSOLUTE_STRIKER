@@ -21,6 +21,9 @@ public:
   // kinds は OccluderKind の旗の組み合わせ(例: 島だけ = kIsland、すべて = kAll)。登録が無ければ、常に false
   bool IsSegmentBlocked(const Vector3 &from, const Vector3 &to, uint32_t kinds = OccluderKind::kAll) const;
 
+  // 点 from から見て、体(中心 center、半径 radius)が、kinds の遮蔽物に隠れているなら true(敵の「見える、見えない」用)
+  bool IsBodyBlocked(const Vector3 &from, const Vector3 &center, float radius, uint32_t kinds = OccluderKind::kAll) const;
+
 private:
   OcclusionWorld() = default;
   std::vector<const IOccluderSet *> sets_;

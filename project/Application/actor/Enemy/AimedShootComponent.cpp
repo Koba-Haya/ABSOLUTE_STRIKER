@@ -74,7 +74,7 @@ void AimedShootComponent::Update(float deltaTime) {
 
     // 画面外にいる間は、タイマーを進めない(入ってから firstShotDelay_ 待つ。出ている間に弾がたまらない)
     const Vector3 myPos = GetOwner()->GetTransform().translate;
-    hideGate_.Update(screen_, myPos, deltaTime); // 島の陰に隠れているかを毎フレーム追う
+    hideGate_.Update(screen_, *GetOwner(), deltaTime); // 島の陰に隠れているかを毎フレーム追う
     if (!screen_.IsOnScreen(myPos, screenMargin_)) return;
 
     // 島に隠れている(または、出てきたばかりの)間は撃たない。画面外と同じく、タイマーも進めない

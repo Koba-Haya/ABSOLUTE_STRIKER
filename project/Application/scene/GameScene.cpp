@@ -1868,10 +1868,6 @@ void GameScene::Draw() {
       if (obj) obj->DrawAfterClouds();
   }
   ParticleManager::GetInstance()->Draw(BlendMode::Alpha, false, ParticleDrawFilter::AfterCloudsOnly);
-  // 雲に隠れた敵の弾と、自機の近くの敵の目印(雲の手前に重ねる)
-  if (const auto *lens = GetMainCamera()) {
-      hiddenThreatMarkers_.Draw(renderer, GetRootObjects(), lens->GetEye(), playerObj_.get());
-  }
 
   // HUD等の2Dスプライト描画(開幕の演出の間は、俯瞰のカメラとレティクルの位置が合わないので、出さない。
   // 画面遷移の覆いが晴れる助走(イントロ)の間も、開幕の演出の一部なので、同じく出さない)
@@ -1928,7 +1924,7 @@ void GameScene::DrawEditorUI() {
             GustDebugUi::Draw(*player, stageClouds_);
         }
     }
-    CloudLookDebugUi::Draw(stageClouds_);
+    CloudLookDebugUi::Draw(stageClouds_, cloudOccluders_);
 
     if (ImGui::CollapsingHeader("Death Director")) {
         // 死亡演出の確認用。設定は、次に死んだとき(Begin)に反映される。「Hold at Cover」を入れると、遷移を要求せず、演出をその場で保つ

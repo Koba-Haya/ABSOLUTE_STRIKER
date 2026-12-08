@@ -5,6 +5,7 @@
 
 #include "Application/camera/RailCameraComponent.h"
 #include "AbsoluteEngine/graphics/Renderer.h"
+#include "AbsoluteEngine/graphics/cloud/CloudDensitySampler.h"
 
 namespace {
 // 晴らすのに必要な量の基準になる大きさ(3 軸の halfSize の平均がこの値なら、clearResistance がそのまま必要な量)
@@ -36,8 +37,17 @@ void StageClouds::Initialize(const CloudCatalog &catalog, const RailCameraCompon
   }
 }
 
-void StageClouds::Draw(Renderer *renderer, const Vector3 &sunDirection, float time) const {
+void StageClouds::Draw(Renderer *renderer, const Vector3 &sunDirection, float time) {
+  noise_ = renderer->GetCloudNoise();
+  drawTime_ = time;
   renderer->AddCloudObjects(look_, volumes_, sunDirection, time);
+}
+
+float StageClouds::OpticalDepthAlong(const Vector3 &from, const Vector3 &to, float stopAt) const {
+  if (!noise_ || !look_.enabled) {
+    return 0.0f;
+  }
+  return CloudDensitySampler::OpticalDepth(volumes_, look_, drawTime_, *noise_, from, to, stopAt);
 }
 
 const CloudTypeDefinition &StageClouds::GetType(size_t index) const {

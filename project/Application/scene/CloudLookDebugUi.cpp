@@ -1,6 +1,7 @@
 #include "CloudLookDebugUi.h"
 
 #include "Application/cloud/StageClouds.h"
+#include "Application/occlusion/CloudOccluders.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -28,6 +29,21 @@ constexpr const char *kEdgeStyleNames[] = {"R0: None", "R2: Dark rim", "R3+R1: S
 
 constexpr float kMotionSpeedMin = 0.0f;
 constexpr float kMotionSpeedMax = 10.0f;
+constexpr float kVisibleMin = 0.05f;
+constexpr float kVisibleMax = 0.95f;
+
+// 雲の向こうの敵を狙える条件
+void DrawVisibility(CloudOccluders &occluders) {
+  float light = occluders.GetMinVisibleLight();
+  if (ImGui::SliderFloat("Visible Light", &light, kVisibleMin, kVisibleMax, "%.2f")) {
+    occluders.SetMinVisibleLight(light);
+  }
+  float ratio = occluders.GetRequiredBodyRatio();
+  if (ImGui::SliderFloat("Visible Body Ratio", &ratio, kVisibleMin, kVisibleMax, "%.2f")) {
+    occluders.SetRequiredBodyRatio(ratio);
+  }
+}
+
 // 並びは CloudMotionStyle の値の順
 constexpr const char *kMotionStyleNames[] = {"Drift (same as sea)", "Boil upward", "Swirl"};
 
@@ -64,7 +80,7 @@ void DrawEdge(CloudEdgeLook &edge) {
 
 namespace CloudLookDebugUi {
 
-void Draw(StageClouds &clouds) {
+void Draw(StageClouds &clouds, CloudOccluders &occluders) {
 #ifdef USE_IMGUI
   if (!ImGui::CollapsingHeader("Cloud Look", ImGuiTreeNodeFlags_DefaultOpen)) {
     return;
@@ -94,6 +110,8 @@ void Draw(StageClouds &clouds) {
   ImGui::SliderFloat("Sky Light", &look.ambientIntensity, kLightMin, kLightMax, "%.2f");
   ImGui::SliderFloat("Sun Light", &look.sunIntensity, kLightMin, kLightMax, "%.2f");
   clouds.SetLook(look);
+  ImGui::Separator();
+  DrawVisibility(occluders);
 
   if (ImGui::Button("Reset Cloud Look")) {
     clouds.ResetLook();
@@ -104,6 +122,7 @@ void Draw(StageClouds &clouds) {
   }
 #else
   (void)clouds;
+  (void)occluders;
 #endif
 }
 

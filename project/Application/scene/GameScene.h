@@ -43,7 +43,6 @@
 #include "CloudObjectDebugUi.h"
 #include "Application/cloud/StageClouds.h"
 #include "Application/cloud/CloudLensWetness.h"
-#include "Application/cloud/HiddenThreatMarkers.h"
 #include "Application/occlusion/CloudOccluders.h"
 #include "IslandTurretSpawner.h"
 #include "gameflow/GameFlow.h"
@@ -264,7 +263,6 @@ private:
   StageIslands stageIslands_;      // 雲海の上へ頭を出す浮島の群れ(レールに沿って置く。距離感と速度感を出す)
   IslandOccluders islandOccluders_; // 浮島の遮蔽物(円柱)。OcclusionWorld へ登録して、ロックオンと弾が問い合わせる
   CloudOccluders cloudOccluders_{stageClouds_}; // 地形の雲の遮蔽。島と同じく OcclusionWorld へ登録する
-  HiddenThreatMarkers hiddenThreatMarkers_;     // 雲に隠れた敵の弾と、近くの敵の目印
   IslandTurretSpawner islandTurrets_; // タレットの島の上へ、自機が近づいたらタレットを出す
 
   // アクター関連

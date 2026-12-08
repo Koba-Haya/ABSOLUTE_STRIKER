@@ -26,3 +26,11 @@ bool OcclusionWorld::IsSegmentBlocked(const Vector3 &from, const Vector3 &to, ui
   }
   return false;
 }
+
+bool OcclusionWorld::IsBodyBlocked(const Vector3 &from, const Vector3 &center, float radius, uint32_t kinds) const {
+  for (const IOccluderSet *set : sets_) {
+    if ((set->GetKind() & kinds) == 0) continue;
+    if (set->IsBodyBlocked(from, center, radius)) return true;
+  }
+  return false;
+}

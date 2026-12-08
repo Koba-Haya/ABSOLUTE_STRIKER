@@ -21,18 +21,18 @@ namespace EnemyShootUtil {
 // 見えてから少し間を置く。長くしすぎると、陰から出ても撃たない敵に見える
 constexpr float kRevealShotDelay = 0.6f;
 
-// 世界座標 position の敵が、島か雲の陰に隠れているか(screen のカメラから position までの線分が遮られるか)を返す。
+// 敵 body が、screen のカメラから見て島か雲の陰に隠れているかを返す(島は中心、雲は体の見える割合で決まる)。
 // 見えない所から撃たれるのは理不尽なので、隠れている間は撃たない。ロックオンできない条件と同じにそろえている。
 // カメラが無い、遮蔽物が登録されていないときは false。島の上に乗るタレットは、島の円柱より上にいるので false になる
-bool IsHiddenFromCamera(const AbsoluteEngine::IScreenView& screen, const Vector3& position);
+bool IsHiddenFromCamera(const AbsoluteEngine::IScreenView& screen, const AbsoluteEngine::GameObject& body);
 
 // 「隠れている間は撃たない。出てきてから kRevealShotDelay 待つ」を、射撃コンポーネントごとに持つ小さな部品。
-// 使い方: 毎フレーム Update(screen, 位置, deltaTime) を呼び、撃ってよいかの判定のところで CanShoot() を見る。
+// 使い方: 毎フレーム Update(screen, 敵, deltaTime) を呼び、撃ってよいかの判定のところで CanShoot() を見る。
 // 一度も隠れなかった敵は、最初から撃ってよい(待ち時間は、隠れたあとの出てきたときだけ)
 class HideGate {
 public:
-    // 毎フレーム呼ぶ。screen はメインカメラの見え方。position は敵の世界座標。隠れていれば待ちをやり直し、見えていれば経過時間を進める
-    void Update(const AbsoluteEngine::IScreenView& screen, const Vector3& position, float deltaTime);
+    // 毎フレーム呼ぶ。screen はメインカメラの見え方。body は敵。隠れていれば待ちをやり直し、見えていれば経過時間を進める
+    void Update(const AbsoluteEngine::IScreenView& screen, const AbsoluteEngine::GameObject& body, float deltaTime);
     // 撃ってよいか(隠れておらず、出てきてから待ち時間が過ぎている)
     bool CanShoot() const { return visibleTime_ >= kRevealShotDelay; }
 

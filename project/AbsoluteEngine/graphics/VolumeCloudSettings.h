@@ -67,7 +67,7 @@ enum class CloudMotionStyle : int32_t {
 // 地形の雲の模様の動き。雲の位置と、開けた穴は動かない
 struct CloudMotion {
   CloudMotionStyle style = CloudMotionStyle::Boil;
-  float speed = 2.0f; // 模様が動く速さ(ユニット / 秒。Swirl は雲の外周の速さ。Drift は wind を使うので無関係)
+  float speed = 1.0f; // 模様が動く速さ(ユニット / 秒。Swirl は雲の外周の速さ。Drift は wind を使うので無関係)
 };
 
 struct VolumeCloudSettings {

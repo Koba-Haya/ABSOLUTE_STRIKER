@@ -32,7 +32,7 @@ void TurretShootComponent::Update(float deltaTime) {
     if (!GetOwner()) return;
 
     // 島の陰に隠れているかを毎フレーム追う(島の上のタレットは、島の円柱より上にいるので、隠れない)
-    hideGate_.Update(screen_, GetOwner()->GetTransform().translate, deltaTime);
+    hideGate_.Update(screen_, *GetOwner(), deltaTime);
 
     TrackPlayerVelocity(deltaTime);
 

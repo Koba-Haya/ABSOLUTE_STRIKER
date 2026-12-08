@@ -18,8 +18,6 @@ constexpr float kAheadMin = 5.0f;
 constexpr float kAheadMax = 300.0f;
 constexpr float kPositionDragSpeed = 0.5f;
 constexpr float kPercent = 100.0f;
-constexpr float kBlockThicknessMin = 0.5f;
-constexpr float kBlockThicknessMax = 40.0f;
 
 std::string CloudLabel(const StageClouds &clouds, size_t index) {
   const int percent = static_cast<int>(clouds.GetVolumes()[index].GetRemainingRatio() * kPercent + 0.5f);
@@ -77,14 +75,9 @@ void CloudObjectDebugUi::Draw(StageClouds &clouds, CloudOccluders &occluders, co
   ImGui::Text("Remaining at hole position: %.2f", clouds.RemainingAt(position_));
   ImGui::Text("Remaining along camera - hole: %.1f", clouds.RemainingAlong(eye, position_));
 
-  // 遮蔽: カメラから穴の位置までの雲の量が、しきい値以上なら、ロックオンできず、敵も撃たない
-  ImGui::SeparatorText("Occlusion");
-  float blockThickness = occluders.GetBlockThickness();
-  if (ImGui::SliderFloat("Block Thickness", &blockThickness, kBlockThicknessMin, kBlockThicknessMax, "%.1f")) {
-    occluders.SetBlockThickness(blockThickness);
-  }
-  const float thickness = occluders.ThicknessAlong(eye, position_);
-  ImGui::Text("Thickness to hole: %.1f (%s)", thickness, thickness >= blockThickness ? "blocked" : "visible");
+  // 遮蔽: 画面と同じ雲の模様で、カメラから穴の位置まで届く光の割合(しきい値の調整は Cloud Look の欄)
+  const float light = occluders.LightAlong(eye, position_);
+  ImGui::Text("Light from hole: %.2f (%s)", light, light < occluders.GetMinVisibleLight() ? "blocked" : "visible");
 #else
   (void)clouds;
   (void)occluders;

@@ -60,7 +60,7 @@ std::optional<AimTarget> FindTarget(const AbsoluteEngine::ISceneQuery& query, co
 
     // 島や雲の陰の対象には、照準を合わせない(隠れた敵の位置が、レティクルで分からないように)。
     // 距離の判定を通ったものだけに行い、問い合わせを減らす
-    if (OcclusionWorld::GetInstance().IsSegmentBlocked(eye, center, OccluderKind::kAll)) continue;
+    if (OcclusionWorld::GetInstance().IsBodyBlocked(eye, center, TargetRadius(*obj), OccluderKind::kAll)) continue;
 
     nearest = depth;
     found = AimTarget{depth, center, TargetRadius(*obj)};

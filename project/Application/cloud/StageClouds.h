@@ -5,6 +5,7 @@
 #include "AbsoluteEngine/graphics/cloud/CloudVolume.h"
 #include "CloudCatalog.h"
 
+class CloudNoiseTextures;
 class RailCameraComponent;
 class Renderer;
 
@@ -19,7 +20,12 @@ public:
   void Initialize(const CloudCatalog &catalog, const RailCameraComponent &rail);
 
   // このフレームに描くよう依頼する(雲海の層の依頼より後に呼ぶ)
-  void Draw(Renderer *renderer, const Vector3 &sunDirection, float time) const;
+  // 描いた時刻は覚えておき、OpticalDepthAlong が同じ模様を読むのに使う
+  void Draw(Renderer *renderer, const Vector3 &sunDirection, float time);
+
+  // 線分に沿って雲が光を弱める量(画面と同じ模様で調べる。透けて届く光の割合は exp(-戻り値))。
+  // stopAt を超えたら打ち切る。一度も描いていない間は 0
+  float OpticalDepthAlong(const Vector3 &from, const Vector3 &to, float stopAt) const;
 
   // position を中心にした球で、雲に穴を開ける。power: 威力。大きくて晴れにくい雲ほど、同じ威力で減る量が少ない。
   // 戻り値: 残量が変わった雲の数
@@ -50,6 +56,8 @@ public:
 
 private:
   const CloudCatalog *catalog_ = nullptr;
+  const CloudNoiseTextures *noise_ = nullptr; // 描画に使っている模様(Draw で受け取る)
+  float drawTime_ = 0.0f;
   VolumeCloudSettings look_ = MakeCloudObjectSettings();
   std::vector<CloudTone> tones_;     // 並びは catalog の GetTones() と同じ(調整 UI で変えられる現在の値)
   std::vector<CloudVolume> volumes_; // 並びは catalog の配置と同じ

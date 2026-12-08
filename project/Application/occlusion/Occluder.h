@@ -23,4 +23,11 @@ public:
   // 点 from から点 to までの線分が、このまとまりのどれかに遮られるなら true。
   // 端点が遮蔽物の内側にある場合も、遮られるとみなす。毎フレーム、弾の数だけ呼ばれるので、軽く保つこと
   virtual bool IsSegmentBlocked(const Vector3 &from, const Vector3 &to) const = 0;
+
+  // 点 from から見て、中心 center、半径 radius の物体が隠れているなら true。
+  // 既定は中心への線分だけで決める(島)。体のどれだけが見えるかで決めたいもの(雲)は、上書きする
+  virtual bool IsBodyBlocked(const Vector3 &from, const Vector3 &center, float radius) const {
+    (void)radius;
+    return IsSegmentBlocked(from, center);
+  }
 };

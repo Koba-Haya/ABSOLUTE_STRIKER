@@ -48,6 +48,12 @@ bool ClipAxis(float origin, float dir, float boxMin, float boxMax, float &tNear,
 
 } // namespace
 
+float CloudVolume::MaskValueAt(const Vector3 &position) const {
+  return SampleMask_({0.5f + (position.x - center_.x) / (2.0f * halfSize_.x),
+                      0.5f + (position.y - center_.y) / (2.0f * halfSize_.y),
+                      0.5f + (position.z - center_.z) / (2.0f * halfSize_.z)});
+}
+
 CloudVolume::CloudVolume(const Vector3 &center, const Vector3 &halfSize, const Vector3 &noiseOffset, float densityScale,
                          const CloudTone &tone)
     : center_(center),
