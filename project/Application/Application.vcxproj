@@ -307,6 +307,7 @@
     <ClCompile Include="cloud\CloudCatalog.cpp" />
     <ClCompile Include="cloud\StageClouds.cpp" />
     <ClCompile Include="cloud\CloudLensWetness.cpp" />
+    <ClCompile Include="cloud\HiddenThreatMarkers.cpp" />
     <ClCompile Include="scene\GameIntroDirector.cpp" />
     <ClCompile Include="scene\opening\StageStartPose.cpp" />
     <ClCompile Include="scene\opening\OpeningSequence.cpp" />
@@ -349,6 +350,7 @@
     <ClCompile Include="scene\StageIsland.cpp" />
     <ClCompile Include="scene\StageIslands.cpp" />
     <ClCompile Include="occlusion\IslandOccluders.cpp" />
+    <ClCompile Include="occlusion\CloudOccluders.cpp" />
     <ClCompile Include="occlusion\OcclusionWorld.cpp" />
     <ClCompile Include="scene\IslandTurretSpawner.cpp" />
     <ClCompile Include="scene\RebirthDirector.cpp" />
@@ -525,6 +527,7 @@
     <ClInclude Include="cloud\CloudCatalog.h" />
     <ClInclude Include="cloud\StageClouds.h" />
     <ClInclude Include="cloud\CloudLensWetness.h" />
+    <ClInclude Include="cloud\HiddenThreatMarkers.h" />
     <ClInclude Include="scene\GameIntroDirector.h" />
     <ClInclude Include="scene\opening\StageStartPose.h" />
     <ClInclude Include="scene\opening\IOpeningActions.h" />
@@ -579,6 +582,7 @@
     <ClInclude Include="scene\StageIslands.h" />
     <ClInclude Include="occlusion\Occluder.h" />
     <ClInclude Include="occlusion\IslandOccluders.h" />
+    <ClInclude Include="occlusion\CloudOccluders.h" />
     <ClInclude Include="occlusion\OcclusionWorld.h" />
     <ClInclude Include="scene\IslandTurretSpawner.h" />
     <ClInclude Include="scene\RebirthDirector.h" />

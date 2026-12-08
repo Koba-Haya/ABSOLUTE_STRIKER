@@ -4,6 +4,8 @@
 #include "AbsoluteEngine/scene/GameObject.h"
 
 std::unique_ptr<IChargeState> ChargeWaitState::Update(const ChargeStateContext& context) {
+    // 雲に隠れた敵は、突進を始めない(見えない所から攻撃しない)
+    if (context.hiddenByCloud) return nullptr;
     Vector3 playerPos{ 0.0f, 0.0f, 0.0f };
     float dist = 0.0f;
     if (!ChargeAiming::FindPlayer(context, playerPos, dist)) return nullptr;

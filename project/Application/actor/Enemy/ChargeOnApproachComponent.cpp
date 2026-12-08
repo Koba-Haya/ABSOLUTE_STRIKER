@@ -1,4 +1,5 @@
 #include "ChargeOnApproachComponent.h"
+#include "Application/occlusion/OcclusionWorld.h"
 #include "AbsoluteEngine/scene/ISceneQuery.h"
 #include "AbsoluteEngine/scene/IScreenView.h"
 #include "AbsoluteEngine/scene/GameObject.h"
@@ -38,7 +39,10 @@ void ChargeOnApproachComponent::Update(float deltaTime) {
         cameraVelocity = EstimateCameraVelocity_(deltaTime);
     }
 
-    const ChargeStateContext context{ *GetOwner(), query_, GetOwner()->GetComponent<TelegraphComponent>(), settings_, cameraVelocity, deltaTime };
+    const bool hiddenByCloud = screen_.HasCamera() && OcclusionWorld::GetInstance().IsSegmentBlocked(
+        screen_.GetEye(), GetOwner()->GetTransform().translate, OccluderKind::kCloud);
+    const ChargeStateContext context{ *GetOwner(), query_, GetOwner()->GetComponent<TelegraphComponent>(), settings_, cameraVelocity, deltaTime,
+                                      hiddenByCloud };
     // 次の状態は、今の状態が決める。切り替えは Update のあと(実行中の状態を消さないため)。1 フレームに 1 回
     std::unique_ptr<IChargeState> next = state_->Update(context);
     if (next) {

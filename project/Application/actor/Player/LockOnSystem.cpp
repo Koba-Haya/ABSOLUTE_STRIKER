@@ -10,7 +10,7 @@
 #include <cmath>
 
 namespace {
-// カメラから敵までの視線が、遮蔽物に遮られているか。ロックオンは、島と雲(将来)のどちらに遮られても狙えない
+// カメラから敵までの視線が、遮蔽物に遮られているか。ロックオンは、島と雲のどちらに遮られても狙えない
 // (島: 見えない。雲: 見えるが、ロックオンはできない、という決定)。通常弾の判定とは、遮る種類が違う
 bool IsHiddenFromCamera(const Vector3& eye, const Vector3& targetPos) {
     return OcclusionWorld::GetInstance().IsSegmentBlocked(eye, targetPos, OccluderKind::kAll);

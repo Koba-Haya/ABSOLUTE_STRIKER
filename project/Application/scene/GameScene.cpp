@@ -559,6 +559,7 @@ void GameScene::Initialize(const SceneServices &services) {
   OcclusionWorld::GetInstance().Clear();
   stageIslands_.BuildOccluders(islandOccluders_);
   OcclusionWorld::GetInstance().Register(&islandOccluders_);
+  OcclusionWorld::GetInstance().Register(&cloudOccluders_);
 
   // ゲームの進行を、道中から始める(次の状態は、状態クラスが決める)
   flow_.Start(std::make_unique<InProgressState>(), *this);
@@ -569,6 +570,7 @@ void GameScene::Initialize(const SceneServices &services) {
 
 void GameScene::Finalize() {
   OcclusionWorld::GetInstance().Unregister(&islandOccluders_); // このシーンが消えたあと、遮蔽物を指すポインタを残さない
+  OcclusionWorld::GetInstance().Unregister(&cloudOccluders_);
   mouseCapture_.Apply(false); // 隠していたOSマウスカーソルを必ず元に戻す
   // 破片のために潰した翅の三角形を元へ戻す(蝶のモデルは、次のゲームでも共有される)
   wingShatter_.Reset();
@@ -1863,6 +1865,10 @@ void GameScene::Draw() {
       if (obj) obj->DrawAfterClouds();
   }
   ParticleManager::GetInstance()->Draw(BlendMode::Alpha, false, ParticleDrawFilter::AfterCloudsOnly);
+  // 雲に隠れた敵の弾と、自機の近くの敵の目印(雲の手前に重ねる)
+  if (const auto *lens = GetMainCamera()) {
+      hiddenThreatMarkers_.Draw(renderer, GetRootObjects(), lens->GetEye(), playerObj_.get());
+  }
 
   // HUD等の2Dスプライト描画(開幕の演出の間は、俯瞰のカメラとレティクルの位置が合わないので、出さない。
   // 画面遷移の覆いが晴れる助走(イントロ)の間も、開幕の演出の一部なので、同じく出さない)
@@ -2006,7 +2012,7 @@ void GameScene::DrawEditorUI() {
         Renderer::GetInstance()->SetVolumeCloudQualityConfig(qualityConfig);
         stageClouds_.SetLook(cloudLook);
         if (const auto *camera = GetMainCamera()) {
-            cloudObjectDebugUi_.Draw(stageClouds_, camera->GetEye(), camera->GetTarget());
+            cloudObjectDebugUi_.Draw(stageClouds_, cloudOccluders_, camera->GetEye(), camera->GetTarget());
         }
         ImGui::Separator();
     }

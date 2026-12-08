@@ -1,6 +1,7 @@
 #pragma once
 #include "Type/Vector.h"
 
+class CloudOccluders;
 class StageClouds;
 
 // 地形の雲に穴を開けて確かめるための開発用の UI(突風が無い状態で、晴れ方と、残量の読み取りを確認する)。
@@ -9,7 +10,7 @@ class StageClouds;
 class CloudObjectDebugUi {
 public:
   // 呼び出し側が開いている ImGui のウィンドウの中に出す。eye、target: 今のカメラの位置と注視点
-  void Draw(StageClouds &clouds, const Vector3 &eye, const Vector3 &target);
+  void Draw(StageClouds &clouds, CloudOccluders &occluders, const Vector3 &eye, const Vector3 &target);
 
 private:
   int selected_ = 0;               // 選んでいる雲

@@ -23,6 +23,7 @@ struct ChargeStateContext {
     const ChargeSettings& settings;         // 設定
     Vector3 cameraVelocity;                 // カメラの推定移動速度(前のフレームとの目の位置の差。狙いの先読みに使う)
     float deltaTime;                        // 前のフレームからの経過秒
+    bool hiddenByCloud;                     // この敵が、カメラから見て雲に隠れているか(隠れている間は、突進を始めない)
 };
 
 // 突進する敵の「状態」の共通の形(State パターンの、状態の基底クラス)。

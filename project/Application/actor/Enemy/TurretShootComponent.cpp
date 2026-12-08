@@ -32,7 +32,7 @@ void TurretShootComponent::Update(float deltaTime) {
     if (!GetOwner()) return;
 
     // 島の陰に隠れているかを毎フレーム追う(島の上のタレットは、島の円柱より上にいるので、隠れない)
-    islandGate_.Update(screen_, GetOwner()->GetTransform().translate, deltaTime);
+    hideGate_.Update(screen_, GetOwner()->GetTransform().translate, deltaTime);
 
     TrackPlayerVelocity(deltaTime);
 
@@ -88,7 +88,7 @@ bool TurretShootComponent::CanFire(Vector3& outToPlayerDir) const {
     if (!screen_.IsOnScreen(currentPos, ndcMargin)) return false;
 
     // 島に隠れている(または、出てきたばかりの)敵は撃たない。クールダウンは進んだままなので、待ち時間が過ぎたら撃てる
-    if (!islandGate_.CanShoot()) return false;
+    if (!hideGate_.CanShoot()) return false;
 
     // --- プレイヤーを探す ---
     const auto playerObj = PlayerFinder::FindPlayer(query_);

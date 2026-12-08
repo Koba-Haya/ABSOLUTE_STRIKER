@@ -70,7 +70,7 @@ private:
 
     // ---- 状態 ----
     float cooldownTimer_ = 0.0f;
-    EnemyShootUtil::IslandHideGate islandGate_; // 島に隠れている間は撃たない。出てきてから少し待つ
+    EnemyShootUtil::HideGate hideGate_; // 島や雲に隠れている間は撃たない。出てきてから少し待つ
     int burstShotsRemaining_ = 0;  // 現在のバーストで残っている発射数
     float burstTimer_ = 0.0f;
     Vector3 prevPlayerPos_ = { 0.0f, 0.0f, 0.0f };  // 前フレームの自機の位置
