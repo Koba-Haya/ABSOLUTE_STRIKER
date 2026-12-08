@@ -9,4 +9,5 @@ struct GustSettings {
   float endRadius = 14.0f;  // 射程の終わりの半径(進むほど広がる)
   float startPower = 6.0f;  // 撃った直後の、雲を晴らす威力(通り道の中心の雲に与える量の目安)
   float endPower = 4.0f;    // 射程の終わりの威力(広がるほど弱くなる)
+  float visualScale = 0.6f; // 竜巻の見た目の大きさ(当たりの半径に対する割合)。当たりより細くして、周りを巻き込むように見せる
 };

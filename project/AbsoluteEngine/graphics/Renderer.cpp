@@ -14,6 +14,7 @@
 #include "EnergyOrb.h"
 #include "EnergyRibbon.h"
 #include "ShieldDome.h"
+#include "TornadoMesh.h"
 #include "Cylinder.h"
 #include "ShaderCompilerUtils.h"
 #include "Skybox.h"
@@ -290,6 +291,9 @@ void Renderer::Initialize(DirectXCommon *dx) {
     ribbonAlphaColorOnlyPipeline_ = std::make_unique<UnifiedPipeline>();
     CHECK_INIT(ribbonAlphaColorOnlyPipeline_->Initialize(device, utils, compiler,
                                                          includeHandler, ribbonAlphaColorOnlyDesc));
+    tornadoColorOnlyPipeline_ = std::make_unique<UnifiedPipeline>();
+    CHECK_INIT(tornadoColorOnlyPipeline_->Initialize(device, utils, compiler, includeHandler,
+                                                     UnifiedPipeline::MakeTornadoColorOnlyDesc()));
     shieldDomePipeline_ = std::make_unique<UnifiedPipeline>();
     CHECK_INIT(shieldDomePipeline_->Initialize(device, utils, compiler, includeHandler,
                                                UnifiedPipeline::MakeShieldDomeDesc()));
@@ -1710,6 +1714,26 @@ void Renderer::DrawRing(Ring *ring, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle) {
 
   // 描画
   ring->Draw(cmdList);
+}
+
+bool Renderer::InitializeTornado(TornadoMesh &tornado) {
+  return dx_ && tornado.Initialize(dx_->GetDevice());
+}
+
+void Renderer::DrawTornado(TornadoMesh *tornado) {
+  // 雲の合成のあと(描画先が色だけ)の版しか持たない。それ以外の描画先では、形式が合わないので描かない
+  if (!tornado || !tornado->IsReady() || !spriteColorOnly_ || !tornadoColorOnlyPipeline_ || !depthTexture_)
+    return;
+  auto *cmdList = dx_->GetCommandList();
+  GpuTimer::Scope gpuScope(dx_->GetGpuTimer(), cmdList, "Tornado");
+
+  tornadoColorOnlyPipeline_->SetPipelineState(cmdList);
+  cmdList->SetGraphicsRootConstantBufferView(0, tornado->GetParamsCBAddress());
+  cmdList->SetGraphicsRootConstantBufferView(1, tornado->GetTransformCBAddress());
+  ID3D12DescriptorHeap *heaps[] = {dx_->GetSRVHeap()};
+  cmdList->SetDescriptorHeaps(1, heaps);
+  cmdList->SetGraphicsRootDescriptorTable(2, depthTexture_->GetSrvGpuHandle());
+  tornado->Draw(cmdList);
 }
 
 bool Renderer::InitializeShieldDome(ShieldDome &dome) {

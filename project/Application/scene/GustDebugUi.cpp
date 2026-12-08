@@ -17,6 +17,8 @@ constexpr float kRadiusMin = 1.0f;
 constexpr float kRadiusMax = 30.0f;
 constexpr float kPowerMin = 0.1f;
 constexpr float kPowerMax = 20.0f;
+constexpr float kVisualScaleMin = 0.2f;
+constexpr float kVisualScaleMax = 1.2f;
 } // namespace
 #endif
 
@@ -36,6 +38,7 @@ void Draw(PlayerComponent &player, StageClouds &clouds) {
   ImGui::SliderFloat("End Radius", &settings.endRadius, kRadiusMin, kRadiusMax, "%.1f");
   ImGui::SliderFloat("Start Power", &settings.startPower, kPowerMin, kPowerMax, "%.2f");
   ImGui::SliderFloat("End Power", &settings.endPower, kPowerMin, kPowerMax, "%.2f");
+  ImGui::SliderFloat("Visual Size", &settings.visualScale, kVisualScaleMin, kVisualScaleMax, "%.2f");
   if (ImGui::Button("Reset Gust")) {
     settings = GustSettings{};
   }

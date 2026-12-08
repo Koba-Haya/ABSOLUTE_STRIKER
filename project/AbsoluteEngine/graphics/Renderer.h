@@ -41,6 +41,7 @@ class EnergyOrb;
 struct EnergyRibbonStyle;
 class EnergyRibbonParamsRing;
 class ShieldDome;
+class TornadoMesh;
 class Cylinder;
 class CloudNoiseTextures;
 class CloudObjectGpuData;
@@ -254,6 +255,11 @@ public:
   void DrawShieldDome(ShieldDome *dome);
   // ShieldDome のメッシュと定数バッファを、このレンダラーのデバイスで作る。失敗したら false
   bool InitializeShieldDome(ShieldDome &dome);
+  // 竜巻を描く。形と色は TornadoMesh::SetParams / SetTransform で、描く前に決めておく。
+  // アルファ合成で、シーンの深度を読んで手前の物の後ろは隠す。雲の合成のあと(描画先が色だけのとき)にだけ描く(それ以外では、何も描かない)
+  void DrawTornado(TornadoMesh *tornado);
+  // TornadoMesh のメッシュと定数バッファを、このレンダラーのデバイスで作る。失敗したら false
+  bool InitializeTornado(TornadoMesh &tornado);
   void DrawCylinder(Cylinder *cylinder, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle);
   // 軌跡(リボン)を、カメラに面を向けた帯として描く。シーンの Draw の中で、描きたい軌跡の数だけ呼ぶ。
   // blendMode: Add(既定。加算で光らせる。暗い背景向き)か Alpha(通常のアルファ合成。明るい背景でも、色が白く飛ばない)。それ以外は Add として描く
@@ -413,6 +419,7 @@ private:
   std::unique_ptr<UnifiedPipeline> arcRingPipeline_; // 切れ目のある輪(DrawArcRing)
   std::unique_ptr<UnifiedPipeline> arcRingColorOnlyPipeline_; // 同、雲の合成のあと(描画先が色だけ)の版
   std::unique_ptr<UnifiedPipeline> energyOrbColorOnlyPipeline_; // 渦巻く光の玉(DrawEnergyOrb)。雲の合成のあと(描画先が色だけ)の版だけ
+  std::unique_ptr<UnifiedPipeline> tornadoColorOnlyPipeline_;     // 竜巻(DrawTornado)。雲の合成のあと(描画先が色だけ)の版だけ
   std::unique_ptr<UnifiedPipeline> shieldDomePipeline_;           // シールドのドーム(DrawShieldDome)
   std::unique_ptr<UnifiedPipeline> shieldDomeColorOnlyPipeline_;  // 同、雲の合成のあとの版(シーンの深度を読む)
   std::unique_ptr<UnifiedPipeline> ribbonAlphaColorOnlyPipeline_; // リボン(アルファ合成)の、雲の合成のあとの版

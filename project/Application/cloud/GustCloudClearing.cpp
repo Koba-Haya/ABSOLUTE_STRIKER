@@ -12,7 +12,10 @@ void Apply(const std::vector<std::shared_ptr<AbsoluteEngine::GameObject>> &objec
     auto *gust = object->GetComponent<GustComponent>();
     if (!gust) continue;
     for (const GustComponent::ClearStamp &stamp : gust->ConsumeClearStamps()) {
-      clouds.Carve(stamp.position, stamp.radius, stamp.power);
+      // 雲が減ったら、巻き込んだ見た目にする
+      if (clouds.Carve(stamp.position, stamp.radius, stamp.power) > 0) {
+        gust->NotifyCaughtCloud();
+      }
     }
   }
 }

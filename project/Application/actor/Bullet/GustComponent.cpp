@@ -13,6 +13,10 @@ namespace {
 constexpr float kStampSpacing = 2.0f;
 // 通り道の 1 点に、重なって当たる長さの目安(半径に対する倍率)。1 回分の威力は、この長さを通り過ぎる間の回数で割る
 constexpr float kStampCoverage = 1.5f;
+// 散って消えるまでの秒
+constexpr float kFadeSeconds = 0.6f;
+// 雲を抜けたあと、巻き込んだ雲が離れきるまでの秒
+constexpr float kCloudCarrySeconds = 0.7f;
 
 float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
@@ -47,11 +51,16 @@ void GustComponent::Launch(const Vector3 &direction) {
   localDirection_ = ToViewAxes(view_, direction);
 }
 
-Vector3 GustComponent::GetWorldDirection() const { return ToWorldAxes(view_, localDirection_); }
-
 void GustComponent::Update(float deltaTime) {
   if (!GetOwner() || !view_.HasCamera()) return;
   age_ += deltaTime;
+  cloudCarry_ = (std::max)(cloudCarry_ - deltaTime / kCloudCarrySeconds, 0.0f);
+
+  if (ending_) {
+    fade_ += deltaTime / kFadeSeconds;
+    if (fade_ >= 1.0f) GetOwner()->Destroy();
+    return;
+  }
 
   // カメラから見て、まっすぐ進む。射程の終わりは越えない
   const float step = (std::min)(settings_.speed * deltaTime, settings_.range - travelled_);
@@ -66,7 +75,8 @@ void GustComponent::Update(float deltaTime) {
 
   // 島は通り抜けない
   if (OcclusionWorld::GetInstance().IsSegmentBlocked(previous, current, OccluderKind::kIsland)) {
-    GetOwner()->Destroy();
+    GetOwner()->SetPosition(previous); // 島の中ではなく、手前で散る
+    End_();
     return;
   }
 
@@ -82,6 +92,9 @@ void GustComponent::Update(float deltaTime) {
   // このフレームに通った線の上に、一定の間隔で、雲を晴らす場所を記録する
   const Vector3 moved{current.x - previous.x, current.y - previous.y, current.z - previous.z};
   const float length = std::sqrt(moved.x * moved.x + moved.y * moved.y + moved.z * moved.z);
+  if (deltaTime > 0.0f) {
+    worldVelocity_ = {moved.x / deltaTime, moved.y / deltaTime, moved.z / deltaTime};
+  }
   const float power = Lerp(settings_.startPower, settings_.endPower, progress) * kStampSpacing / (radius_ * kStampCoverage);
   for (float at = kStampSpacing - sinceStamp_; at <= length; at += kStampSpacing) {
     const float t = at / length;
@@ -90,7 +103,16 @@ void GustComponent::Update(float deltaTime) {
   sinceStamp_ = std::fmod(sinceStamp_ + length, kStampSpacing);
 
   if (travelled_ >= settings_.range) {
-    GetOwner()->Destroy();
+    End_();
+  }
+}
+
+void GustComponent::End_() {
+  ending_ = true;
+  if (auto *collider = GetOwner()->GetComponent<AbsoluteEngine::ColliderComponent>()) {
+    AbsoluteEngine::ColliderComponent::Settings shape = collider->GetSettings();
+    shape.type = AbsoluteEngine::ColliderComponent::Type::None;
+    collider->SetSettings(shape);
   }
 }
 

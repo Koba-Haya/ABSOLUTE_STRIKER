@@ -222,6 +222,9 @@
     <ClCompile Include="graphics\primitive\ShieldDome.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
+    <ClCompile Include="graphics\primitive\TornadoMesh.cpp">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClCompile>
     <ClCompile Include="graphics\primitive\Ring.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
@@ -509,6 +512,9 @@
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\ShieldDome.h">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\primitive\TornadoMesh.h">
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\Ring.h">

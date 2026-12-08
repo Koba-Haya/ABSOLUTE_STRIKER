@@ -704,6 +704,25 @@ PipelineDesc UnifiedPipeline::MakeShieldDomeDesc() {
   return d;
 }
 
+PipelineDesc UnifiedPipeline::MakeTornadoColorOnlyDesc() {
+  PipelineDesc d{};
+  d.inputElements = {
+      {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}, // 格子の位置(u, v)
+  };
+  d.vsPath = L"resources/engine/shaders/Tornado.VS.hlsl";
+  d.psPath = L"resources/engine/shaders/Tornado.PS.hlsl";
+  d.usePSMaterial_b0 = true;       // ルートパラメータ 0 番: PS の色と層の模様
+  d.useVSTransform_b0 = true;      // ルートパラメータ 1 番: VS の変換行列と層の形
+  d.usePSTextureTable_t0 = true;   // ルートパラメータ 2 番: シーンの深度(t0)
+  d.enableDepth = false;           // 描画先に深度バッファが付いていない。深度は、ピクセルシェーダーが比べる
+  d.dsvFormat = DXGI_FORMAT_UNKNOWN;
+  d.alphaBlend = true;
+  d.blendMode = BlendMode::Alpha;
+  d.cullMode = D3D12_CULL_MODE_NONE; // 筒の手前と奥の両方を描く
+  return d;
+}
+
 PipelineDesc UnifiedPipeline::MakeShieldDomeColorOnlyDesc() {
   PipelineDesc d = MakeShieldDomeDesc();
   d.psPath = L"resources/engine/shaders/ShieldDomeSrvDepth.PS.hlsl";

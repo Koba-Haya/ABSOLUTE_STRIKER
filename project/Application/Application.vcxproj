@@ -310,6 +310,7 @@
     <ClCompile Include="cloud\HiddenThreatMarkers.cpp" />
     <ClCompile Include="actor\Bullet\GustComponent.cpp" />
     <ClCompile Include="actor\Bullet\GustVisualComponent.cpp" />
+    <ClCompile Include="actor\Bullet\GustEffectParticles.cpp" />
     <ClCompile Include="actor\Bullet\PlayerShotHit.cpp" />
     <ClCompile Include="cloud\GustCloudClearing.cpp" />
     <ClCompile Include="scene\GustDebugUi.cpp" />
@@ -535,6 +536,7 @@
     <ClInclude Include="cloud\HiddenThreatMarkers.h" />
     <ClInclude Include="actor\Bullet\GustComponent.h" />
     <ClInclude Include="actor\Bullet\GustVisualComponent.h" />
+    <ClInclude Include="actor\Bullet\GustEffectParticles.h" />
     <ClInclude Include="actor\Bullet\PlayerShotHit.h" />
     <ClInclude Include="cloud\GustCloudClearing.h" />
     <ClInclude Include="scene\GustDebugUi.h" />

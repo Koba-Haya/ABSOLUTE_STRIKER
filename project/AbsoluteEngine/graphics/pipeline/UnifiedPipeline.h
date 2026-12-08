@@ -138,6 +138,9 @@ public:
   // 同、雲の合成のあと(描画先が色だけで、深度バッファが付いていない)に描く版。シーンの深度を、テクスチャ(t0)として読んで、
   // ピクセルシェーダーが自分で比べる(ルートパラメータは 0 = b0(PS)、1 = b0(VS)、2 = t0(深度))
   static PipelineDesc MakeShieldDomeColorOnlyDesc();
+  // 竜巻(TornadoMesh)。格子を層の数だけ重ね、頂点シェーダーが形を作り、ピクセルシェーダーが流れる筋を描く。通常のアルファ合成。
+  // 雲の合成のあと(描画先が色だけ)に描く版だけを持つ(ルートパラメータは 0 = b0(PS)、1 = b0(VS)、2 = t0(シーンの深度))
+  static PipelineDesc MakeTornadoColorOnlyDesc();
   // 軌跡の帯(リボン)。頂点は位置・UV・色。b0 は VS の変換行列だけ(PS の定数バッファ・テクスチャなし)
   static PipelineDesc MakeRibbonDesc();
   static PipelineDesc MakeCylinderDesc();
