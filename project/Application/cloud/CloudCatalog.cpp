@@ -13,6 +13,10 @@ constexpr const char *kTypesPath = "resources/app/cloud/cloudTypes.json";
 constexpr const char *kPlacementsPath = "resources/app/cloud/cloudPlacements.json";
 
 // JSON の項目名
+constexpr const char *kKeyTones = "tones";
+constexpr const char *kKeyTone = "tone";
+constexpr const char *kKeyLitColor = "litColor";
+constexpr const char *kKeyShadowColor = "shadowColor";
 constexpr const char *kKeyTypes = "types";
 constexpr const char *kKeyId = "id";
 constexpr const char *kKeyHalfSize = "halfSize";
@@ -72,11 +76,37 @@ std::string ReadName(const nlohmann::json &entry, const char *key, const std::st
   }
   return it->get<std::string>();
 }
+// 3 つの 0 以上の数の配列を読む(省略したら既定値のまま)
+void ReadVector(const nlohmann::json &entry, const char *key, Vector3 &target, const std::string &label, const std::string &path) {
+  const auto it = entry.find(key);
+  if (it == entry.end()) return;
+  bool valid = it->is_array() && it->size() == kVectorComponentCount;
+  for (size_t i = 0; valid && i < kVectorComponentCount; ++i) {
+    valid = (*it)[i].is_number() && (*it)[i].get<float>() >= 0.0f;
+  }
+  if (!valid) {
+    FailInvalid(path, label + " must be an array of 3 numbers (0 or more)");
+  }
+  target = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()};
+}
 } // namespace
 
 void CloudCatalog::Load() {
-  // 種類
   const std::string typesPath = AbsoluteEngine::AssetPath::Resolve(kTypesPath).string();
+
+  // 色
+  const nlohmann::json toneList = ReadList(typesPath, kKeyTones);
+  tones_.clear();
+  for (size_t i = 0; i < toneList.size(); ++i) {
+    const nlohmann::json &entry = toneList[i];
+    CloudToneDefinition tone;
+    tone.id = ReadName(entry, kKeyId, EntryLabel(kKeyTones, i, kKeyId), typesPath);
+    ReadVector(entry, kKeyLitColor, tone.tone.lit, EntryLabel(kKeyTones, i, kKeyLitColor), typesPath);
+    ReadVector(entry, kKeyShadowColor, tone.tone.shadow, EntryLabel(kKeyTones, i, kKeyShadowColor), typesPath);
+    tones_.push_back(std::move(tone));
+  }
+
+  // 種類
   const nlohmann::json typeList = ReadList(typesPath, kKeyTypes);
   types_.clear();
   for (size_t i = 0; i < typeList.size(); ++i) {
@@ -87,17 +117,17 @@ void CloudCatalog::Load() {
       if (existing.id == type.id) FailInvalid(typesPath, "duplicate id \"" + type.id + "\"");
     }
 
-    if (const auto it = entry.find(kKeyHalfSize); it != entry.end()) {
-      const std::string label = EntryLabel(kKeyTypes, i, kKeyHalfSize);
-      if (!it->is_array() || it->size() != kVectorComponentCount) {
-        FailInvalid(typesPath, label + " must be an array of 3 numbers");
-      }
-      for (const auto &component : *it) {
-        if (!component.is_number() || component.get<float>() <= 0.0f) {
-          FailInvalid(typesPath, label + " must be an array of 3 positive numbers");
-        }
-      }
-      type.halfSize = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()};
+    const std::string halfSizeLabel = EntryLabel(kKeyTypes, i, kKeyHalfSize);
+    ReadVector(entry, kKeyHalfSize, type.halfSize, halfSizeLabel, typesPath);
+    if (type.halfSize.x <= 0.0f || type.halfSize.y <= 0.0f || type.halfSize.z <= 0.0f) {
+      FailInvalid(typesPath, halfSizeLabel + " must be positive");
+    }
+    const std::string toneId = ReadName(entry, kKeyTone, EntryLabel(kKeyTypes, i, kKeyTone), typesPath);
+    while (type.toneIndex < tones_.size() && tones_[type.toneIndex].id != toneId) {
+      ++type.toneIndex;
+    }
+    if (type.toneIndex == tones_.size()) {
+      FailInvalid(typesPath, EntryLabel(kKeyTypes, i, kKeyTone) + " is unknown: \"" + toneId + "\"");
     }
     ReadNumber(entry, kKeyDensityScale, type.densityScale, EntryLabel(kKeyTypes, i, kKeyDensityScale), typesPath);
     ReadNumber(entry, kKeyClearResistance, type.clearResistance, EntryLabel(kKeyTypes, i, kKeyClearResistance), typesPath);

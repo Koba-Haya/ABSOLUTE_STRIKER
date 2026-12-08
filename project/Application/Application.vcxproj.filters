@@ -136,6 +136,7 @@
     <ClCompile Include="actor\Bullet\GustEffectParticles.cpp" />
     <ClCompile Include="actor\Bullet\PlayerShotHit.cpp" />
     <ClCompile Include="cloud\GustCloudClearing.cpp" />
+    <ClCompile Include="scene\CloudLookDebugUi.cpp" />
     <ClCompile Include="scene\GustDebugUi.cpp" />
     <ClCompile Include="scene\CloudObjectDebugUi.cpp" />
     <ClCompile Include="actor\Bullet\BulletBuilder.cpp" />
@@ -369,6 +370,7 @@
     <ClInclude Include="actor\Bullet\GustEffectParticles.h" />
     <ClInclude Include="actor\Bullet\PlayerShotHit.h" />
     <ClInclude Include="cloud\GustCloudClearing.h" />
+    <ClInclude Include="scene\CloudLookDebugUi.h" />
     <ClInclude Include="scene\GustDebugUi.h" />
     <ClInclude Include="actor\Bullet\GustSettings.h" />
     <ClInclude Include="scene\CloudObjectDebugUi.h" />

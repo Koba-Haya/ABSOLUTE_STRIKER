@@ -92,13 +92,15 @@ struct VolumeCloudSettings {
 };
 
 // 地形の雲(CloudVolume。晴らせる雲)の、全部の雲で共通の見た目の既定の設定を作る。
-// 箱の既定値より濃く、隙間を少なくする。小さい雲は視線が通る厚みが短く、薄い霧のように見えて、穴を開けても分からないため。
-// 向こうを隠すかたまりに見えることを、実画面で確認した値(調整 UI で詰める)
+// 濃くはっきりしたかたまりにする(背景の雲海と区別でき、晴らした所が分かるように)。濃くするだけだと
+// なめらかな卵形になるので、しきい値と削りを強くして、もこもこさせる(調整 UI で詰める)
 inline VolumeCloudSettings MakeCloudObjectSettings() {
   VolumeCloudSettings s;
-  s.threshold = 0.55f;
-  s.density = 0.12f;
-  s.edgeFade = 0.50f;
+  s.noiseScale = 0.08f;
+  s.threshold = 0.70f;
+  s.erosion = 0.75f;
+  s.density = 0.60f;
+  s.edgeFade = 0.35f;
   s.ambientIntensity = 0.6f;
   return s;
 }

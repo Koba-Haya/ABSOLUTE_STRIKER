@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "GameScene.h"
+#include "CloudLookDebugUi.h"
 #include "GustDebugUi.h"
 #include "Application/cloud/GustCloudClearing.h"
 #include "Renderer.h"
@@ -1927,6 +1928,7 @@ void GameScene::DrawEditorUI() {
             GustDebugUi::Draw(*player, stageClouds_);
         }
     }
+    CloudLookDebugUi::Draw(stageClouds_);
 
     if (ImGui::CollapsingHeader("Death Director")) {
         // 死亡演出の確認用。設定は、次に死んだとき(Begin)に反映される。「Hold at Cover」を入れると、遷移を要求せず、演出をその場で保つ

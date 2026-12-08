@@ -17,6 +17,10 @@ float Fraction(float value) { return value - std::floor(value); }
 
 void StageClouds::Initialize(const CloudCatalog &catalog, const RailCameraComponent &rail) {
   catalog_ = &catalog;
+  tones_.clear();
+  for (const CloudToneDefinition &tone : catalog.GetTones()) {
+    tones_.push_back(tone.tone);
+  }
   volumes_.clear();
   volumes_.reserve(catalog.GetPlacements().size());
   for (const CloudPlacement &placement : catalog.GetPlacements()) {
@@ -28,7 +32,7 @@ void StageClouds::Initialize(const CloudCatalog &catalog, const RailCameraCompon
     const float number = static_cast<float>(volumes_.size());
     const Vector3 noiseOffset{Fraction(number * kNoiseOffsetStep.x), Fraction(number * kNoiseOffsetStep.y),
                               Fraction(number * kNoiseOffsetStep.z)};
-    volumes_.emplace_back(center, type.halfSize, noiseOffset, type.densityScale);
+    volumes_.emplace_back(center, type.halfSize, noiseOffset, type.densityScale, tones_[type.toneIndex]);
   }
 }
 
@@ -38,6 +42,24 @@ void StageClouds::Draw(Renderer *renderer, const Vector3 &sunDirection, float ti
 
 const CloudTypeDefinition &StageClouds::GetType(size_t index) const {
   return catalog_->GetTypes()[catalog_->GetPlacements()[index].typeIndex];
+}
+
+const std::string &StageClouds::GetToneName(size_t toneIndex) const { return catalog_->GetTones()[toneIndex].id; }
+
+void StageClouds::SetTone(size_t toneIndex, const CloudTone &tone) {
+  tones_[toneIndex] = tone;
+  for (size_t i = 0; i < volumes_.size(); ++i) {
+    if (GetType(i).toneIndex == toneIndex) {
+      volumes_[i].SetTone(tone);
+    }
+  }
+}
+
+void StageClouds::ResetLook() {
+  look_ = MakeCloudObjectSettings();
+  for (size_t i = 0; i < tones_.size(); ++i) {
+    SetTone(i, catalog_->GetTones()[i].tone);
+  }
 }
 
 int StageClouds::Carve(const Vector3 &position, float radius, float power) {

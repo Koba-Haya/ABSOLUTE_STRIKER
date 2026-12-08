@@ -17,7 +17,8 @@ struct CloudInstance {
     float32_t3 halfSize;
     uint32_t maskSlot;       // 残量マスの区画の番号
     float32_t3 noiseOffset;  // 形のノイズを引く位置のずらし(同じ形が並ばないように)
-    float32_t padding;
+    float32_t3 litColor;     // 光が当たる面の色(雲の種類ごと)
+    float32_t3 shadowColor;  // 影の側の色(雲の種類ごと)
 };
 
 StructuredBuffer<CloudInstance> gClouds : register(t4);
@@ -32,6 +33,8 @@ static const uint32_t kMaskRows = 16u;
 static const uint32_t kMaxHits = 8u;          // 1 本の視線で扱う雲の数の上限(手前から)
 static const uint32_t kMaxTotalSteps = 96u;   // 1 本の視線の、歩数の合計の上限
 static const float32_t kMinRemaining = 0.002f;
+// 上側の空の光の色味(雲の litColor を掛けて使う)
+static const float32_t3 kObjectAmbientHigh = float32_t3(0.80f, 0.86f, 1.00f);
 
 struct Hit {
     float32_t tNear;
@@ -87,16 +90,19 @@ float32_t CloudInstanceDensity(CloudInstance cloud, float32_t3 p, bool useDetail
 }
 
 // まとめた区間に含まれる雲(hits[first] から hits[end - 1])の、点 p の濃さ。重なる所は濃い方。
-// heightRatio: 濃い方の雲の中の高さ(0 = 下、1 = 上)
-float32_t GroupDensity(Hit hits[kMaxHits], uint32_t first, uint32_t end, float32_t3 p, bool useDetail, out float32_t heightRatio) {
+// heightRatio: 濃い方の雲の中の高さ(0 = 下、1 = 上)。dominant: 濃い方の雲の番号(色を決めるのに使う)
+float32_t GroupDensity(Hit hits[kMaxHits], uint32_t first, uint32_t end, float32_t3 p, bool useDetail, out float32_t heightRatio,
+                       out uint32_t dominant) {
     float32_t density = 0.0f;
     heightRatio = 0.5f;
+    dominant = hits[first].index;
     [loop]
     for (uint32_t i = first; i < end; ++i) {
         CloudInstance cloud = gClouds[hits[i].index];
         float32_t d = CloudInstanceDensity(cloud, p, useDetail);
         if (d > density) {
             density = d;
+            dominant = hits[i].index;
             heightRatio = saturate(0.5f + (p.y - cloud.center.y) / (2.0f * cloud.halfSize.y));
         }
     }
@@ -181,13 +187,14 @@ VolumeCloudResult MarchCloudObjects(float32_t3 origin, float32_t3 dir, float32_t
             float32_t dt = min(stepLength, groupEnd - tStart);
             float32_t3 p = origin + dir * (tStart + dt * jitter);
             float32_t heightRatio;
-            float32_t density = GroupDensity(hits, first, end, p, true, heightRatio);
+            uint32_t dominant;
+            float32_t density = GroupDensity(hits, first, end, p, true, heightRatio, dominant);
             if (density <= kMinDensity) {
                 continue;
             }
             float32_t stepTransmittance = exp(-density * gExtinction * dt);
 
-            // 光: 太陽(途中の雲に遮られずに届く分 * 位相)と、空からの光(上ほど明るい)。雲海の箱の雲と同じ計算
+            // 光: 太陽(途中の雲に遮られずに届く分 * 位相)と、空からの光(上ほど明るい)。色は雲の種類ごと
             float32_t lightDepth = 0.0f;
             float32_t3 lightPos = p;
             float32_t lightStep = gLightStepLength;
@@ -195,12 +202,14 @@ VolumeCloudResult MarchCloudObjects(float32_t3 origin, float32_t3 dir, float32_t
             for (uint32_t l = 0u; l < lightCount; ++l) {
                 lightPos += gSunDirection * lightStep;
                 float32_t unusedHeight;
-                lightDepth += GroupDensity(hits, first, end, lightPos, false, unusedHeight) * lightStep;
+                uint32_t unusedDominant;
+                lightDepth += GroupDensity(hits, first, end, lightPos, false, unusedHeight, unusedDominant) * lightStep;
                 lightStep *= kLightStepGrowth;
             }
             float32_t lift = saturate(heightRatio + gShadowLift * (1.0f - heightRatio));
-            float32_t3 ambient = lerp(kAmbientLow, kAmbientHigh, lift) * gAmbientIntensity;
-            float32_t3 sun = kSunColor * gSunIntensity * exp(-lightDepth * gExtinction) * phase;
+            float32_t3 litColor = gClouds[dominant].litColor;
+            float32_t3 ambient = lerp(gClouds[dominant].shadowColor, kObjectAmbientHigh * litColor, lift) * gAmbientIntensity;
+            float32_t3 sun = kSunColor * litColor * gSunIntensity * exp(-lightDepth * gExtinction) * phase;
 
             result.color += result.transmittance * (1.0f - stepTransmittance) * (ambient + sun);
             result.transmittance *= stepTransmittance;

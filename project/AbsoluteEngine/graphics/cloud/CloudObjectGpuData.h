@@ -30,7 +30,8 @@ private:
     Vector3 halfSize;
     uint32_t maskSlot;
     Vector3 noiseOffset;
-    float padding;
+    Vector3 litColor;
+    Vector3 shadowColor;
   };
   struct Candidate {
     float nearDistance; // カメラから雲のいちばん近い所までの目安(並べ替え用)

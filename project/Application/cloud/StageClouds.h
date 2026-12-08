@@ -36,6 +36,14 @@ public:
   // index 番目の雲の種類
   const CloudTypeDefinition &GetType(size_t index) const;
 
+  // 雲の色の組(通常、雷雲)。変えると、その色を使う全部の雲に反映する(調整 UI 用)
+  size_t GetToneCount() const { return tones_.size(); }
+  const std::string &GetToneName(size_t toneIndex) const;
+  const CloudTone &GetTone(size_t toneIndex) const { return tones_[toneIndex]; }
+  void SetTone(size_t toneIndex, const CloudTone &tone);
+  // 見た目と色を、既定(JSON の値)へ戻す
+  void ResetLook();
+
   // 全部の雲で共通の見た目(調整 UI が、コピーを編集して SetLook で戻す)
   const VolumeCloudSettings &GetLook() const { return look_; }
   void SetLook(const VolumeCloudSettings &look) { look_ = look; }
@@ -43,5 +51,6 @@ public:
 private:
   const CloudCatalog *catalog_ = nullptr;
   VolumeCloudSettings look_ = MakeCloudObjectSettings();
+  std::vector<CloudTone> tones_;     // 並びは catalog の GetTones() と同じ(調整 UI で変えられる現在の値)
   std::vector<CloudVolume> volumes_; // 並びは catalog の配置と同じ
 };

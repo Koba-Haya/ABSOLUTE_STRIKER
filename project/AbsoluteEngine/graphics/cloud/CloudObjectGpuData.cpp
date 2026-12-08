@@ -70,8 +70,8 @@ uint32_t CloudObjectGpuData::Prepare(ID3D12GraphicsCommandList *cmdList, const s
   const size_t visible = (std::min)(candidates_.size(), kMaxVisibleClouds);
   for (size_t i = 0; i < visible; ++i) {
     const CloudVolume &volume = volumes[candidates_[i].slot];
-    instanceMapped_[i] = {volume.GetCenter(),      candidates_[i].densityScale, volume.GetHalfSize(),
-                          candidates_[i].slot,     volume.GetNoiseOffset(),     0.0f};
+    instanceMapped_[i] = {volume.GetCenter(),    candidates_[i].densityScale, volume.GetHalfSize(), candidates_[i].slot,
+                          volume.GetNoiseOffset(), volume.GetTone().lit,       volume.GetTone().shadow};
   }
 
   maskAtlas_.Update(cmdList, volumes);

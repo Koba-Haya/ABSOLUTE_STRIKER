@@ -48,10 +48,11 @@ bool ClipAxis(float origin, float dir, float boxMin, float boxMax, float &tNear,
 
 } // namespace
 
-CloudVolume::CloudVolume(const Vector3 &center, const Vector3 &halfSize, const Vector3 &noiseOffset, float densityScale)
+CloudVolume::CloudVolume(const Vector3 &center, const Vector3 &halfSize, const Vector3 &noiseOffset, float densityScale,
+                         const CloudTone &tone)
     : center_(center),
       halfSize_{(std::max)(halfSize.x, kMinHalfSize), (std::max)(halfSize.y, kMinHalfSize), (std::max)(halfSize.z, kMinHalfSize)},
-      noiseOffset_(noiseOffset), densityScale_(densityScale) {
+      noiseOffset_(noiseOffset), densityScale_(densityScale), tone_(tone) {
   Restore();
 }
 

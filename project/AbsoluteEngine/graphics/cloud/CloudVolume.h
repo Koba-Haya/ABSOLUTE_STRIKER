@@ -10,6 +10,12 @@ constexpr int32_t kCloudMaskSizeY = 8;
 constexpr int32_t kCloudMaskSizeZ = 16;
 constexpr size_t kCloudMaskCellCount = static_cast<size_t>(kCloudMaskSizeX) * kCloudMaskSizeY * kCloudMaskSizeZ;
 
+// 雲の色(リニア色。雲の種類ごとに変えて、通常の雲と雷雲を見分ける)
+struct CloudTone {
+  Vector3 lit{0.55f, 0.62f, 0.80f};      // 光が当たる面の色(太陽の光と、上側の空の光に掛ける)
+  Vector3 shadow{0.055f, 0.105f, 0.288f}; // 影の側の色(下側の空の光)
+};
+
 // 地形として置く雲 1 個。ワールドに固定した箱(に内接する楕円体の塊)と、その「残量マス」を持つ。
 //
 // 残量マス: 箱を細かいマスに分け、マスごとに、雲がどれだけ残っているか(1 = 全部ある、0 = 晴れた)を持つ。
@@ -22,13 +28,16 @@ class CloudVolume {
 public:
   // center: 箱の中心(ワールド)。halfSize: 中心から面までの距離。
   // noiseOffset: 形のノイズを引く位置のずらし(ノイズ座標。同じ大きさの雲が、同じ形にならないように)。
-  // densityScale: 濃さの倍率(見た目の共通の濃さに掛ける)
-  CloudVolume(const Vector3 &center, const Vector3 &halfSize, const Vector3 &noiseOffset, float densityScale);
+  // densityScale: 濃さの倍率(見た目の共通の濃さに掛ける)。tone: 雲の色
+  CloudVolume(const Vector3 &center, const Vector3 &halfSize, const Vector3 &noiseOffset, float densityScale,
+              const CloudTone &tone);
 
   const Vector3 &GetCenter() const { return center_; }
   const Vector3 &GetHalfSize() const { return halfSize_; }
   const Vector3 &GetNoiseOffset() const { return noiseOffset_; }
   float GetDensityScale() const { return densityScale_; }
+  const CloudTone &GetTone() const { return tone_; }
+  void SetTone(const CloudTone &tone) { tone_ = tone; }
 
   // position(ワールド)を中心にした球の範囲の残量を減らす。
   // radius: 球の半径(ユニット)。中心の近くは amount そのまま、半径の外へ向けて 0 へなめらかに弱まる。
@@ -63,6 +72,7 @@ private:
   Vector3 halfSize_;
   Vector3 noiseOffset_;
   float densityScale_;
+  CloudTone tone_;
   std::array<float, kCloudMaskCellCount> cells_{};
   uint64_t stamp_ = 0;
 };
