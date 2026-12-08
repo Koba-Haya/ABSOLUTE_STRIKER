@@ -59,6 +59,12 @@ cbuffer VolumeCloudParam : register(b0) {
     float32_t gMoundScale;             // 層: 起伏の細かさ(形のノイズの細かさに対する倍率。大きいほど、小さな盛り上がり)
     float32_t gDebugView;              // 層: 確認用の表示(0 = 通常、1 = 光の厚み(1 - 透過率)、2 = 雲の表面の高さ)
     float32_t gObjectCount;            // 地形の雲(CloudObjects.PS)を描くときの、雲の数
+    float32_t gEdgeRimStrength;        // 地形の雲: 縁の色の強さ(0 で付けない)
+    float32_t gEdgeRimRadius;          // 地形の雲: 縁の幅(低解像度の画素)
+    float32_t gEdgeRimLight;           // 地形の雲: 縁の色(0 = 濃い色、1 = 明るい色)
+    float32_t gEdgeHardness;           // 地形の雲: 薄い部分の幅を狭くする度合い(0 から 1)
+    float32_t gMotionStyle;            // 地形の雲: 模様の動き方(CloudMotionStyle の値)
+    float32_t gMotionSpeed;            // 地形の雲: 模様が動く速さ(ユニット / 秒)
 };
 
 static const float32_t kFarDepth = 0.99999f;           // これ以上の深度は、何も描かれていない(無限遠)

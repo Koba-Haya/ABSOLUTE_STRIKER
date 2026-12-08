@@ -1197,6 +1197,17 @@ void Renderer::FillVolumeCloudParam_(VolumeCloudParam &param, const VolumeCloudS
   param.seaFillThreshold = impact.seaFillThreshold;
   param.seaFillRelief = impact.seaFillRelief;
   param.objectCount = 0.0f; // 地形の雲を描くときだけ、描く側で数を入れる
+
+  // 縁の見せ方(地形の雲の設定だけが None 以外になる)。幅は、画面の画素から低解像度の画素へ直す
+  const CloudEdgeLook &edge = s.edge;
+  const bool darkRim = edge.style == CloudEdgeStyle::DarkRim;
+  const bool lightRim = edge.style == CloudEdgeStyle::SharpLightRim;
+  param.edgeRimStrength = darkRim ? edge.darkStrength : (lightRim ? edge.lightStrength : 0.0f);
+  param.edgeRimRadius = edge.rimWidth / static_cast<float>(divisor);
+  param.edgeRimLight = lightRim ? 1.0f : 0.0f;
+  param.edgeHardness = lightRim ? edge.hardness : 0.0f;
+  param.motionStyle = static_cast<float>(s.motion.style);
+  param.motionSpeed = s.motion.speed;
 }
 
 bool Renderer::DrawVolumeCloudPass_() {

@@ -618,6 +618,14 @@ private:
     float moundScale;
     float debugView;
     float objectCount;  // 地形の雲を描くときの、雲の数
+    // 地形の雲の縁の見せ方(CloudEdgeLook)
+    float edgeRimStrength; // 縁の色の強さ(0 で付けない)
+    float edgeRimRadius;   // 縁の幅(低解像度の画素)
+    float edgeRimLight;    // 縁の色(0 = 濃い色、1 = 明るい色)
+    float edgeHardness;    // 薄い部分の幅を狭くする度合い
+    // 地形の雲の模様の動き(CloudMotion)
+    float motionStyle;
+    float motionSpeed;
   };
   std::unique_ptr<UnifiedPipeline> volumeCloudDepthPipeline_;     // パス 1: 深度を低解像度へ縮める
   std::unique_ptr<UnifiedPipeline> volumeCloudPipeline_;          // パス 2: 雲を低解像度で描く

@@ -35,6 +35,14 @@ static const uint32_t kMaxTotalSteps = 96u;   // 1 本の視線の、歩数の�
 static const float32_t kMinRemaining = 0.002f;
 // 上側の空の光の色味(雲の litColor を掛けて使う)
 static const float32_t3 kObjectAmbientHigh = float32_t3(0.80f, 0.86f, 1.00f);
+// 薄い部分の幅を狭くするときの境目(gEdgeHardness が 1 のとき、この範囲だけが中間の濃さになる)
+static const float32_t kHardRemainingLow = 0.35f; // 残量がこれ以下は、晴れた扱い
+static const float32_t kHardRemainingHigh = 0.65f; // 残量がこれ以上は、全部ある扱い
+static const float32_t kHardShapeHigh = 0.18f;     // 模様の濃さがこれ以上は、最も濃い扱い
+// 模様の動き方(C++ の CloudMotionStyle の値の間の境目)
+static const float32_t kMotionBoilFrom = 0.5f;
+static const float32_t kMotionSwirlFrom = 1.5f;
+static const float32_t kDetailMotionRatio = 2.0f;  // 細かい模様は、大きな形より速く動かす(形が崩れながら動くように)
 
 struct Hit {
     float32_t tNear;
@@ -71,6 +79,26 @@ float32_t SampleRemaining(uint32_t slot, float32_t3 unit) {
     return gMaskAtlas.SampleLevel(gClamp, (tile * kMaskSize + texel) / atlasSize, 0.0f);
 }
 
+// 縦の軸(y)の周りに回す
+float32_t3 RotateY(float32_t3 v, float32_t angle) {
+    float32_t s;
+    float32_t c;
+    sincos(angle, s, c);
+    return float32_t3(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
+}
+
+// 模様を引く位置を、動き方に合わせてずらす。local: 雲の中心から見た位置。rate: 速さの倍率
+float32_t3 MovedPosition(CloudInstance cloud, float32_t3 local, float32_t rate) {
+    if (gMotionStyle < kMotionBoilFrom) {
+        return local - gWindVelocity * gTime; // 風で流れる(大きな形も細かい模様も同じ速さ)
+    }
+    float32_t distance = gMotionSpeed * rate * gTime;
+    if (gMotionStyle < kMotionSwirlFrom) {
+        return local - float32_t3(0.0f, distance, 0.0f); // 下から上へ
+    }
+    return RotateY(local, distance / max(cloud.halfSize.x, cloud.halfSize.z)); // 外周が速さのとおりに回る
+}
+
 // 点 p の、雲 1 個の濃さ
 float32_t CloudInstanceDensity(CloudInstance cloud, float32_t3 p, bool useDetail) {
     float32_t3 local = p - cloud.center;
@@ -80,13 +108,17 @@ float32_t CloudInstanceDensity(CloudInstance cloud, float32_t3 p, bool useDetail
         return 0.0f;
     }
     float32_t remaining = SampleRemaining(cloud.maskSlot, n * 0.5f + 0.5f);
+    remaining = lerp(remaining, smoothstep(kHardRemainingLow, kHardRemainingHigh, remaining), gEdgeHardness);
     if (remaining <= kMinRemaining) {
         return 0.0f; // 晴れた所は、ノイズを引かずに終わる
     }
-    // ノイズは風で流れる。残量マスは箱に固定なので、開けた穴は同じ場所に残る
-    float32_t3 noisePos = (local - gWindVelocity * gTime) * gNoiseScale + cloud.noiseOffset;
-    float32_t4 shape = gShape.SampleLevel(gWrap, noisePos, 0.0f);
-    return ShapeDensity(shape, noisePos, fade, gThreshold, 0.0f, useDetail, 0.0f) * remaining * cloud.densityScale;
+    // 模様は動く。残量マスは箱に固定なので、開けた穴は同じ場所に残る
+    float32_t3 shapePos = MovedPosition(cloud, local, 1.0f) * gNoiseScale + cloud.noiseOffset;
+    float32_t3 detailPos = MovedPosition(cloud, local, kDetailMotionRatio) * gNoiseScale + cloud.noiseOffset;
+    float32_t4 shape = gShape.SampleLevel(gWrap, shapePos, 0.0f);
+    float32_t density = ShapeDensity(shape, detailPos, fade, gThreshold, 0.0f, useDetail, 0.0f);
+    density = lerp(density, smoothstep(0.0f, kHardShapeHigh, density), gEdgeHardness);
+    return density * remaining * cloud.densityScale;
 }
 
 // まとめた区間に含まれる雲(hits[first] から hits[end - 1])の、点 p の濃さ。重なる所は濃い方。

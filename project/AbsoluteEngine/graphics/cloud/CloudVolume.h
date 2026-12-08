@@ -13,7 +13,7 @@ constexpr size_t kCloudMaskCellCount = static_cast<size_t>(kCloudMaskSizeX) * kC
 // 雲の色(リニア色。雲の種類ごとに変えて、通常の雲と雷雲を見分ける)
 struct CloudTone {
   Vector3 lit{0.55f, 0.62f, 0.80f};      // 光が当たる面の色(太陽の光と、上側の空の光に掛ける)
-  Vector3 shadow{0.055f, 0.105f, 0.288f}; // 影の側の色(下側の空の光)
+  Vector3 shadow{0.026f, 0.060f, 0.185f}; // 影の側の色(下側の空の光)
 };
 
 // 地形として置く雲 1 個。ワールドに固定した箱(に内接する楕円体の塊)と、その「残量マス」を持つ。

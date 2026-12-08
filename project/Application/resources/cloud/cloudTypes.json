@@ -1,7 +1,7 @@
 {
   "tones": [
-    { "id": "Normal", "litColor": [0.55, 0.62, 0.80], "shadowColor": [0.055, 0.105, 0.288] },
-    { "id": "Thunder", "litColor": [0.14, 0.16, 0.23], "shadowColor": [0.020, 0.028, 0.070] }
+    { "id": "Normal", "litColor": [0.55, 0.62, 0.80], "shadowColor": [0.026, 0.060, 0.185] },
+    { "id": "Thunder", "litColor": [0.137, 0.151, 0.201], "shadowColor": [0.0, 0.0, 0.0] }
   ],
   "types": [
     {

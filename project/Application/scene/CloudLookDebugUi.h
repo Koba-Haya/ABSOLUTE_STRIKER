@@ -2,7 +2,7 @@
 
 class StageClouds;
 
-// 地形の雲の色と濃さの調整用の UI(開発用)。Release(USE_IMGUI なし)では何も描かない
+// 地形の雲の色、濃さ、縁の見せ方、動き方の調整用の UI(開発用)。Release(USE_IMGUI なし)では何も描かない
 namespace CloudLookDebugUi {
 
 // 呼び出し側が開いている ImGui のウィンドウの中に、折りたたみの見出し「Cloud Look」を出す

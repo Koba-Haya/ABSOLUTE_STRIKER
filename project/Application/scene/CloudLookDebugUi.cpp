@@ -19,6 +19,46 @@ constexpr float kNoiseScaleMin = 0.02f;
 constexpr float kNoiseScaleMax = 0.2f;
 constexpr float kLightMin = 0.0f;
 constexpr float kLightMax = 2.0f;
+constexpr float kRimWidthMin = 4.0f;
+constexpr float kRimWidthMax = 64.0f;
+constexpr float kRatioMin = 0.0f;
+constexpr float kRatioMax = 1.0f;
+// 並びは CloudEdgeStyle の値の順
+constexpr const char *kEdgeStyleNames[] = {"R0: None", "R2: Dark rim", "R3+R1: Sharp + light rim"};
+
+constexpr float kMotionSpeedMin = 0.0f;
+constexpr float kMotionSpeedMax = 10.0f;
+// 並びは CloudMotionStyle の値の順
+constexpr const char *kMotionStyleNames[] = {"Drift (same as sea)", "Boil upward", "Swirl"};
+
+// 模様の動き方の切り替え
+void DrawMotion(CloudMotion &motion) {
+  int style = static_cast<int>(motion.style);
+  if (ImGui::Combo("Motion", &style, kMotionStyleNames, IM_ARRAYSIZE(kMotionStyleNames))) {
+    motion.style = static_cast<CloudMotionStyle>(style);
+  }
+  if (motion.style != CloudMotionStyle::Drift) {
+    ImGui::SliderFloat("Motion Speed", &motion.speed, kMotionSpeedMin, kMotionSpeedMax, "%.1f");
+  }
+}
+
+// 縁の見せ方の切り替えと、選んでいる方式の調整
+void DrawEdge(CloudEdgeLook &edge) {
+  int style = static_cast<int>(edge.style);
+  if (ImGui::Combo("Edge Style", &style, kEdgeStyleNames, IM_ARRAYSIZE(kEdgeStyleNames))) {
+    edge.style = static_cast<CloudEdgeStyle>(style);
+  }
+  if (edge.style == CloudEdgeStyle::None) {
+    return;
+  }
+  ImGui::SliderFloat("Rim Width", &edge.rimWidth, kRimWidthMin, kRimWidthMax, "%.0f px");
+  if (edge.style == CloudEdgeStyle::DarkRim) {
+    ImGui::SliderFloat("Rim Strength", &edge.darkStrength, kRatioMin, kRatioMax, "%.2f");
+  } else {
+    ImGui::SliderFloat("Rim Strength", &edge.lightStrength, kRatioMin, kRatioMax, "%.2f");
+    ImGui::SliderFloat("Edge Hardness", &edge.hardness, kRatioMin, kRatioMax, "%.2f");
+  }
+}
 } // namespace
 #endif
 
@@ -42,6 +82,10 @@ void Draw(StageClouds &clouds) {
 
   // 全部の雲で共通の濃さと形
   VolumeCloudSettings look = clouds.GetLook();
+  DrawEdge(look.edge);
+  ImGui::Separator();
+  DrawMotion(look.motion);
+  ImGui::Separator();
   ImGui::SliderFloat("Density", &look.density, kDensityMin, kDensityMax, "%.2f");
   ImGui::SliderFloat("Gaps", &look.threshold, kThresholdMin, kThresholdMax, "%.2f");
   ImGui::SliderFloat("Edge Softness", &look.edgeFade, kEdgeFadeMin, kEdgeFadeMax, "%.2f");
