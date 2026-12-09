@@ -1,10 +1,9 @@
 #include "UiPipBar.h"
 #include "UiColor.h"
+#include "UiFrameStyle.h"
 
 #include <algorithm>
 #include <vector>
-
-#include "../hud/HudStyle.h"
 
 float UiPipBar::GetWidth(int count, const Style &style) {
   if (count <= 0) return 0.0f;
@@ -25,8 +24,8 @@ void UiPipBar::Draw(const Vector2 &topLeft, int count, float baseValue, float ga
   std::vector<UiRect> backs, lines, bases, gains;
   backs.reserve(static_cast<size_t>(count));
   lines.reserve(static_cast<size_t>(count) * 4);
-  const float t = HudStyle::kBorderThickness;
-  const float inset = HudStyle::kFillInset;
+  const float t = UiFrameStyle::kBorderThickness;
+  const float inset = UiFrameStyle::kFillInset;
   const float innerWidth = style.pipSize.x - inset * 2.0f;
   const float innerHeight = style.pipSize.y - inset * 2.0f;
   for (int i = 0; i < count; ++i) {
@@ -48,8 +47,8 @@ void UiPipBar::Draw(const Vector2 &topLeft, int count, float baseValue, float ga
       gains.push_back({x + inset + innerWidth * baseFrac, y + inset, innerWidth * (gainFrac - baseFrac), innerHeight});
     }
   }
-  rects_.Fill(backs.data(), backs.size(), UiColor::WithAlphaScale(HudStyle::kBackColor, style.alpha));
-  rects_.Fill(lines.data(), lines.size(), UiColor::WithAlphaScale(HudStyle::kBorderColor, style.alpha));
+  rects_.Fill(backs.data(), backs.size(), UiColor::WithAlphaScale(UiFrameStyle::kBackColor, style.alpha));
+  rects_.Fill(lines.data(), lines.size(), UiColor::WithAlphaScale(UiFrameStyle::kBorderColor, style.alpha));
   if (!bases.empty()) rects_.Fill(bases.data(), bases.size(), UiColor::WithAlphaScale(style.baseColor, style.alpha));
   if (!gains.empty()) rects_.Fill(gains.data(), gains.size(), UiColor::WithAlphaScale(style.gainColor, style.alpha * style.gainBlink));
 }
