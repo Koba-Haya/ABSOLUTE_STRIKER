@@ -1,15 +1,47 @@
 {
   "maxHp": 5,
-  "lockOn": { "maxTargets": 3, "radiusPixels": 75.0 },
-  "movement": { "cursorSpeed": 1000.0, "followSpeed": 4.0, "cameraDistance": 22.0 },
-  "dodge": { "duration": 0.35, "cooldown": 0.8, "minCooldown": 0.2, "cursorOffsetPixels": 220.0 },
-  "aim": { "defaultDistance": 80.0, "maxDistance": 150.0, "minDepthBeyondPlayer": 4.0, "guideReticleRatio": 0.45 },
-  "bank": { "maxRoll": 0.6, "maxPitch": 0.15, "speed": 8.0 },
-  "homing": { "radius": 1.0, "durationSec": 0.6, "sideOffsetMax": 6.0, "upOffsetMin": 5.0, "upOffsetMax": 10.0 },
+  "lockOn": {
+    "maxTargets": 3,
+    "radiusPixels": 75.0
+  },
+  "movement": {
+    "cursorSpeed": 1000.0,
+    "followSpeed": 4.0,
+    "cameraDistance": 22.0
+  },
+  "dodge": {
+    "duration": 0.35,
+    "cooldown": 0.8,
+    "minCooldown": 0.2,
+    "cursorOffsetPixels": 220.0
+  },
+  "aim": {
+    "defaultDistance": 80.0,
+    "maxDistance": 150.0,
+    "minDepthBeyondPlayer": 4.0,
+    "guideReticleRatio": 0.45
+  },
+  "bank": {
+    "maxRoll": 0.6,
+    "maxPitch": 0.15,
+    "speed": 8.0
+  },
+  "homing": {
+    "radius": 1.0,
+    "durationSec": 0.6,
+    "sideOffsetMax": 6.0,
+    "upOffsetMin": 5.0,
+    "upOffsetMax": 10.0
+  },
   "gust": {
-    "interval": 3.0, "speed": 120.0, "range": 160.0,
-    "startRadius": 6.0, "endRadius": 14.0,
-    "startPower": 6.0, "endPower": 4.0,
-    "visualScale": 0.6, "minIntervalScale": 0.5
+    "interval": 3.01,
+    "speed": 120.0,
+    "range": 160.0,
+    "startRadius": 6.0,
+    "endRadius": 14.0,
+    "startPower": 6.0,
+    "endPower": 4.0,
+    "visualScale": 0.6,
+    "minIntervalScale": 0.5
   }
 }

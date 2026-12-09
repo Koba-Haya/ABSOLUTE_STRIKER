@@ -1,5 +1,7 @@
 #include "PlayerParamsLoader.h"
 
+#include <charconv>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -10,8 +12,14 @@
 #include "externals/nlohmann/json.hpp"
 
 namespace {
-// 調整値のファイルの場所(exe 基準。resources フォルダごと出力先へ複製される)
-constexpr const char *kParamsPath = "resources/app/player/player_params.json";
+// 調整値のファイルの場所(resources からの相対。実際の場所は AssetPath::ResolveEditableData が決める)
+constexpr const char *kParamsRelativePath = "player/player_params.json";
+// 書き込みの一時ファイルの拡張子(書き終えてから、本来のファイルと置き換える)
+constexpr const char *kTempExtension = ".tmp";
+// 保存するときの、JSON の字下げの幅
+constexpr int kJsonIndent = 2;
+// float を最短の 10 進表記にするための、文字の置き場の大きさ
+constexpr std::size_t kFloatTextSize = 32;
 // エラー表示に出す、ファイルの種類の名前
 constexpr const char *kLabel = "player params";
 
@@ -62,8 +70,8 @@ constexpr float kRatioMax = 1.0f;    // 割合の上限
 } // namespace
 
 PlayerParams PlayerParamsLoader::Load() {
-  const std::filesystem::path path = AbsoluteEngine::AssetPath::Resolve(kParamsPath);
-  const std::string pathText = path.string();
+  const std::string pathText = GetFilePath();
+  const std::filesystem::path path(pathText);
 
   std::ifstream file(path);
   if (!file) {
@@ -140,4 +148,85 @@ PlayerParams PlayerParamsLoader::Load() {
 
   Logger::GetInstance().Log("[PlayerParams] loaded: %s", pathText.c_str());
   return params;
+}
+
+std::string PlayerParamsLoader::GetFilePath() { return AbsoluteEngine::AssetPath::ResolveEditableData(kParamsRelativePath); }
+
+namespace {
+// float を、JSON へ書くための double にする。float をそのまま double にすると、0.45f が 0.44999998807907104 のように
+// 長い小数で書かれてしまうので、float の最短の 10 進表記("0.45")を経由して、元の見た目に近い double にする
+double ToJsonNumber(float value) {
+  char text[kFloatTextSize];
+  const auto result = std::to_chars(text, text + kFloatTextSize - 1, value);
+  *result.ptr = '\0';
+  return std::strtod(text, nullptr);
+}
+
+// PlayerParams を、読み込みと同じ形(項目名、入れ子)の JSON にする。ordered_json は、書いた順を保つ(項目が、ファイルの中で入れ替わらない)
+nlohmann::ordered_json ToJson(const PlayerParams &p) {
+  using nlohmann::ordered_json;
+  ordered_json root;
+  root[kKeyMaxHp] = p.maxHp;
+  root[kKeyLockOn] = {{kKeyMaxTargets, p.lockOn.maxTargets}, {kKeyRadiusPixels, ToJsonNumber(p.lockOn.radiusPixels)}};
+  root[kKeyMovement] = {{kKeyCursorSpeed, ToJsonNumber(p.movement.cursorSpeed)},
+                        {kKeyFollowSpeed, ToJsonNumber(p.movement.followSpeed)},
+                        {kKeyCameraDistance, ToJsonNumber(p.movement.cameraDistance)}};
+  root[kKeyDodge] = {{kKeyDuration, ToJsonNumber(p.dodge.duration)},
+                     {kKeyCooldown, ToJsonNumber(p.dodge.cooldown)},
+                     {kKeyMinCooldown, ToJsonNumber(p.dodge.minCooldown)},
+                     {kKeyCursorOffsetPixels, ToJsonNumber(p.dodge.cursorOffsetPixels)}};
+  root[kKeyAim] = {{kKeyDefaultDistance, ToJsonNumber(p.aim.defaultDistance)},
+                   {kKeyMaxDistance, ToJsonNumber(p.aim.maxDistance)},
+                   {kKeyMinDepthBeyondPlayer, ToJsonNumber(p.aim.minDepthBeyondPlayer)},
+                   {kKeyGuideReticleRatio, ToJsonNumber(p.aim.guideReticleRatio)}};
+  root[kKeyBank] = {{kKeyMaxRoll, ToJsonNumber(p.bank.maxRoll)},
+                    {kKeyMaxPitch, ToJsonNumber(p.bank.maxPitch)},
+                    {kKeySpeed, ToJsonNumber(p.bank.speed)}};
+  root[kKeyHoming] = {{kKeyRadius, ToJsonNumber(p.homing.radius)},
+                      {kKeyDurationSec, ToJsonNumber(p.homing.durationSec)},
+                      {kKeySideOffsetMax, ToJsonNumber(p.homing.sideOffsetMax)},
+                      {kKeyUpOffsetMin, ToJsonNumber(p.homing.upOffsetMin)},
+                      {kKeyUpOffsetMax, ToJsonNumber(p.homing.upOffsetMax)}};
+  root[kKeyGust] = {{kKeyInterval, ToJsonNumber(p.gust.interval)},
+                    {kKeySpeed, ToJsonNumber(p.gust.speed)},
+                    {kKeyRange, ToJsonNumber(p.gust.range)},
+                    {kKeyStartRadius, ToJsonNumber(p.gust.startRadius)},
+                    {kKeyEndRadius, ToJsonNumber(p.gust.endRadius)},
+                    {kKeyStartPower, ToJsonNumber(p.gust.startPower)},
+                    {kKeyEndPower, ToJsonNumber(p.gust.endPower)},
+                    {kKeyVisualScale, ToJsonNumber(p.gust.visualScale)},
+                    {kKeyMinIntervalScale, ToJsonNumber(p.minGustIntervalScale)}};
+  return root;
+}
+} // namespace
+
+bool PlayerParamsLoader::Save(const PlayerParams &params, std::string &errorMessage) {
+  const std::filesystem::path path(GetFilePath());
+  std::filesystem::path tempPath = path;
+  tempPath += kTempExtension;
+
+  // 一時ファイルへ書く
+  {
+    std::ofstream out(tempPath, std::ios::binary | std::ios::trunc);
+    if (!out) {
+      errorMessage = "cannot open for writing: " + tempPath.string();
+      return false;
+    }
+    out << ToJson(params).dump(kJsonIndent) << '\n';
+    if (!out) {
+      errorMessage = "write failed: " + tempPath.string();
+      return false;
+    }
+  }
+
+  // 書き終えてから、本来のファイルと置き換える
+  std::error_code ec;
+  std::filesystem::rename(tempPath, path, ec);
+  if (ec) {
+    errorMessage = "rename failed: " + ec.message();
+    std::filesystem::remove(tempPath, ec);
+    return false;
+  }
+  Logger::GetInstance().Log("[PlayerParams] saved: %s", path.string().c_str());
+  return true;
 }

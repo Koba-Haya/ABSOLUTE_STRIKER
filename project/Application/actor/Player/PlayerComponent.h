@@ -94,6 +94,8 @@ public:
   const GustSettings& GetGustSettings() const { return gust_; }
   // 自機の調整値(強化の土台と下限を含む。ItemEffectApplier や、調整 UI のリセットが読む)
   const PlayerParams& GetParams() const { return params_; }
+  // 突風の調整値を、新しい土台にする(調整 UI が、調整値をファイルへ保存したあと、「リセット」の戻り先を保存した値にするために呼ぶ)
+  void SetBaseGustSettings(const GustSettings& gust) { params_.gust = gust; }
   void SetGustSettings(const GustSettings& settings) { gust_ = settings; }
 
 private:
