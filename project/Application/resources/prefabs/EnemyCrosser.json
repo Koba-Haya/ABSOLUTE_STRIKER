@@ -29,6 +29,7 @@
             "type": "ColliderComponent"
         },
         {
+            "maxHp": 2,
             "type": "EnemyComponent"
         },
         {

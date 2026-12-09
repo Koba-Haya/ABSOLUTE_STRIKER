@@ -331,6 +331,7 @@
     <ClCompile Include="ui\ResultMenu.cpp" />
     <ClCompile Include="ui\ResultTally.cpp" />
     <ClCompile Include="ui\InheritancePicker.cpp" />
+    <ClCompile Include="exhibition\ActionDemoDirector.cpp" />
     <ClCompile Include="exhibition\ExhibitionController.cpp" />
     <ClCompile Include="exhibition\ExhibitionHint.cpp" />
     <ClCompile Include="exhibition\ExhibitionResultMaker.cpp" />
@@ -566,6 +567,8 @@
     <ClInclude Include="ui\ResultMenu.h" />
     <ClInclude Include="ui\ResultTally.h" />
     <ClInclude Include="ui\InheritancePicker.h" />
+    <ClInclude Include="exhibition\ActionDemoDirector.h" />
+    <ClInclude Include="exhibition\ActionDemoScript.h" />
     <ClInclude Include="exhibition\ExhibitionController.h" />
     <ClInclude Include="exhibition\ExhibitionHint.h" />
     <ClInclude Include="exhibition\ExhibitionResultMaker.h" />

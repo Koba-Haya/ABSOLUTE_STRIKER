@@ -111,6 +111,6 @@ void EnemyComponent::OnCollision(AbsoluteEngine::GameObject* other) {
     // タグ判定：自機弾が当たったらダメージを受ける
     // ロックオン弾はロック対象にだけ、突風は 1 発につき 1 回だけ当たる(PlayerShotHit)
     if (other->GetTag() == "PlayerBullet" && PlayerShotHit::TryHit(*other, GetOwner())) {
-        OnHit();
+        OnHit(PlayerShotHit::Damage(*other));
     }
 }

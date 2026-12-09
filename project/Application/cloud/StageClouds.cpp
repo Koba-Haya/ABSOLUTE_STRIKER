@@ -16,15 +16,17 @@ constexpr Vector3 kNoiseOffsetStep{0.618f, 0.381f, 0.173f};
 float Fraction(float value) { return value - std::floor(value); }
 } // namespace
 
-void StageClouds::Initialize(const CloudCatalog &catalog, const RailCameraComponent &rail) {
+void StageClouds::Initialize(const CloudCatalog &catalog, const std::vector<CloudPlacement> &placements,
+                             const RailCameraComponent &rail) {
   catalog_ = &catalog;
+  placements_ = &placements;
   tones_.clear();
   for (const CloudToneDefinition &tone : catalog.GetTones()) {
     tones_.push_back(tone.tone);
   }
   volumes_.clear();
-  volumes_.reserve(catalog.GetPlacements().size());
-  for (const CloudPlacement &placement : catalog.GetPlacements()) {
+  volumes_.reserve(placements.size());
+  for (const CloudPlacement &placement : placements) {
     const CloudTypeDefinition &type = catalog.GetTypes()[placement.typeIndex];
     const AbsoluteEngine::RailFrame frame = rail.GetRailFrame(placement.distance);
     const Vector3 center{frame.position.x + frame.right.x * placement.lateral,
@@ -51,7 +53,7 @@ float StageClouds::OpticalDepthAlong(const Vector3 &from, const Vector3 &to, flo
 }
 
 const CloudTypeDefinition &StageClouds::GetType(size_t index) const {
-  return catalog_->GetTypes()[catalog_->GetPlacements()[index].typeIndex];
+  return catalog_->GetTypes()[(*placements_)[index].typeIndex];
 }
 
 const std::string &StageClouds::GetToneName(size_t toneIndex) const { return catalog_->GetTones()[toneIndex].id; }

@@ -75,6 +75,8 @@ public:
   // マウスで照準を動かすか(シーンが、カーソルを閉じ込めている間だけ true にする)
   void SetMouseAimEnabled(bool enabled) { mouseAimEnabled_ = enabled; }
   bool IsInputLocked() const { return inputLocked_; }
+  // 操作を source から受け取る(nullptr で人の操作へ戻す)。差し込んでいる間は、操作のロックより優先する。所有しない
+  void SetInputSource(IPlayerInputSource *source) { inputSource_ = source; }
 
   // カーソル（照準）のスクリーン座標を取得
   const Vector2& GetCursorPos() const { return cursorPos_; }
@@ -118,6 +120,7 @@ private:
   void FireHomingBullets_(const Vector3& muzzlePos);
   void FireGust_(const Vector3& muzzlePos);
 
+  IPlayerInputSource *inputSource_ = nullptr; // 自動操作(SetInputSource)
   bool dying_ = false; // true の間は、操作・追従・発射を止める(SetDying)
   bool inputLocked_ = false; // true の間は操作を受け付けない(SetInputLocked)
   bool mouseAimEnabled_ = false; // マウスで照準を動かすか(SetMouseAimEnabled。シーンがカーソルを閉じ込めている間 true)

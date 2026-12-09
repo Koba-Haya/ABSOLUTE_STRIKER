@@ -224,6 +224,7 @@ constexpr float kDebugOrbShotRadius = 1.0f;
 constexpr int kDebugShieldDamage = 3;
 constexpr float kDebugShieldHitOffsetY = 4.0f;
 constexpr float kDebugShieldHitOffsetZ = -6.0f;
+constexpr const char *kActionDemoDataName = "Demo";
 } // namespace
 
 const StageDefinition &GameScene::ResolveStage_() const {
@@ -237,13 +238,15 @@ const StageDefinition &GameScene::ResolveStage_() const {
 }
 
 std::string GameScene::GetDataName() const {
-  return ResolveStage_().dataName;
+  // 展示のアクションのデモは、専用の配置(editor/scenes/Demo.json と Demo_timeline.json)を使う
+  return isActionDemo_ ? std::string(kActionDemoDataName) : ResolveStage_().dataName;
 }
 
 GameScene::GameScene(ExhibitionSession &exhibition, ExhibitionHint &exhibitionHint, GameData &gameData)
     : exhibition_(exhibition), exhibitionHint_(exhibitionHint), gameData_(gameData),
       itemSystem_(gameData.GetItemCatalog(), gameData.GetInheritanceState(), gameData.GetPlayerUpgradeState()),
-      enemyDefeatRewards_(hitEffects_, itemSystem_, scoreTracker_, runStats_, GetSpawner(), GetSceneQuery()) {
+      enemyDefeatRewards_(hitEffects_, itemSystem_, scoreTracker_, runStats_, GetSpawner(), GetSceneQuery()),
+      isActionDemo_(exhibition.IsEnabled() && ExhibitionMode::kContent == ExhibitionMode::Content::ActionDemo) {
   // 弾を撃つ部品(自機、敵の射撃部品)は、弾の定義の表を、生成の関数の中で、この表から受け取る。
   // 読み取り専用(const)で登録する。GameData はアプリの寿命なので、このシーンより長く生きる
   GetServiceTable().Register<const BulletCatalog>(gameData_.GetBulletCatalog());
@@ -510,8 +513,10 @@ void GameScene::Initialize(const SceneServices &services) {
   // LoadEditorScene() 後に rootObjects_ を走査して RailCameraComponent を探し、
   // BaseScene 経由でタイムラインと紐付ける
   // -----------------------------------------------------------------------
+  // アクションのデモは、段ごとに進む速さを変えるので、紐付けない(紐付けると、レールの位置が「経過時間 x 今の速さ」で
+  // 決まり、速さを落とすとカメラが戻る)。紐付けなければ、レールは今の速さで少しずつ進む
   for (const auto& obj : GetRootObjects()) {
-      if (!obj) continue;
+      if (!obj || isActionDemo_) continue;
       auto* railComp = obj->GetComponent<RailCameraComponent>();
       if (railComp) {
           SetTimelineCamera(railComp);
@@ -553,7 +558,8 @@ void GameScene::Initialize(const SceneServices &services) {
   if (const auto *rail = FindRailCamera_()) {
     stageIslands_.Initialize(*rail, volumeCloudSea_.layerTop);
     // 地形の雲を、データのとおりにレールに沿って置く
-    stageClouds_.Initialize(gameData_.GetCloudCatalog(), *rail);
+    const CloudCatalog &clouds = gameData_.GetCloudCatalog();
+    stageClouds_.Initialize(clouds, isActionDemo_ ? clouds.GetDemoPlacements() : clouds.GetPlacements(), *rail);
   }
   // 島を遮蔽物として登録する(前のシーンの登録は消す)。島が 1 つも無ければ、空のまとまりが登録されるだけで、何も遮らない
   OcclusionWorld::GetInstance().Clear();
@@ -564,8 +570,13 @@ void GameScene::Initialize(const SceneServices &services) {
   // ゲームの進行を、道中から始める(次の状態は、状態クラスが決める)
   flow_.Start(std::make_unique<InProgressState>(), *this);
 
-  // 画面遷移の覆いの中で始まった場合は、晴れる間の助走(イントロ)を始める
-  BeginIntro_();
+  // 画面遷移の覆いの中で始まった場合は、晴れる間の助走(イントロ)を始める。アクションのデモは、開幕の演出なしで、すぐ操作を見せる
+  if (isActionDemo_) {
+    actionDemo_.Reset();
+    actionDemoRestartRequested_ = false;
+  } else {
+    BeginIntro_();
+  }
 }
 
 void GameScene::Finalize() {
@@ -1182,6 +1193,22 @@ void GameScene::UpdateExhibitionFlow_(float deltaTime) {
   }
 }
 
+void GameScene::UpdateActionDemo_(float deltaTime) {
+  PlayerComponent *player = playerObj_ ? playerObj_->GetComponent<PlayerComponent>() : nullptr;
+  RailCameraComponent *rail = FindRailCamera_();
+  // TAB で展示を終える遷移の間は、進めない
+  if (!player || !rail || !exhibition_.IsEnabled()) {
+    return;
+  }
+  player->SetInputSource(&actionDemo_);
+  player->SetInvulnerable(true); // 途中でゲームオーバーにならないようにする
+  actionDemo_.Update(deltaTime * GetWorldTimeScale(), GetComponentDeps(), *rail, stageClouds_);
+  if (actionDemo_.IsFinished() && !actionDemoRestartRequested_ && !IsSceneTransitioning()) {
+    actionDemoRestartRequested_ = true;
+    RequestSceneChange(SceneId::Game, StageLaunchParams{ResolveStage_().id});
+  }
+}
+
 void GameScene::UpdateStageStartDemoFlow_(float deltaTime) {
   // 演出の最中は数えない。終了の要求を出している間も何もしない(二重に要求しない)
   if (opening_.IsActive() || stageStartDemoReturnRequested_) {
@@ -1558,6 +1585,10 @@ void GameScene::Update() {
   // ステージ開始演出の加速の間は、世界の更新(タイムライン、敵、自機、当たり判定)を、1 フレームに複数回回して速くする。
   // 通常は 1 回。エディット中は、速くしない
   const int worldSteps = GetPlayMode() == PlayMode::Play ? CalcWorldSteps_() : 1;
+  // 展示のアクションのデモは、自機を更新する前に、このフレームの操作を作る
+  if (isActionDemo_ && GetPlayMode() == PlayMode::Play) {
+      UpdateActionDemo_(deltaTime);
+  }
   for (int i = 0; i < worldSteps; ++i) {
       UpdateWorld();
   }
@@ -1592,8 +1623,8 @@ void GameScene::Update() {
 
       RemoveExpiredObjects_();
 
-      // 島のタレット: 自機(カメラ)がタレットの島へ近づいたら、島の上へ出す
-      if (const auto *rail = FindRailCamera_()) {
+      // 島のタレット: 自機(カメラ)がタレットの島へ近づいたら、島の上へ出す(アクションのデモでは出さない)
+      if (const auto *rail = FindRailCamera_(); rail && !isActionDemo_) {
           islandTurrets_.Update(GetComponentDeps(), stageIslands_, rail->GetProgress() * rail->GetTotalLength());
       }
 
@@ -1623,7 +1654,9 @@ void GameScene::Update() {
       if (StageStartDemoMode::kEnabled) {
           UpdateStageStartDemoFlow_(deltaTime);
       } else if (exhibition_.IsEnabled()) {
-          UpdateExhibitionFlow_(deltaTime);
+          if (!isActionDemo_) {
+              UpdateExhibitionFlow_(deltaTime);
+          }
       } else {
           CheckSkipToBossShortcut_();
           CheckKillBossShortcut_();

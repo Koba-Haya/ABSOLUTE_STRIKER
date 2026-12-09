@@ -42,6 +42,7 @@
 #include "StageIslands.h"
 #include "CloudObjectDebugUi.h"
 #include "Application/cloud/StageClouds.h"
+#include "Application/exhibition/ActionDemoDirector.h"
 #include "Application/cloud/CloudLensWetness.h"
 #include "Application/occlusion/CloudOccluders.h"
 #include "IslandTurretSpawner.h"
@@ -169,6 +170,8 @@ private:
   float GetEnemyDrawScaleDuringDeath_(const AbsoluteEngine::GameObject& obj) const;
   // 展示: スタート演出のあと、道中を飛ばしてボス戦へ入り、ボスをすぐ倒す(以降の撃破演出とクリア画面への遷移は、本番と同じ。操作は受け付けない)
   void UpdateExhibitionFlow_(float deltaTime);
+  // 展示のアクションのデモ: 台本を進め、自機へ自動操作を差し込む。終わったら、同じ場面を最初からやり直す
+  void UpdateActionDemo_(float deltaTime);
   // スタート演出のデモ: 演出が終わってから一定時間後に、タイトルへ戻る遷移を要求する(操作は受け付けない)
   void UpdateStageStartDemoFlow_(float deltaTime);
   // 開発用: 道中を飛ばして、ボス戦へ入るショートカット(撃破演出の確認や録画のため)
@@ -234,6 +237,9 @@ private:
   bool isDebugCamera_ = false;
   bool showDebugRail_ = false;
   bool showDebugGrid_ = false; // 地面のグリッド線(デバッグ用)
+  const bool isActionDemo_;          // 展示のアクションのデモとして始めたシーンか(配置と進行が、通常と違う)
+  ActionDemoDirector actionDemo_;    // デモの台本の進行と自動操作
+  bool actionDemoRestartRequested_ = false;
   float exhibitionHoldTimer_ = 0.0f; // 展示: スタート演出が終わってからの経過(秒。ボス戦へ飛ぶと、0 から数え直す)
   bool exhibitionBossKilled_ = false; // 展示: ボスを倒す指示を出したか(1 回だけ)
   float stageStartDemoTimer_ = 0.0f; // スタート演出のデモ: 演出が終わってからの経過(秒)

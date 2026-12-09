@@ -11,6 +11,7 @@ namespace {
 // 定義のファイル(exe 基準。Application/resources が resources/app へ複製される)
 constexpr const char *kTypesPath = "resources/app/cloud/cloudTypes.json";
 constexpr const char *kPlacementsPath = "resources/app/cloud/cloudPlacements.json";
+constexpr const char *kDemoPlacementsPath = "resources/app/cloud/cloudPlacements_demo.json";
 
 // JSON の項目名
 constexpr const char *kKeyTones = "tones";
@@ -138,12 +139,17 @@ void CloudCatalog::Load() {
   }
 
   // 配置
-  const std::string placementsPath = AbsoluteEngine::AssetPath::Resolve(kPlacementsPath).string();
+  LoadPlacements_(kPlacementsPath, placements_);
+  LoadPlacements_(kDemoPlacementsPath, demoPlacements_);
+}
+
+void CloudCatalog::LoadPlacements_(const char *path, std::vector<CloudPlacement> &placements) const {
+  const std::string placementsPath = AbsoluteEngine::AssetPath::Resolve(path).string();
   const nlohmann::json cloudList = ReadList(placementsPath, kKeyClouds);
   if (cloudList.size() > kMaxCloudVolumes) {
     FailInvalid(placementsPath, "too many clouds (max " + std::to_string(kMaxCloudVolumes) + ")");
   }
-  placements_.clear();
+  placements.clear();
   for (size_t i = 0; i < cloudList.size(); ++i) {
     const nlohmann::json &entry = cloudList[i];
     CloudPlacement placement;
@@ -157,6 +163,6 @@ void CloudCatalog::Load() {
     ReadNumber(entry, kKeyDistance, placement.distance, EntryLabel(kKeyClouds, i, kKeyDistance), placementsPath);
     ReadNumber(entry, kKeyLateral, placement.lateral, EntryLabel(kKeyClouds, i, kKeyLateral), placementsPath);
     ReadNumber(entry, kKeyHeight, placement.height, EntryLabel(kKeyClouds, i, kKeyHeight), placementsPath);
-    placements_.push_back(placement);
+    placements.push_back(placement);
   }
 }

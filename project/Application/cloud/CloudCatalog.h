@@ -42,8 +42,14 @@ public:
   const std::vector<CloudToneDefinition> &GetTones() const { return tones_; }
   const std::vector<CloudTypeDefinition> &GetTypes() const { return types_; }
   const std::vector<CloudPlacement> &GetPlacements() const { return placements_; }
+  // 展示のアクションのデモで使う配置(cloudPlacements_demo.json)
+  const std::vector<CloudPlacement> &GetDemoPlacements() const { return demoPlacements_; }
 
 private:
+  // path の配置を読んで placements へ入れる(types_ を読んだあとに呼ぶ)
+  void LoadPlacements_(const char *path, std::vector<CloudPlacement> &placements) const;
+
+  std::vector<CloudPlacement> demoPlacements_;
   std::vector<CloudToneDefinition> tones_;
   std::vector<CloudTypeDefinition> types_;
   std::vector<CloudPlacement> placements_;

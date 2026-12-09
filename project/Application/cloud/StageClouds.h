@@ -16,8 +16,8 @@ class Renderer;
 // 後の手順の突風(穴あけ)、ロックオンの遮蔽、雷雲のダメージは、このクラスを通して雲を読み書きする。
 class StageClouds {
 public:
-  // catalog の配置を rail に沿って置く。catalog は、このクラスより長く生きること
-  void Initialize(const CloudCatalog &catalog, const RailCameraComponent &rail);
+  // placements(catalog が持つ配置の 1 組)を rail に沿って置く。catalog は、このクラスより長く生きること
+  void Initialize(const CloudCatalog &catalog, const std::vector<CloudPlacement> &placements, const RailCameraComponent &rail);
 
   // このフレームに描くよう依頼する(雲海の層の依頼より後に呼ぶ)
   // 描いた時刻は覚えておき、OpticalDepthAlong が同じ模様を読むのに使う
@@ -56,9 +56,10 @@ public:
 
 private:
   const CloudCatalog *catalog_ = nullptr;
+  const std::vector<CloudPlacement> *placements_ = nullptr; // 置いた配置の組(catalog_ が持つ)
   const CloudNoiseTextures *noise_ = nullptr; // 描画に使っている模様(Draw で受け取る)
   float drawTime_ = 0.0f;
   VolumeCloudSettings look_ = MakeCloudObjectSettings();
   std::vector<CloudTone> tones_;     // 並びは catalog の GetTones() と同じ(調整 UI で変えられる現在の値)
-  std::vector<CloudVolume> volumes_; // 並びは catalog の配置と同じ
+  std::vector<CloudVolume> volumes_; // 並びは placements_ と同じ
 };

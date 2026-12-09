@@ -13,6 +13,13 @@
 // 切り替え: 実行中に TAB キーで、入る / 出る(ExhibitionController が ExhibitionSession を書き換える)。起動時は、通常のプレイ。
 namespace ExhibitionMode {
 
+// 展示で見せる中身(コンテストの題材に合わせて切り替える)
+enum class Content {
+  ClearShow,  // 上のコメントの、ボス撃破からステージ選択までの巡回
+  ActionDemo, // 自機のアクションの自動デモ(ActionDemoDirector)。ゲームの場面だけを、繰り返す
+};
+constexpr Content kContent = Content::ActionDemo;
+
 // ステージ選択で、鍵が外れる演出が終わってから、カーソルを先頭のステージへ戻すまで / 戻してから決定するまでの時間(秒)
 constexpr float kStageSelectHoldSec = 1.2f;
 // タイトルが表示されてから、自動でスタート演出を始めるまでの時間(秒)。ロゴが出きる時間(2 秒)より長くする

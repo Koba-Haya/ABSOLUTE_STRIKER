@@ -94,7 +94,12 @@ void PlayerComponent::Update(float deltaTime) {
   // マウスはPlayモードでカーソルを閉じ込めている間だけ照準に使う
   // 操作のロック中(ステージ開始演出、展示中)は、キーボード・パッド・マウスのどれも受け付けない(何も操作していない状態にする)
   const bool ignoreInput = inputLocked_;
-  const PlayerInputState in = ignoreInput ? PlayerInputState{} : PlayerInput::Poll(input_, isPlaying && mouseAimEnabled_);
+  PlayerInputState in;
+  if (inputSource_) {
+      in = inputSource_->Poll(cursorPos_); // 展示のデモの自動操作
+  } else if (!ignoreInput) {
+      in = PlayerInput::Poll(input_, isPlaying && mouseAimEnabled_);
+  }
 
   MoveCursor_(in, deltaTime);
 

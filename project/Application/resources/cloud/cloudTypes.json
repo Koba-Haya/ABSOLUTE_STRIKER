@@ -19,6 +19,13 @@
       "clearResistance": 1.0
     },
     {
+      "id": "DemoWall",
+      "tone": "Normal",
+      "halfSize": [28.0, 17.0, 18.0],
+      "densityScale": 1.0,
+      "clearResistance": 1.0
+    },
+    {
       "id": "Thunder",
       "tone": "Thunder",
       "halfSize": [22.0, 12.0, 22.0],
