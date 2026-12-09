@@ -37,6 +37,22 @@ constexpr float kAttackBlendSeconds = 0.15f; // 攻撃の予告へ入る
 constexpr float kChargeBlendSeconds = 0.10f; // 溜めへ入る(予告の終わりと姿勢がつながっているので、短く)
 constexpr float kFireBlendSeconds = 0.05f;   // 発射へ入る(突き出しを、すぐに始める)
 constexpr float kHitBlendSeconds = 0.05f;    // 被弾のよろめきへ入る(すぐに反応して見えるよう短く)
+
+// 攻撃の段ごとの、アニメーションの再生のしかた(表の 1 行)。クリップの名前は、モデルごとに違うので、ここには入れない(BossAttackClips が持つ)
+struct AttackStageAnimStyle {
+    bool loop;           // クリップを繰り返すか
+    float blendSeconds;  // 前のクリップから混ぜ合わせる秒数
+};
+
+// 攻撃の段ごとの再生のしかたの表。添え字は BossAttackStage の値(None, 予告, 溜め, 発射の順)
+constexpr AttackStageAnimStyle kAttackStageAnimStyles[] = {
+    {false, 0.0f},                  // None: 攻撃の最中ではない(クリップは再生しない)
+    {false, kAttackBlendSeconds},   // 予告
+    {true,  kChargeBlendSeconds},   // 溜め: 段の長さが決まっていないので、ループさせる
+    {false, kFireBlendSeconds},     // 発射
+};
+static_assert(sizeof(kAttackStageAnimStyles) / sizeof(kAttackStageAnimStyles[0]) == static_cast<std::size_t>(BossAttackStage::Fire) + 1,
+              "kAttackStageAnimStyles must have one row per BossAttackStage");
 }
 
 void BossComponent::Update(float deltaTime) {
@@ -151,29 +167,18 @@ void BossComponent::UpdateAnimation() {
 }
 
 bool BossComponent::PlayAttackStageClip(AbsoluteEngine::ModelComponent& model) {
-    const char* clip = nullptr;
-    bool loop = false;
-    float blendSeconds = 0.0f;
-    switch (attackStage_) {
-    case BossAttackStage::Telegraph:
-        clip = attackClips_.telegraph;
-        blendSeconds = kAttackBlendSeconds;
-        break;
-    case BossAttackStage::Charge:
-        clip = attackClips_.charge;
-        loop = true; // 溜めは、段の長さが決まっていないので、ループさせる
-        blendSeconds = kChargeBlendSeconds;
-        break;
-    case BossAttackStage::Fire:
-        clip = attackClips_.fire;
-        blendSeconds = kFireBlendSeconds;
-        break;
-    case BossAttackStage::None:
-        break;
-    }
-    if (!clip) return false;
+    // 段ごとのクリップ名の表(モデルごとに違う名前)。並びは BossAttackStage の順。None と、名前が nullptr の段は、切り替えない
+    const char* const clips[] = {nullptr, attackClips_.telegraph, attackClips_.charge, attackClips_.fire};
+    static_assert(sizeof(clips) / sizeof(clips[0]) == sizeof(kAttackStageAnimStyles) / sizeof(kAttackStageAnimStyles[0]),
+                  "clips and kAttackStageAnimStyles must have the same length");
 
-    model.PlayAnimation(clip, loop, blendSeconds, false);
+    // 段の番号で、クリップ名と、再生のしかたを引く(段ごとの分岐は書かない)
+    const std::size_t stageIndex = static_cast<std::size_t>(attackStage_);
+    const char* clip = clips[stageIndex];
+    if (!clip) return false;
+    const AttackStageAnimStyle& style = kAttackStageAnimStyles[stageIndex];
+
+    model.PlayAnimation(clip, style.loop, style.blendSeconds, false);
     animState_ = AnimState::Attack;
     return true;
 }
