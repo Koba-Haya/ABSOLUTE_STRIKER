@@ -1,4 +1,5 @@
 #include "ModelInstance.h"
+#include "GpuAlignment.h"
 #include "ModelResource.h"
 #include "Renderer.h"
 #include <cassert>
@@ -8,10 +9,6 @@
 #include "Animation.h"
 #include "ModelUtils.h"
 #include "TextureResource.h"
-
-namespace {
-static constexpr UINT Align256_(UINT n) { return (n + 255u) & ~255u; }
-} // namespace
 
 struct ModelInstance::Impl {
   Microsoft::WRL::ComPtr<ID3D12Resource> cbMaterial;
@@ -55,12 +52,12 @@ bool ModelInstance::Initialize(const CreateInfo &ci) {
   world_ = MakeIdentity4x4();
 
   pImpl_->cbMaterial =
-      renderer->CreateUploadBuffer(Align256_(sizeof(MaterialCB)));
+      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(MaterialCB)));
   pImpl_->cbMaterial->Map(0, nullptr,
                           reinterpret_cast<void **>(&pImpl_->cbMatMapped));
 
   pImpl_->cbTransform =
-      renderer->CreateUploadBuffer(Align256_(sizeof(TransformCB)));
+      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
   pImpl_->cbTransform->Map(0, nullptr,
                            reinterpret_cast<void **>(&pImpl_->cbTransMapped));
 
@@ -211,7 +208,7 @@ ModelInstance::TransformCB *ModelInstance::GetTransformMapped() {
 
 ModelInstance::TransformCB *ModelInstance::GetMirrorTransformMapped() {
   if (!pImpl_->cbMirrorTransform) {
-    pImpl_->cbMirrorTransform = Renderer::GetInstance()->CreateUploadBuffer(Align256_(sizeof(TransformCB)));
+    pImpl_->cbMirrorTransform = Renderer::GetInstance()->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
     pImpl_->cbMirrorTransform->Map(0, nullptr, reinterpret_cast<void **>(&pImpl_->cbMirrorTransMapped));
     *pImpl_->cbMirrorTransMapped = {};
   }

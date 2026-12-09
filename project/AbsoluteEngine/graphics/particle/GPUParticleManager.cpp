@@ -1,5 +1,6 @@
 ﻿#define NOMINMAX
 #include "GPUParticleManager.h"
+#include "GpuAlignment.h"
 #include "DirectXCommon.h"
 #include "Renderer.h"
 #include "Method.h"
@@ -11,7 +12,6 @@
 #include <dxcapi.h>
 
 namespace {
-static constexpr UINT Align256_(UINT n) { return (n + 255u) & ~255u; }
 
 // ブレンドモードに対応した D3D12_BLEND_DESC を生成する
 // UnifiedPipeline.cpp の MakeBlendDesc と同じロジック
@@ -394,7 +394,7 @@ void GPUParticleManager::CreateGlowPipeline() {
     auto* renderer = Renderer::GetInstance();
 
     // 調整値の定数バッファ
-    glowParamCB_ = renderer->CreateUploadBuffer(Align256_(sizeof(GlowParams)));
+    glowParamCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GlowParams)));
     glowParamCB_->SetName(L"GPUParticleManager::GlowParamCB");
     glowParamCB_->Map(0, nullptr, reinterpret_cast<void**>(&glowParamMapped_));
     *glowParamMapped_ = GlowParams{};
@@ -692,24 +692,24 @@ void GPUParticleManager::CreateResources() {
     device->CreateUnorderedAccessView(freeListBuffer_.Get(), nullptr, &freeListUavDesc, srvAlloc.Cpu(freeListUavIndex_));
 
     // PerView CB
-    perViewCB_ = renderer->CreateUploadBuffer(Align256_(sizeof(PerView)));
+    perViewCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(PerView)));
     perViewCB_->SetName(L"GPUParticleManager::PerViewCB");
     perViewCB_->Map(0, nullptr, reinterpret_cast<void**>(&perViewMapped_));
 
     // PerFrame CB
-    perFrameCB_ = renderer->CreateUploadBuffer(Align256_(sizeof(PerFrame)));
+    perFrameCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(PerFrame)));
     perFrameCB_->SetName(L"GPUParticleManager::PerFrameCB");
     perFrameCB_->Map(0, nullptr, reinterpret_cast<void**>(&perFrameMapped_));
 
     // Emitter[] CB（複数エミッタ対応。ゼロ初期化しないとenabled/countが不定値になり
     // Emit CS側で巨大なストライドループやゴミ座標での射出が起きうるため必ずmemsetする）
-    emittersCB_ = renderer->CreateUploadBuffer(Align256_(sizeof(GPUEmitterArray)));
+    emittersCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GPUEmitterArray)));
     emittersCB_->SetName(L"GPUParticleManager::EmittersCB");
     emittersCB_->Map(0, nullptr, reinterpret_cast<void**>(&emittersMapped_));
     std::memset(emittersMapped_, 0, sizeof(GPUEmitterArray));
 
     // Field[] CB（同様にゼロ初期化。type==0(None)がデフォルトで何も影響しない状態になる）
-    fieldsCB_ = renderer->CreateUploadBuffer(Align256_(sizeof(GPUFieldArray)));
+    fieldsCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GPUFieldArray)));
     fieldsCB_->SetName(L"GPUParticleManager::FieldsCB");
     fieldsCB_->Map(0, nullptr, reinterpret_cast<void**>(&fieldsMapped_));
     std::memset(fieldsMapped_, 0, sizeof(GPUFieldArray));

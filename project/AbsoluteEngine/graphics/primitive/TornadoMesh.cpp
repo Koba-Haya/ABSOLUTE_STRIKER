@@ -1,4 +1,5 @@
 #include "TornadoMesh.h"
+#include "GpuAlignment.h"
 
 #include "Method.h"
 #include <algorithm>
@@ -7,14 +8,10 @@
 
 namespace {
 // 定数バッファは 256 バイト単位で確保する(D3D12 の決まり)
-constexpr UINT64 kConstantBufferAlignment = 256;
 // 格子の分割数(回る向き、高さや幅の向き)
 constexpr uint32_t kAroundSegments = 48;
 constexpr uint32_t kAlongSegments = 20;
 
-constexpr UINT64 AlignConstantBuffer(UINT64 size) {
-    return (size + kConstantBufferAlignment - 1) & ~(kConstantBufferAlignment - 1);
-}
 } // namespace
 
 Microsoft::WRL::ComPtr<ID3D12Resource> TornadoMesh::CreateUploadBuffer_(ID3D12Device* device, UINT64 size) {
@@ -64,8 +61,8 @@ bool TornadoMesh::Initialize(ID3D12Device* device) {
     const UINT64 indexBytes = sizeof(uint16_t) * indices.size();
     vertexBuffer_ = CreateUploadBuffer_(device, vertexBytes);
     indexBuffer_ = CreateUploadBuffer_(device, indexBytes);
-    transformCB_ = CreateUploadBuffer_(device, AlignConstantBuffer(sizeof(TransformCB)));
-    paramsCB_ = CreateUploadBuffer_(device, AlignConstantBuffer(sizeof(ParamsCB)));
+    transformCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
+    paramsCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
     if (!IsReady()) return false;
 
     void* mapped = nullptr;

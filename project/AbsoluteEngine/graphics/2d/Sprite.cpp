@@ -1,4 +1,5 @@
 #include "Sprite.h"
+#include "GpuAlignment.h"
 #include "Renderer.h"
 #include "SpriteManager.h"
 #include "SpriteResource.h"
@@ -6,10 +7,6 @@
 #include <cassert>
 #include <d3d12.h>
 #include <wrl/client.h>
-
-namespace {
-static constexpr UINT Align256_(UINT n) { return (n + 255u) & ~255u; }
-} // namespace
 
 // DirectX依存のメンバを隠蔽する構造体
 struct Sprite::Impl {
@@ -33,12 +30,12 @@ bool Sprite::Initialize(const CreateInfo &info) {
 
   // 2. 定数バッファ作成 (Rendererに依頼)
   pImpl_->materialBuffer =
-      renderer->CreateUploadBuffer(Align256_(sizeof(MaterialCB)));
+      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(MaterialCB)));
   pImpl_->materialBuffer->Map(
       0, nullptr, reinterpret_cast<void **>(&pImpl_->materialMapped));
 
   pImpl_->transformBuffer =
-      renderer->CreateUploadBuffer(Align256_(sizeof(TransformCB)));
+      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
   pImpl_->transformBuffer->Map(
       0, nullptr, reinterpret_cast<void **>(&pImpl_->transformMapped));
 

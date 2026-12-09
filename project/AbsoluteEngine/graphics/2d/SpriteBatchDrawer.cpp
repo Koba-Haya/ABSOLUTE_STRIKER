@@ -1,4 +1,5 @@
 #include "SpriteBatchDrawer.h"
+#include "GpuAlignment.h"
 #include "Renderer.h"
 #include "Sprite.h" // MaterialCB / TransformCB
 #include <cassert>
@@ -10,13 +11,9 @@ constexpr uint32_t kIndicesPerQuad = 6;
 // クワッド内のインデックスの並び(Sprite の単位四角形と同じ)
 constexpr uint16_t kQuadIndexPattern[kIndicesPerQuad] = {0, 1, 2, 2, 1, 3};
 
-// 定数バッファは 256 バイト境界に置く決まり
-constexpr uint32_t kConstantAlignment = 256;
-constexpr uint32_t Align256(uint32_t n) {
-  return (n + kConstantAlignment - 1) & ~(kConstantAlignment - 1);
-}
-constexpr uint32_t kMaterialSlotSize = Align256(sizeof(Sprite::MaterialCB));
-constexpr uint32_t kTransformSlotSize = Align256(sizeof(Sprite::TransformCB));
+// 定数バッファは 256 バイト境界に置く決まり(GpuAlignment)
+constexpr uint32_t kMaterialSlotSize = GpuAlignment::AlignConstantBuffer<uint32_t>(sizeof(Sprite::MaterialCB));
+constexpr uint32_t kTransformSlotSize = GpuAlignment::AlignConstantBuffer<uint32_t>(sizeof(Sprite::TransformCB));
 // 描画 1 回ぶん(マテリアル + 変換)のバイト数
 constexpr uint32_t kConstantSlotSize = kMaterialSlotSize + kTransformSlotSize;
 } // namespace

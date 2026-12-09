@@ -1,13 +1,10 @@
 #include "Skybox.h"
+#include "GpuAlignment.h"
 #include "Renderer.h"
 #include "../resources/AssetManager.h"
 #include "TextureResource.h"
 #include <d3d12.h>
 #include <cassert>
-
-namespace {
-static constexpr UINT Align256_(UINT n) { return (n + 255u) & ~255u; }
-} // namespace
 
 bool Skybox::Initialize(const std::string &texturePath) {
   auto *renderer = Renderer::GetInstance();
@@ -34,11 +31,11 @@ bool Skybox::Initialize(const std::string &texturePath) {
   ib_->Unmap(0, nullptr);
 
   // 3. 定数バッファ
-  materialCB_ = renderer->CreateUploadBuffer(Align256_(sizeof(MaterialCB)));
+  materialCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(MaterialCB)));
   materialCB_->Map(0, nullptr, reinterpret_cast<void **>(&materialMapped_));
   *materialMapped_ = MaterialCB{};
 
-  transformCB_ = renderer->CreateUploadBuffer(Align256_(sizeof(TransformCB)));
+  transformCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
   transformCB_->Map(0, nullptr, reinterpret_cast<void **>(&transformMapped_));
   *transformMapped_ = TransformCB{};
 

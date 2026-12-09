@@ -1,4 +1,5 @@
 #include "ArcRing.h"
+#include "GpuAlignment.h"
 #include "BillboardMath.h"
 #include "Method.h"
 #include <algorithm>
@@ -6,7 +7,6 @@
 
 namespace {
 // 定数バッファは 256 バイト単位で確保する(D3D12 の決まり)
-constexpr UINT64 kConstantBufferAlignment = 256;
 // 板の頂点数とインデックス数(正方形 1 枚 = 三角形 2 つ)
 constexpr UINT kQuadVertexCount = 4;
 constexpr UINT kQuadIndexCount = 6;
@@ -48,8 +48,8 @@ bool ArcRing::Initialize(ID3D12Device* device) {
 
     vertexBuffer_ = CreateUploadBuffer_(device, sizeof(vertices));
     indexBuffer_ = CreateUploadBuffer_(device, sizeof(indices));
-    transformCB_ = CreateUploadBuffer_(device, (sizeof(TransformCB) + kConstantBufferAlignment - 1) & ~(kConstantBufferAlignment - 1));
-    paramsCB_ = CreateUploadBuffer_(device, (sizeof(ParamsCB) + kConstantBufferAlignment - 1) & ~(kConstantBufferAlignment - 1));
+    transformCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
+    paramsCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
     if (!IsReady()) return false;
 
     void* mapped = nullptr;

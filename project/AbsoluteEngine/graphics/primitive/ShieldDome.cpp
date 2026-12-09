@@ -1,4 +1,5 @@
 #include "ShieldDome.h"
+#include "GpuAlignment.h"
 #include "Method.h"
 #include <algorithm>
 #include <cmath>
@@ -7,7 +8,6 @@
 
 namespace {
 // 定数バッファは 256 バイト単位で確保する(D3D12 の決まり)
-constexpr UINT64 kConstantBufferAlignment = 256;
 // 球を細かくする回数(正二十面体の 20 面を、1 回ごとに 4 倍に割る)。2 回で 320 面
 constexpr int kSubdivisionLevels = 2;
 // 正二十面体の頂点の座標を作る黄金比
@@ -102,8 +102,8 @@ bool ShieldDome::Initialize(ID3D12Device* device) {
 
     const UINT64 vertexBytes = sizeof(Vertex) * vertices.size();
     vertexBuffer_ = CreateUploadBuffer_(device, vertexBytes);
-    transformCB_ = CreateUploadBuffer_(device, (sizeof(TransformCB) + kConstantBufferAlignment - 1) & ~(kConstantBufferAlignment - 1));
-    paramsCB_ = CreateUploadBuffer_(device, (sizeof(ParamsCB) + kConstantBufferAlignment - 1) & ~(kConstantBufferAlignment - 1));
+    transformCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
+    paramsCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
     if (!IsReady()) return false;
 
     void* mapped = nullptr;

@@ -1,21 +1,17 @@
 #include "ShaderQuad.h"
+#include "GpuAlignment.h"
 #include "BillboardMath.h"
 #include "Method.h"
 #include <cstring>
 
 namespace {
 // 定数バッファは 256 バイト単位で確保する(D3D12 の決まり)
-constexpr UINT64 kConstantBufferAlignment = 256;
 // 板の頂点数とインデックス数(正方形 1 枚 = 三角形 2 つ)
 constexpr UINT kQuadVertexCount = 4;
 constexpr UINT kQuadIndexCount = 6;
 // 板の半分の長さを 1 としたときの、角の座標
 constexpr float kQuadHalf = 1.0f;
 
-// size を、256 バイトの倍数へ切り上げる
-UINT64 AlignConstantBuffer(UINT64 size) {
-    return (size + kConstantBufferAlignment - 1) & ~(kConstantBufferAlignment - 1);
-}
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource> ShaderQuad::CreateUploadBuffer_(ID3D12Device* device, UINT64 size) {
@@ -53,8 +49,8 @@ bool ShaderQuad::Initialize(ID3D12Device* device, std::size_t paramsByteSize) {
 
     vertexBuffer_ = CreateUploadBuffer_(device, sizeof(vertices));
     indexBuffer_ = CreateUploadBuffer_(device, sizeof(indices));
-    transformCB_ = CreateUploadBuffer_(device, AlignConstantBuffer(sizeof(TransformCB)));
-    paramsCB_ = CreateUploadBuffer_(device, AlignConstantBuffer(paramsByteSize));
+    transformCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
+    paramsCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(paramsByteSize));
     if (!IsReady()) return false;
 
     void* mapped = nullptr;

@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "Renderer.h"
+#include "GpuAlignment.h"
 #include "Camera.h"
 #include "CloudNoiseTextures.h"
 #include "cloud/CloudObjectGpuData.h"
@@ -410,17 +411,15 @@ void Renderer::Initialize(DirectXCommon *dx) {
   spriteBatchDrawer_ = std::make_unique<SpriteBatchDrawer>();
   spriteBatchDrawer_->Initialize(this);
 
-  auto align256 = [](size_t size) -> size_t { return (size + 255) & ~255; };
-
-  cameraCB_ = CreateUploadBuffer(align256(sizeof(CameraForGPU)));
+  cameraCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(CameraForGPU)));
   cameraCB_->Map(0, nullptr, reinterpret_cast<void **>(&cameraMapped_));
   directionalLightCB_ =
-      CreateUploadBuffer(align256(sizeof(DirectionalLightGroupCB)));
+      CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(DirectionalLightGroupCB)));
   directionalLightCB_->Map(0, nullptr,
                            reinterpret_cast<void **>(&directionalLightMapped_));
-  pointLightCB_ = CreateUploadBuffer(align256(sizeof(PointLightGroupCB)));
+  pointLightCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(PointLightGroupCB)));
   pointLightCB_->Map(0, nullptr, reinterpret_cast<void **>(&pointLightMapped_));
-  spotLightCB_ = CreateUploadBuffer(align256(sizeof(SpotLightGroupCB)));
+  spotLightCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(SpotLightGroupCB)));
   spotLightCB_->Map(0, nullptr, reinterpret_cast<void **>(&spotLightMapped_));
 
   GPUParticleManager::GetInstance()->Initialize(dx_);
@@ -432,11 +431,11 @@ void Renderer::Initialize(DirectXCommon *dx) {
   primitiveTransformCB_->Map(
       0, nullptr, reinterpret_cast<void **>(&primitiveTransformMapped_));
 
-  ribbonTransformCB_ = CreateUploadBuffer(align256(sizeof(TransformCB)));
+  ribbonTransformCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
   ribbonTransformCB_->Map(
       0, nullptr, reinterpret_cast<void **>(&ribbonTransformMapped_));
 
-  vignetteParamCB_ = CreateUploadBuffer(align256(sizeof(VignetteParam)));
+  vignetteParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(VignetteParam)));
   vignetteParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&vignetteParamMapped_));
   if (vignetteParamMapped_) {
     vignetteParamMapped_->scale = 16.0f;
@@ -447,13 +446,13 @@ void Renderer::Initialize(DirectXCommon *dx) {
     vignetteParamMapped_->tint[3] = 1.0f;
   }
 
-  boxFilterParamCB_ = CreateUploadBuffer(align256(sizeof(BoxFilterParam)));
+  boxFilterParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(BoxFilterParam)));
   boxFilterParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&boxFilterParamMapped_));
   if (boxFilterParamMapped_) {
     boxFilterParamMapped_->k = 1;
   }
 
-  gaussianFilterParamCB_ = CreateUploadBuffer(align256(sizeof(GaussianFilterParam)));
+  gaussianFilterParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GaussianFilterParam)));
   gaussianFilterParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&gaussianFilterParamMapped_));
   if (gaussianFilterParamMapped_) {
     gaussianFilterParamMapped_->k = 1;
@@ -462,17 +461,17 @@ void Renderer::Initialize(DirectXCommon *dx) {
     gaussianFilterParamMapped_->direction[1] = 0.0f;
   }
 
-  depthBasedOutlineParamCB_ = CreateUploadBuffer(align256(sizeof(DepthBasedOutlineParam)));
+  depthBasedOutlineParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(DepthBasedOutlineParam)));
   depthBasedOutlineParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&depthBasedOutlineParamMapped_));
 
-  radialBlurParamCB_ = CreateUploadBuffer(align256(sizeof(RadialBlurParam)));
+  radialBlurParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(RadialBlurParam)));
   radialBlurParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&radialBlurParamCBMap_));
   if (radialBlurParamCBMap_) {
     radialBlurParamCBMap_->center = {0.5f, 0.5f};
     radialBlurParamCBMap_->blurWidth = 0.01f;
   }
 
-  dissolveParamCB_ = CreateUploadBuffer(align256(sizeof(DissolveParam)));
+  dissolveParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(DissolveParam)));
   dissolveParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&dissolveParamMapped_));
   if (dissolveParamMapped_) {
     dissolveParamMapped_->threshold = 0.5f;
@@ -481,34 +480,34 @@ void Renderer::Initialize(DirectXCommon *dx) {
     dissolveParamMapped_->maskColor = {0.0f, 0.0f, 0.0f};
   }
 
-  randomParamCB_ = CreateUploadBuffer(align256(sizeof(RandomParam)));
+  randomParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(RandomParam)));
   randomParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&randomParamMapped_));
   if (randomParamMapped_) {
       randomParamMapped_->time = 0.0f;
   }
 
-  skyParamCB_ = CreateUploadBuffer(align256(sizeof(SkyParam)));
+  skyParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(SkyParam)));
   skyParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&skyParamMapped_));
 
-  waterParamCB_ = CreateUploadBuffer(align256(sizeof(WaterParam)));
+  waterParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(WaterParam)));
   waterParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&waterParamMapped_));
 
-  cloudSeaParamCB_ = CreateUploadBuffer(align256(sizeof(CloudSeaParam)));
+  cloudSeaParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(CloudSeaParam)));
   cloudSeaParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&cloudSeaParamMapped_));
 
-  seaSkyParamCB_ = CreateUploadBuffer(align256(sizeof(SeaSkyParam)));
+  seaSkyParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(SeaSkyParam)));
   seaSkyParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&seaSkyParamMapped_));
 
   for (size_t i = 0; i < kMaxVolumeClouds; ++i) {
-    volumeCloudParamCBs_[i] = CreateUploadBuffer(align256(sizeof(VolumeCloudParam)));
+    volumeCloudParamCBs_[i] = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(VolumeCloudParam)));
     volumeCloudParamCBs_[i]->Map(0, nullptr, reinterpret_cast<void **>(&volumeCloudParamMapped_[i]));
   }
   volumeCloudRequests_.reserve(kMaxVolumeClouds);
 
-  transitionParamCB_ = CreateUploadBuffer(align256(sizeof(TransitionParam)));
+  transitionParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransitionParam)));
   transitionParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&transitionParamMapped_));
 
-  lensDropParamCB_ = CreateUploadBuffer(align256(sizeof(TransitionParam)));
+  lensDropParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransitionParam)));
   lensDropParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&lensDropParamMapped_));
   *lensDropParamMapped_ = TransitionParam{}; // 水滴が読まない項目は 0 のままにする
 

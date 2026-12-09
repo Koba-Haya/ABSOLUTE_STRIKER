@@ -1,4 +1,5 @@
 #include "Cylinder.h"
+#include "GpuAlignment.h"
 #include "Method.h"
 #include <cmath>
 #include <stdexcept>
@@ -237,7 +238,7 @@ void Cylinder::CreateBuffers_(ID3D12Device* device) {
 
         D3D12_RESOURCE_DESC desc{};
         desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        desc.Width = (size + 255) & ~255; // 256バイトアライメント
+        desc.Width = GpuAlignment::AlignConstantBuffer(size); // 256 バイトの倍数へ切り上げる
         desc.Height = 1;
         desc.DepthOrArraySize = 1;
         desc.MipLevels = 1;
