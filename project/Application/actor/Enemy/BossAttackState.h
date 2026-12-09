@@ -3,6 +3,7 @@
 #include "BossAttackPlan.h"
 #include "BossState.h"
 #include "IBossAttackPattern.h"
+#include <array>
 #include <cstddef>
 #include <memory>
 
@@ -25,10 +26,13 @@ public:
 
 private:
     enum class Stage { Telegraph, Charge, Recover };
+    // 段の数(Stage の最後の要素 + 1)。段を足したときは、コンストラクタで stageSecs_ に秒数も足す
+    static constexpr std::size_t kStageCount = static_cast<std::size_t>(Stage::Recover) + 1;
 
-    // いまの段の秒数
+    // いまの段の秒数(stageSecs_ を、段の番号で引く)
     float GetStageSec() const;
     BossAttackSpec spec_;
+    std::array<float, kStageCount> stageSecs_{}; // 段ごとの秒数の表。添え字は Stage の値(予告, 溜め, 隙の順)
     std::unique_ptr<IBossAttackPattern> pattern_; // 攻撃の種類ごとの振る舞い(spec_ から作る)
     BossAttackCue cue_;                           // 演出へ渡す情報(段の長さと、輪の見せ方)
     std::size_t attackIndex_;
