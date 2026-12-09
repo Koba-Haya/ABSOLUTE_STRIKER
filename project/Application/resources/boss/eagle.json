@@ -1,0 +1,35 @@
+{
+  "maxHp": 40,
+  "phases": [
+    {
+      "enterHpRatio": 0.0,
+      "attacks": [
+        { "kind": "aimed", "idleSec": 0.5, "telegraphSec": 0.6, "chargeSec": 0.6, "recoverSec": 0.5, "speed": 24.0, "count": 1 }
+      ]
+    },
+    {
+      "enterHpRatio": 0.6666667,
+      "attacks": [
+        { "kind": "aimed", "idleSec": 0.4, "telegraphSec": 0.5, "chargeSec": 0.5, "recoverSec": 0.5, "speed": 24.0, "count": 1 },
+        { "kind": "homingOrbs", "idleSec": 0.6, "telegraphSec": 0.9, "chargeSec": 1.2, "recoverSec": 0.5, "count": 4, "launchIntervalSec": 0.25, "flightSec": 2.2 }
+      ]
+    },
+    {
+      "enterHpRatio": 0.3333333,
+      "attacks": [
+        { "kind": "aimed", "idleSec": 0.1, "telegraphSec": 0.4, "chargeSec": 0.4, "recoverSec": 0.5, "speed": 24.0, "count": 1 },
+        { "kind": "aimed", "idleSec": 0.1, "telegraphSec": 0.4, "chargeSec": 0.4, "recoverSec": 0.5, "speed": 24.0, "count": 1 },
+        { "kind": "homingOrbs", "idleSec": 0.4, "telegraphSec": 0.8, "chargeSec": 1.0, "recoverSec": 0.5, "count": 6, "launchIntervalSec": 0.25, "flightSec": 2.0 }
+      ]
+    }
+  ],
+  "shield": {
+    "shieldHp": 10,
+    "deploySeconds": 1.2,
+    "timeLimitSeconds": 8.0,
+    "warningSeconds": 1.5,
+    "burstSeconds": 1.0,
+    "breakStaggerSeconds": 1.5,
+    "blastDamage": 2
+  }
+}

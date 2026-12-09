@@ -213,37 +213,11 @@ void BossComponent::UpdateMovement(float deltaTime) {
     GetOwner()->SetRotation({ 0.0f, std::atan2(-forward.x, -forward.z) + kModelFrontYawOffset, 0.0f });
 }
 
-namespace {
-// フェーズの境目(最大 HP に対する、残りの割合。この割合以下で、そのフェーズへ進む)。
-// 添え字は BossPhase の値(Phase1, Phase2, Phase3 の順)。Phase1 には「入る」境目がないので 0
-constexpr float kPhaseEnterHpRatios[] = {0.0f, 2.0f / 3.0f, 1.0f / 3.0f};
-static_assert(sizeof(kPhaseEnterHpRatios) / sizeof(kPhaseEnterHpRatios[0]) == kBossPhaseCount,
-              "kPhaseEnterHpRatios must have one entry per BossPhase");
-// 割合から HP の値を求めるときの、浮動小数点の誤差(30 x 2/3 = 20 が、19.9999 になって切り捨てられないようにする)
-constexpr float kHpBoundaryEpsilon = 0.0001f;
-
-// 次のフェーズ(nextPhase)に入る HP の境目。この値以下になると、そのフェーズへ進む。Phase1 には「入る」境目がないので 0
-int BoundaryHpOf(BossPhase nextPhase, int maxHp) {
-    const float ratio = kPhaseEnterHpRatios[static_cast<std::size_t>(nextPhase)];
-    return static_cast<int>(std::floor(static_cast<float>(maxHp) * ratio + kHpBoundaryEpsilon));
-}
-
-// HP の残りから、いるべきフェーズ
-BossPhase PhaseFromHp(int hp, int maxHp) {
-    const float hpRatio = static_cast<float>(hp) / static_cast<float>(maxHp);
-    // 後ろのフェーズ(境目が低い)から順に、境目を切っているかを調べる。どこも切っていなければ Phase1(添え字 0 は、境目がないので調べない)
-    for (std::size_t phase = kBossPhaseCount - 1; phase >= 1; --phase) {
-        if (hpRatio <= kPhaseEnterHpRatios[phase]) return static_cast<BossPhase>(phase);
-    }
-    return BossPhase::Phase1;
-}
-} // namespace
-
 int BossComponent::GetNextPhaseBoundaryHp() const {
     // 次のフェーズの番号(いまの番号 + 1)。最後のフェーズなら、次の境目は無いので 0
     const std::size_t next = static_cast<std::size_t>(phase_) + 1;
     if (next >= kBossPhaseCount) return 0;
-    return BoundaryHpOf(static_cast<BossPhase>(next), maxHp_);
+    return balance_.BoundaryHpOf(static_cast<BossPhase>(next));
 }
 
 void BossComponent::UpdatePhase() {
@@ -253,14 +227,14 @@ void BossComponent::UpdatePhase() {
     // HP が、いまのフェーズより先の境目を切ったら、すぐにはフェーズを進めず、今の状態へ伝える。
     // 待機や攻撃の状態はシールドの展開へ進み、シールドの段階は(すでに張っているので)無視する。
     // 一度に 2 つの境目を越えても、1 段ずつ進める(まず次のフェーズのシールド。そのあと、残りの境目で、もう一度)
-    if (static_cast<int>(PhaseFromHp(hp_, maxHp_)) > static_cast<int>(phase_)) {
+    if (static_cast<int>(balance_.PhaseFromHp(hp_)) > static_cast<int>(phase_)) {
         state_->OnPhaseBoundaryCrossed(*this, static_cast<BossPhase>(static_cast<int>(phase_) + 1));
     }
 }
 
 void BossComponent::BeginShield(BossPhase nextPhase) {
     // 境目を大きく越えて減っていたら、境目の値へ戻す(シールドを壊すと、次のフェーズから、境目の HP で始まる)
-    hp_ = (std::max)(hp_, BoundaryHpOf(nextPhase, maxHp_));
+    hp_ = (std::max)(hp_, balance_.BoundaryHpOf(nextPhase));
 }
 
 void BossComponent::ApplyBlastDamage(int damage) {
@@ -283,8 +257,9 @@ void AddBossBulletParts(AbsoluteEngine::GameObject& bullet) {
 } // namespace
 
 BossComponent::BossComponent(AbsoluteEngine::ISpawner& spawner, AbsoluteEngine::IScreenView& screen, AbsoluteEngine::ISceneQuery& query,
-                             const BulletCatalog& bullets)
-    : spawner_(spawner), screen_(screen), query_(query), bulletDef_(bullets.Find(kBulletId)) {
+                             const BulletCatalog& bullets, const BossBalance& balance)
+    : spawner_(spawner), screen_(screen), query_(query), bulletDef_(bullets.Find(kBulletId)), balance_(balance),
+      hp_(balance.GetMaxHp()), maxHp_(balance.GetMaxHp()) {
     if (!bulletDef_) {
         // bullets.json から BossBullet が消された。撃てないことが分かるよう、理由を出す
         Logger::GetInstance().Log("[BossComponent] bullet \"%s\" is not defined in bullets.json. boss shots are disabled", kBulletId);

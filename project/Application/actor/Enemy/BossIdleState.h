@@ -4,7 +4,7 @@
 
 // ボスの状態: 待機(次の攻撃までの間)。
 //
-// 役目: 攻撃の表(BossAttackPlan.h)から、次の攻撃を選び、その攻撃の前の待機時間(idleSec)が過ぎたら、攻撃の状態へ進む。
+// 役目: 攻撃の表(ボスの調整値 BossBalance。外部ファイルから読んだもの)から、次の攻撃を選び、その攻撃の前の待機時間(idleSec)が過ぎたら、攻撃の状態へ進む。
 // ボスの移動(左右上下の揺れ)は、状態によらず BossComponent が毎フレーム行う。ここで待つのは、攻撃だけ。
 class BossIdleState : public IBossState {
 public:

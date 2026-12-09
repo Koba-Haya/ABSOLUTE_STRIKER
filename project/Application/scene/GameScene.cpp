@@ -102,6 +102,11 @@ const BulletCatalog *FindBulletCatalog(const AbsoluteEngine::ComponentDeps &deps
   return FindService<const BulletCatalog>(deps, "BulletCatalog", componentName);
 }
 
+// ボスの調整値の一覧を取り出す
+const BossBalanceCatalog *FindBossBalanceCatalog(const AbsoluteEngine::ComponentDeps &deps, const char *componentName) {
+  return FindService<const BossBalanceCatalog>(deps, "BossBalanceCatalog", componentName);
+}
+
 // 敵の弾の、種類ごとの置き場所を取り出す
 EnemyBulletPools *FindEnemyBulletPools(const AbsoluteEngine::ComponentDeps &deps, const char *componentName) {
   return FindService<EnemyBulletPools>(deps, "EnemyBulletPools", componentName);
@@ -113,6 +118,8 @@ constexpr float kGameCameraNear = 0.1f;
 constexpr float kGameCameraFar = 1000.0f;
 // ステージ名の板のモデル(板に貼る画像は、ステージの定義(StageDefinition::stageNameTexture)が持つ)
 constexpr const char *kStageNameModelPath = "resources/app/stage/stage_name_board.obj";
+// 保存データ(プレハブ)から作るボスの部品に使う、ボスの種類。保存データには種類の情報がないため、既定を決めておく
+constexpr BossKind kDefaultBossKind = BossKind::Beetle;
 // 雲の文字のパフの画像(タイトルの雲の粒と同じ)
 constexpr const char *kPuffTexturePath = "resources/app/title/puff.png";
 // 板が割れるときの衝撃点(板の中の座標。板の中心が (0, 0)。横が -1 〜 1、縦が -0.25 〜 0.25)。
@@ -250,6 +257,7 @@ GameScene::GameScene(ExhibitionSession &exhibition, ExhibitionHint &exhibitionHi
   // 弾を撃つ部品(自機、敵の射撃部品)は、弾の定義の表を、生成の関数の中で、この表から受け取る。
   // 読み取り専用(const)で登録する。GameData はアプリの寿命なので、このシーンより長く生きる
   GetServiceTable().Register<const BulletCatalog>(gameData_.GetBulletCatalog());
+  GetServiceTable().Register<const BossBalanceCatalog>(gameData_.GetBossBalanceCatalog());
   // 敵の弾の置き場所は、借りるたびに中身が変わるので、書き換えできる形で登録する。このシーンのメンバなので、シーンと同じ寿命
   GetServiceTable().Register<EnemyBulletPools>(enemyBulletPools_);
 }
@@ -373,8 +381,10 @@ void GameScene::Initialize(const SceneServices &services) {
   });
   AbsoluteEngine::ComponentFactory::GetInstance().RegisterWithServices("BossComponent", [](const AbsoluteEngine::ComponentDeps& deps) -> std::unique_ptr<AbsoluteEngine::IComponent> {
       const BulletCatalog* bullets = FindBulletCatalog(deps, "BossComponent");
-      if (!bullets) return nullptr;
-      return std::make_unique<BossComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *bullets);
+      const BossBalanceCatalog* balances = FindBossBalanceCatalog(deps, "BossComponent");
+      if (!bullets || !balances) return nullptr;
+      // 保存データから読む部品には、ボスの種類の情報がない。既定の種類(甲虫)の調整値で作る(ゲーム中のボスは、ステージの種類で作る)
+      return std::make_unique<BossComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *bullets, balances->Get(kDefaultBossKind));
   });
   AbsoluteEngine::ComponentFactory::GetInstance().RegisterWithServices("TurretShootComponent", [](const AbsoluteEngine::ComponentDeps& deps) -> std::unique_ptr<AbsoluteEngine::IComponent> {
       const BulletCatalog* bullets = FindBulletCatalog(deps, "TurretShootComponent");
@@ -1064,7 +1074,8 @@ void GameScene::SpawnBoss() {
   bossObj->AddComponent(std::move(bossModelComp));
   bossObj->AddComponent(std::make_unique<AbsoluteEngine::DissolveComponent>());
   // 攻撃パターンはBossComponent自身が専用ロジックで管理する（汎用EnemyShootComponentには依存しない）
-  auto bossComp = std::make_unique<BossComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), gameData_.GetBulletCatalog());
+  auto bossComp = std::make_unique<BossComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), gameData_.GetBulletCatalog(),
+                                                  gameData_.GetBossBalanceCatalog().Get(ResolveStage_().boss));
   bossComp->SetCollisionRadius(bossSpec.colliderRadius);
   bossComp->SetAttackClips(bossSpec.attackClips); // 攻撃の段(予告、溜め、発射)ごとのアニメーション。モデルごとに違う
 

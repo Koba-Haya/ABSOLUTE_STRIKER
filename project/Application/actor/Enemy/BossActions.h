@@ -1,5 +1,6 @@
 #pragma once
 #include "BossAttackCue.h"
+#include "BossBalance.h"
 #include "BossPhase.h"
 #include "BossShieldPlan.h"
 #include "BossState.h"
@@ -40,6 +41,8 @@ public:
     virtual void SetAttackStage(BossAttackStage stage, const BossAttackCue& cue) = 0;
     // いまのフェーズ(HP の残りで決まる)
     virtual BossPhase GetPhase() const = 0;
+    // このボスの調整値(攻撃の並び、シールドの数値など。外部ファイルから読んだもの)。状態クラスが、数値を引くために読む
+    virtual const BossBalance& GetBalance() const = 0;
     // ボスをよろめかせる(被弾のよろめきのアニメーションを再生する)。シールドが砕けたときなどに使う
     virtual void Stagger() = 0;
     // 全画面の爆発のダメージを、自機に与える。自機が回避の無敵の間は、与えない

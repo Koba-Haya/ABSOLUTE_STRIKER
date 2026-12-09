@@ -18,8 +18,9 @@
 // 次の段が違うので、段ごとの状態クラスに分けた。
 class BossShieldStageState : public IBossState {
 public:
-    // nextPhase: シールドが終わったときに進めるフェーズ。shieldHp: この段の始まりの、シールドの耐久
-    BossShieldStageState(BossPhase nextPhase, int shieldHp);
+    // nextPhase: シールドが終わったときに進めるフェーズ。shieldHp: この段の始まりの、シールドの耐久。
+    // params: シールドの数値(外部ファイルから読んだ調整値。段の間で引き継ぐので、コピーして持つ)
+    BossShieldStageState(BossPhase nextPhase, int shieldHp, const BossShieldParams& params);
 
     // 時間を数え、この段の長さが過ぎたら OnTimeUp_ を呼ぶ。過ぎていなければ、外へ見せる状態を出す
     void Update(IBossActions& actions, float deltaTime) final;
@@ -37,6 +38,8 @@ protected:
     void Finish_(IBossActions& actions);
 
     BossPhase GetNextPhase() const { return nextPhase_; }
+    // シールドの数値(段の長さ、耐久の最大、爆発のダメージなど)
+    const BossShieldParams& GetParams() const { return params_; }
     int GetShieldHp() const { return shieldHp_; }
     void SetShieldHp(int shieldHp) { shieldHp_ = shieldHp; }
     // この段に入ってからの時間(秒)
@@ -57,6 +60,7 @@ private:
     virtual void FillTime_(BossShieldView& view) const { (void)view; }
 
     BossPhase nextPhase_;
+    BossShieldParams params_; // シールドの数値(調整値のコピー)
     int shieldHp_;
     float timer_ = 0.0f;        // この段に入ってからの時間
     BossAttackCue effectCue_{}; // 攻撃の演出に渡す情報(展開を予告、維持を溜めとして見せる長さ。輪は標準の見せ方)

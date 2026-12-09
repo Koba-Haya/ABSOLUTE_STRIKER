@@ -46,3 +46,10 @@ bool ParseBossKind(const std::string &name, BossKind &out) {
   }
   return false;
 }
+
+const char *GetBossKindName(BossKind kind) {
+  for (const KindName &entry : kKindNames) {
+    if (entry.kind == kind) return entry.name;
+  }
+  return "";
+}

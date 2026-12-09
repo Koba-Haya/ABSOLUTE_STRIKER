@@ -6,13 +6,13 @@
 // 次へ進む条件: 耐久が 0 になった -> BossShieldBreakState(成功)。制限時間が過ぎた -> BossShieldBurstState(失敗)
 class BossShieldHoldState : public BossShieldStageState {
 public:
-    // nextPhase: シールドが終わったときに進めるフェーズ。shieldHp: 始まりの耐久
-    BossShieldHoldState(BossPhase nextPhase, int shieldHp) : BossShieldStageState(nextPhase, shieldHp) {}
+    // nextPhase: シールドが終わったときに進めるフェーズ。shieldHp: 始まりの耐久。params: シールドの数値
+    BossShieldHoldState(BossPhase nextPhase, int shieldHp, const BossShieldParams& params) : BossShieldStageState(nextPhase, shieldHp, params) {}
 
     void Enter(IBossActions& actions) override { EnterStage_(actions, BossAttackStage::Charge); }
 
 private:
-    float Seconds_() const override { return BossShieldDefaults::kTimeLimitSeconds; }
+    float Seconds_() const override { return GetParams().timeLimitSeconds; }
     BossShieldStage ViewStage_() const override { return BossShieldStage::Hold; }
     // 時間切れ: 失敗の爆発へ
     void OnTimeUp_(IBossActions& actions) override;

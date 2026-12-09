@@ -2,7 +2,8 @@
 #include "BossShieldHoldState.h"
 #include <memory>
 
-BossShieldDeployState::BossShieldDeployState(BossPhase nextPhase) : BossShieldStageState(nextPhase, BossShieldDefaults::kShieldHp) {}
+BossShieldDeployState::BossShieldDeployState(BossPhase nextPhase, const BossShieldParams& params)
+    : BossShieldStageState(nextPhase, params.shieldHp, params) {}
 
 void BossShieldDeployState::Enter(IBossActions& actions) {
     actions.BeginShield(GetNextPhase());
@@ -10,5 +11,5 @@ void BossShieldDeployState::Enter(IBossActions& actions) {
 }
 
 void BossShieldDeployState::OnTimeUp_(IBossActions& actions) {
-    actions.ChangeState(std::make_unique<BossShieldHoldState>(GetNextPhase(), GetShieldHp()));
+    actions.ChangeState(std::make_unique<BossShieldHoldState>(GetNextPhase(), GetShieldHp(), GetParams()));
 }

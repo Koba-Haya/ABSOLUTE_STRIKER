@@ -20,10 +20,11 @@ const char* StageName(BossShieldStage stage) {
 }
 } // namespace
 
-BossShieldStageState::BossShieldStageState(BossPhase nextPhase, int shieldHp) : nextPhase_(nextPhase), shieldHp_(shieldHp) {
+BossShieldStageState::BossShieldStageState(BossPhase nextPhase, int shieldHp, const BossShieldParams& params)
+    : nextPhase_(nextPhase), params_(params), shieldHp_(shieldHp) {
     // 攻撃の演出(輪、粒)に渡す情報: 展開を予告、維持を溜めとして見せるので、その長さを入れる。輪は標準の見せ方。弾は撃たない
-    effectCue_.telegraphSec = BossShieldDefaults::kDeploySeconds;
-    effectCue_.chargeSec = BossShieldDefaults::kTimeLimitSeconds;
+    effectCue_.telegraphSec = params_.deploySeconds;
+    effectCue_.chargeSec = params_.timeLimitSeconds;
 }
 
 void BossShieldStageState::Update(IBossActions& actions, float deltaTime) {
@@ -60,7 +61,7 @@ float BossShieldStageState::GetStageProgress() const {
 void BossShieldStageState::PublishView_(IBossActions& actions) const {
     BossShieldView view;
     view.stage = ViewStage_();
-    view.hpRatio = static_cast<float>(shieldHp_) / static_cast<float>(BossShieldDefaults::kShieldHp);
+    view.hpRatio = static_cast<float>(shieldHp_) / static_cast<float>(params_.shieldHp);
     view.stageProgress = GetStageProgress();
     FillTime_(view);
     actions.SetShieldView(view);

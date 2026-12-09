@@ -1,8 +1,8 @@
 #pragma once
 
-// ボスのシールドの、数値と、外へ見せる状態(データ)。
+// ボスのシールドの、数値の型と、外へ見せる状態(データ)。
 //
-// 分けた理由: シールドの状態クラス(BossShieldStageState と、その 4 つの段階)に数値を埋め込まず、調整を、ここの定数の変更だけで済ませるため。
+// 分けた理由: シールドの状態クラス(BossShieldStageState と、その 4 つの段階)に数値を埋め込まず、数値を外部ファイルで調整できるようにするため。
 // また、シールドの見た目(今後作るドームや、時間切れの警告)が、状態クラスを直接知らずに、このデータだけを読めるようにする。
 //
 // シールドの流れ:
@@ -27,12 +27,14 @@ struct BossShieldView {
     bool warning = false;       // 時間切れの直前か(爆発を避ける回避を促す、警告の間)
 };
 
-namespace BossShieldDefaults {
-constexpr int kShieldHp = 10;                // シールドの耐久(自機の 1 発が 1 ダメージ)
-constexpr float kDeploySeconds = 1.2f;       // 展開の時間(この間は無敵)
-constexpr float kTimeLimitSeconds = 8.0f;    // 維持の制限時間
-constexpr float kWarningSeconds = 1.5f;      // 時間切れの何秒前から、警告を出すか
-constexpr float kBurstSeconds = 1.0f;        // 失敗の爆発の段の長さ(爆発は、段の始まりに起きる)
-constexpr float kBreakStaggerSeconds = 1.5f; // 成功のあとの、ボスがひるむ時間(自機の攻撃のチャンス)
-constexpr int kBlastDamage = 2;              // 時間切れの爆発で、自機が受けるダメージ(回避の無敵の間は 0)
-} // namespace BossShieldDefaults
+// シールドの数値(調整値)。ボスの種類ごとに、外部ファイル(resources/app/boss/*.json の "shield")で決める。
+// 読み込みは BossBalanceCatalog が行い、検証(0 以下の耐久など)もそこで済んでいる。
+struct BossShieldParams {
+    int shieldHp = 0;                  // シールドの耐久(自機の 1 発が 1 ダメージ)
+    float deploySeconds = 0.0f;        // 展開の時間(この間は無敵)
+    float timeLimitSeconds = 0.0f;     // 維持の制限時間
+    float warningSeconds = 0.0f;       // 時間切れの何秒前から、警告を出すか
+    float burstSeconds = 0.0f;         // 失敗の爆発の段の長さ(爆発は、段の始まりに起きる)
+    float breakStaggerSeconds = 0.0f;  // 成功のあとの、ボスがひるむ時間(自機の攻撃のチャンス)
+    int blastDamage = 0;               // 時間切れの爆発で、自機が受けるダメージ(回避の無敵の間は 0)
+};

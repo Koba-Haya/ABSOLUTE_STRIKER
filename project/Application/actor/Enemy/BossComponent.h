@@ -4,6 +4,7 @@
 #include "AbsoluteEngine/scene/GameObjectPool.h"
 #include "BossActions.h"
 #include "BossAttackEffects.h"
+#include "BossBalance.h"
 #include "BossModelSpec.h"
 #include "BossOrbGroup.h"
 #include "BossPhase.h"
@@ -37,9 +38,10 @@ class BossComponent : public AbsoluteEngine::IComponent, private IBossActions {
 public:
     // spawner: 弾を出す窓口。screen: カメラの位置と向き(ボスの位置の基準)を知る窓口。query: 自機を探す窓口。
     // bullets: 弾の定義の表(ボスの弾の大きさを引く)。いずれも所有しない。このコンポーネントより長く生きること。
+    // balance: このボスの調整値(最大 HP、フェーズの境目、攻撃の並び、シールドの数値)。コピーして持つ。
     // 生成のときに、ボスの弾の定義の prewarm の数だけ、弾を前もって作って置き場所へ入れる
     BossComponent(AbsoluteEngine::ISpawner& spawner, AbsoluteEngine::IScreenView& screen, AbsoluteEngine::ISceneQuery& query,
-                  const BulletCatalog& bullets);
+                  const BulletCatalog& bullets, const BossBalance& balance);
     ~BossComponent() override = default;
 
     void Update(float deltaTime) override;
@@ -62,6 +64,7 @@ public:
     int GetHp() const { return hp_; }
     int GetMaxHp() const { return maxHp_; }
     BossPhase GetPhase() const override { return phase_; }
+    const BossBalance& GetBalance() const override { return balance_; }
     // シールドの今の状態(演出が読む)。シールドの最中でなければ、stage = None
     const BossShieldView& GetShieldView() const { return shieldView_; }
     // 次のフェーズに入る HP(この値以下で、シールドが始まる)。最後のフェーズなら 0。開発用ショートカット(HP を境目まで減らす)が使う
@@ -118,8 +121,9 @@ private:
 
     bool isActive_ = true;
     float radius_ = 5.0f;  // ボスなので当たり判定を大きめに
-    int hp_ = 40;          // ボスのHP（3フェーズ分の耐久を持たせる）
-    int maxHp_ = 40;
+    BossBalance balance_;  // このボスの調整値(外部ファイルから読んだもの)。HP とフェーズの境目、攻撃、シールドの数値を持つ
+    int hp_;               // ボスのHP（3フェーズ分の耐久を持たせる。最大 HP は調整値で決まる）
+    int maxHp_;
 
     BossPhase phase_ = BossPhase::Phase1;
     float baseColliderRadius_ = -1.0f; // 当たり判定の元の半径(最初の UpdateColliderForShield_ で覚える。負なら、まだ)

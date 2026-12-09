@@ -11,7 +11,7 @@ constexpr float kFullTimeRatio = 1.0f;
 } // namespace
 
 void BossShieldHoldState::OnTimeUp_(IBossActions& actions) {
-    actions.ChangeState(std::make_unique<BossShieldBurstState>(GetNextPhase(), GetShieldHp()));
+    actions.ChangeState(std::make_unique<BossShieldBurstState>(GetNextPhase(), GetShieldHp(), GetParams()));
 }
 
 void BossShieldHoldState::OnShieldHit_(IBossActions& actions, int damage) {
@@ -21,7 +21,7 @@ void BossShieldHoldState::OnShieldHit_(IBossActions& actions, int damage) {
     const int remaining = (std::max)(GetShieldHp() - damage, kShieldBroken);
     SetShieldHp(remaining);
     if (remaining <= kShieldBroken) {
-        actions.ChangeState(std::make_unique<BossShieldBreakState>(GetNextPhase())); // 成功
+        actions.ChangeState(std::make_unique<BossShieldBreakState>(GetNextPhase(), GetParams())); // 成功
     } else {
         PublishView_(actions);
     }
@@ -29,5 +29,5 @@ void BossShieldHoldState::OnShieldHit_(IBossActions& actions, int damage) {
 
 void BossShieldHoldState::FillTime_(BossShieldView& view) const {
     view.timeRatio = kFullTimeRatio - GetStageProgress();
-    view.warning = (BossShieldDefaults::kTimeLimitSeconds - GetTimer()) <= BossShieldDefaults::kWarningSeconds;
+    view.warning = (GetParams().timeLimitSeconds - GetTimer()) <= GetParams().warningSeconds;
 }

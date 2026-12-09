@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <string>
 
 // ボスの種類。ステージごとに 1 つ決める(stages.json の "boss" の文字列と対応する。対応表は BossModelSpec.cpp)。
@@ -7,6 +8,9 @@ enum class BossKind {
   Beetle, // 甲虫(クワガタ型)
   Eagle,  // 鷲
 };
+
+// ボスの種類の数(BossKind の最後の要素 + 1)。種類ごとの表の長さと照合する
+constexpr std::size_t kBossKindCount = static_cast<std::size_t>(BossKind::Eagle) + 1;
 
 // ボスのモデルのファイルに入っているアニメーションの名前。
 // 甲虫と鷲で、同じ名前にそろえてある(モデルを作るスクリプト: tools/boss_beetle, tools/boss_eagle)。
@@ -85,3 +89,6 @@ const BossModelSpec &GetBossModelSpec(BossKind kind);
 
 // 名前(stages.json の "boss" の文字列)を BossKind にする。表に無い名前のときは false を返す
 bool ParseBossKind(const std::string &name, BossKind &out);
+
+// BossKind を名前("beetle" など。stages.json の "boss" の文字列、ボスの調整値のファイル名)にする。ParseBossKind の逆
+const char *GetBossKindName(BossKind kind);
