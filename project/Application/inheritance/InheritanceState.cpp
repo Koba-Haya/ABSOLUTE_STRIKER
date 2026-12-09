@@ -1,4 +1,5 @@
 #include "InheritanceState.h"
+#include "../SaveFile.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -11,7 +12,6 @@
 
 namespace {
 // 保存先(exe 基準。StageProgress と同じ savedata フォルダ)
-constexpr const char *kSaveDirectory = "savedata";
 constexpr const char *kSaveFileName = "inheritance.json";
 constexpr const char *kSaveTempSuffix = ".tmp"; // 書き込み途中で止まっても、保存ファイルが壊れないよう、一時ファイルに書いてから置き換える
 
@@ -20,15 +20,12 @@ constexpr const char *kKeyGeneration = "generation";
 constexpr const char *kKeyStacks = "stacks";
 constexpr int kJsonIndent = 2;
 
-std::filesystem::path GetSavePath() {
-  return AbsoluteEngine::AssetPath::GetExeDirectory() / kSaveDirectory / kSaveFileName;
-}
 } // namespace
 
 void InheritanceState::Load() {
   generation_ = 0;
   inherited_.fill(0.0f);
-  const std::filesystem::path path = GetSavePath();
+  const std::filesystem::path path = SaveFile::GetPath(kSaveFileName);
   std::error_code ec;
   if (!std::filesystem::exists(path, ec)) return; // 初めての起動(保存が無い)。継承なしで始める
 
@@ -61,7 +58,7 @@ void InheritanceState::Load() {
 
 void InheritanceState::Save_() const {
   if (volatile_) return; // 仮の状態(展示)の間は、保存ファイルを書き込まない
-  const std::filesystem::path path = GetSavePath();
+  const std::filesystem::path path = SaveFile::GetPath(kSaveFileName);
   try {
     nlohmann::json stacks = nlohmann::json::object();
     for (size_t i = 0; i < kItemEffectKindCount; ++i) {

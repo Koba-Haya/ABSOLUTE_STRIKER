@@ -1,4 +1,5 @@
 #include "ShaderQuad.h"
+#include "BillboardMath.h"
 #include "Method.h"
 #include <cstring>
 
@@ -96,18 +97,8 @@ void ShaderQuad::SetTransform(const Matrix4x4& world, const Matrix4x4& view, con
 }
 
 void ShaderQuad::SetBillboardTransform(const Vector3& position, float worldRadius, const Matrix4x4& view, const Matrix4x4& proj) {
-    // ビルボード: ビュー行列の回転だけを取り出して逆にし、板をカメラへ正対させる(ArcRing と同じ作り方)
-    Matrix4x4 billboard = view;
-    billboard.m[3][0] = 0.0f;
-    billboard.m[3][1] = 0.0f;
-    billboard.m[3][2] = 0.0f;
-    billboard = Inverse(billboard);
-    billboard.m[3][0] = position.x;
-    billboard.m[3][1] = position.y;
-    billboard.m[3][2] = position.z;
-
-    const Matrix4x4 scale = MakeScaleMatrix(Vector3{ worldRadius, worldRadius, worldRadius });
-    SetTransform(Multiply(scale, billboard), view, proj);
+    // ビルボード: 板をカメラへ正対させる(行列の作り方は BillboardMath::MakeBillboardWorld)
+    SetTransform(BillboardMath::MakeBillboardWorld(position, worldRadius, view), view, proj);
 }
 
 void ShaderQuad::Draw(ID3D12GraphicsCommandList* cmdList) {

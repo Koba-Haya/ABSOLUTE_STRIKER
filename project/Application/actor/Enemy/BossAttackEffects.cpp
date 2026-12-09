@@ -1,4 +1,5 @@
 #include "BossAttackEffects.h"
+#include "BillboardMath.h"
 #include "Easing.h"
 #include "AbsoluteEngine/graphics/Renderer.h"
 #include "AbsoluteEngine/graphics/particle/ParticleManager.h"
@@ -13,23 +14,6 @@ using namespace BossEffectParticles;
 
 constexpr float kTwoPi = 6.28318530718f;
 
-// ビュー行列から、カメラの右と上(ワールド)を取り出す。ArcRing のビルボードと同じ作り方(回転だけを逆にして、行を読む)
-void GetCameraAxes(const Matrix4x4& view, Vector3& right, Vector3& up) {
-    Matrix4x4 billboard = view;
-    billboard.m[3][0] = 0.0f;
-    billboard.m[3][1] = 0.0f;
-    billboard.m[3][2] = 0.0f;
-    billboard = Inverse(billboard);
-    right = { billboard.m[0][0], billboard.m[0][1], billboard.m[0][2] };
-    up = { billboard.m[1][0], billboard.m[1][1], billboard.m[1][2] };
-}
-
-// 画面に平行な面の、角度 angle の向き(長さ 1)
-Vector3 PlaneDirection(const Vector3& right, const Vector3& up, float angle) {
-    const float c = std::cos(angle);
-    const float s = std::sin(angle);
-    return { right.x * c + up.x * s, right.y * c + up.y * s, right.z * c + up.z * s };
-}
 }
 
 float BossAttackEffects::Random_(float lo, float hi) {
@@ -93,7 +77,7 @@ void BossAttackEffects::Update(float deltaTime, const Vector3* muzzle) {
     stageElapsed_ += deltaTime;
     const float progress = (stageSeconds_ > 0.0f) ? std::clamp(stageElapsed_ / stageSeconds_, 0.0f, 1.0f) : 1.0f;
     position_ = *muzzle;
-    GetCameraAxes(Renderer::GetInstance()->GetViewMatrix(), cameraRight_, cameraUp_);
+    BillboardMath::GetCameraAxes(Renderer::GetInstance()->GetViewMatrix(), cameraRight_, cameraUp_);
 
     // 発射の瞬間の粒(口の位置で、1 回だけ)
     if (fireBurstPending_) {
@@ -184,7 +168,7 @@ void BossAttackEffects::EmitConverge_(float deltaTime, float progress) {
     auto* particles = ParticleManager::GetInstance();
     for (int i = 0; i < count; ++i) {
         const float life = Random_(kConvergeLifeMin, kConvergeLifeMax);
-        const Vector3 direction = PlaneDirection(cameraRight_, cameraUp_, Random_(0.0f, kTwoPi));
+        const Vector3 direction = BillboardMath::PlaneDirection(cameraRight_, cameraUp_, Random_(0.0f, kTwoPi));
         const float distance = ringRadius * Random_(kConvergeSpawnRadiusMin, kConvergeSpawnRadiusMax);
         const Vector3 start = { position_.x + direction.x * distance, position_.y + direction.y * distance, position_.z + direction.z * distance };
         // 寿命の終わりに、口(動きの先)へ着くように、速度を決める
@@ -210,7 +194,7 @@ void BossAttackEffects::EmitFireBurst_() {
     // 火花: 輪の面に沿って、四方へ放射状に飛ぶ(角度を等分して、少しだけずらす)
     for (int i = 0; i < kFireSparkCount; ++i) {
         const float angle = (static_cast<float>(i) + Random_(-0.4f, 0.4f)) / static_cast<float>(kFireSparkCount) * kTwoPi;
-        const Vector3 direction = PlaneDirection(cameraRight_, cameraUp_, angle);
+        const Vector3 direction = BillboardMath::PlaneDirection(cameraRight_, cameraUp_, angle);
         const float speed = Random_(kFireSparkSpeedMin, kFireSparkSpeedMax);
         const Vector3 velocity = { direction.x * speed + muzzleVelocity_.x, direction.y * speed + muzzleVelocity_.y, direction.z * speed + muzzleVelocity_.z };
         const Vector3 endScale = { kFireSparkSizeEnd, kFireSparkSizeEnd, 1.0f };
@@ -221,7 +205,7 @@ void BossAttackEffects::EmitFireBurst_() {
 
     // 火の粉: 口のまわりに、ゆっくり漂って消える
     for (int i = 0; i < kEmberCount; ++i) {
-        const Vector3 direction = PlaneDirection(cameraRight_, cameraUp_, Random_(0.0f, kTwoPi));
+        const Vector3 direction = BillboardMath::PlaneDirection(cameraRight_, cameraUp_, Random_(0.0f, kTwoPi));
         const float speed = Random_(kEmberSpeedMin, kEmberSpeedMax);
         const Vector3 velocity = { direction.x * speed, direction.y * speed, direction.z * speed };
         const Vector3 endScale = { kEmberSizeEnd, kEmberSizeEnd, 1.0f };

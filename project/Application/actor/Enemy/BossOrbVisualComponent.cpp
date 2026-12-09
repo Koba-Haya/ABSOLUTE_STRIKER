@@ -1,4 +1,5 @@
 #include "BossOrbVisualComponent.h"
+#include "BillboardMath.h"
 #include "Easing.h"
 #include "BossOrbComponent.h"
 #include "BossOrbEffects.h"
@@ -25,18 +26,11 @@ constexpr float kRibbonLifetime = 1.0f;
 constexpr const char* kTrailFadeObjectName = "BossOrbTrailFade";
 
 // ビュー行列から、カメラの右と上と、視線の軸と、カメラの位置(ワールド)を取り出す。
-// 回転だけを逆にして、行を読む(ArcRing のビルボードと同じ作り方)。視線の軸の向き(前か後ろか)は、使わない側で決める
+// 向きの取り出しは BillboardMath::GetCameraAxes(ArcRing のビルボードと同じ作り方)。視線の軸の向き(前か後ろか)は、使わない側で決める
 void GetCameraFrame(const Matrix4x4& view, Vector3& right, Vector3& up, Vector3& axis, Vector3& position) {
     const Matrix4x4 inverse = Inverse(view);
     position = { inverse.m[3][0], inverse.m[3][1], inverse.m[3][2] };
-    Matrix4x4 billboard = view;
-    billboard.m[3][0] = 0.0f;
-    billboard.m[3][1] = 0.0f;
-    billboard.m[3][2] = 0.0f;
-    billboard = Inverse(billboard);
-    right = { billboard.m[0][0], billboard.m[0][1], billboard.m[0][2] };
-    up = { billboard.m[1][0], billboard.m[1][1], billboard.m[1][2] };
-    axis = { billboard.m[2][0], billboard.m[2][1], billboard.m[2][2] };
+    BillboardMath::GetCameraAxes(view, right, up, axis);
 }
 
 // 3 つの軸 x, y, z を、それぞれ cx, cy, cz 倍して足した値

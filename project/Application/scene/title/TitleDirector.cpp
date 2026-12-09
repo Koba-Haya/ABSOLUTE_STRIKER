@@ -1,4 +1,6 @@
 #include "TitleDirector.h"
+#include "../BasisMatrix.h"
+#include "MathUtil.h"
 #include "Easing.h"
 #include <algorithm>
 #include <cmath>
@@ -104,30 +106,6 @@ float PlayerLateralVelocity(double time) {
   return kWeaveAmplitude * omega * std::cos(kTwoPi * PhaseOf(time, kWeavePeriodSec));
 }
 
-// 行を (右, 上, 前, 位置) として並べた行列。モデルの x→右, y→上, z→前 に対応する
-Matrix4x4 MakeBasisMatrix(const Vector3 &right, const Vector3 &up, const Vector3 &forward, const Vector3 &position) {
-  Matrix4x4 m = MakeIdentity4x4();
-  m.m[0][0] = right.x;    m.m[0][1] = right.y;    m.m[0][2] = right.z;
-  m.m[1][0] = up.x;       m.m[1][1] = up.y;       m.m[1][2] = up.z;
-  m.m[2][0] = forward.x;  m.m[2][1] = forward.y;  m.m[2][2] = forward.z;
-  m.m[3][0] = position.x; m.m[3][1] = position.y; m.m[3][2] = position.z;
-  return m;
-}
-
-// 整数ハッシュで 0〜1 の値を作る(筋ごとの位置・長さなどのばらつき用。状態を持たない)
-float Hash01(uint32_t index, uint32_t salt) {
-  uint32_t h = index * 374761393u + salt * 668265263u;
-  h = (h ^ (h >> 13u)) * 1274126177u;
-  h ^= h >> 16u;
-  return static_cast<float>(h) * (1.0f / 4294967295.0f);
-}
-
-float Lerp1(float a, float b, float t) { return a + (b - a) * t; }
-float PositiveMod(float a, float period) {
-  const float m = std::fmod(a, period);
-  return m < 0.0f ? m + period : m;
-}
-
 // 気流の筋を計算する。playerPos: 自機の位置(筋はこの周りに置く)、launchU: スタート演出の進行(0〜1、通常は 0)、
 // gain: 筋の濃さの倍率(0 で出さない)
 void FillStreaks(TitleState &state, const Vector3 &playerPos, float launchU, float gain) {
@@ -138,15 +116,15 @@ void FillStreaks(TitleState &state, const Vector3 &playerPos, float launchU, flo
 
   for (int i = 0; i < kTitleStreakCount; ++i) {
     const uint32_t id = static_cast<uint32_t>(i);
-    const float y = Lerp1(kStreakMinHeight, kStreakMaxHeight, Hash01(id, 2));
+    const float y = Easing::Lerp(kStreakMinHeight, kStreakMaxHeight, MathUtil::Hash01(id, 2));
     // ワールド固定の格子のうち、自機に最も近い周期の位置を使う(x は左右 ±6、z は後ろ 8 〜 前 32)
-    const float xInPeriod = PositiveMod(Hash01(id, 1) * kStreakPeriodX - playerPos.x + kStreakPeriodX * 0.5f, kStreakPeriodX);
-    const float zInPeriod = PositiveMod(Hash01(id, 3) * kStreakPeriodZ - playerPos.z + kStreakBehindPlayer, kStreakPeriodZ);
+    const float xInPeriod = MathUtil::PositiveMod(MathUtil::Hash01(id, 1) * kStreakPeriodX - playerPos.x + kStreakPeriodX * 0.5f, kStreakPeriodX);
+    const float zInPeriod = MathUtil::PositiveMod(MathUtil::Hash01(id, 3) * kStreakPeriodZ - playerPos.z + kStreakBehindPlayer, kStreakPeriodZ);
     const Vector3 pos{playerPos.x - kStreakPeriodX * 0.5f + xInPeriod, y, playerPos.z - kStreakBehindPlayer + zInPeriod};
 
-    const float halfLength = Lerp1(kStreakMinHalfLength, kStreakMaxHalfLength, Hash01(id, 4)) * stretch;
-    const float halfWidth = Lerp1(kStreakMinHalfWidth, kStreakMaxHalfWidth, Hash01(id, 5));
-    float alpha = Lerp1(kStreakMinAlpha, kStreakMaxAlpha, Hash01(id, 6)) * boost * gain;
+    const float halfLength = Easing::Lerp(kStreakMinHalfLength, kStreakMaxHalfLength, MathUtil::Hash01(id, 4)) * stretch;
+    const float halfWidth = Easing::Lerp(kStreakMinHalfWidth, kStreakMaxHalfWidth, MathUtil::Hash01(id, 5));
+    float alpha = Easing::Lerp(kStreakMinAlpha, kStreakMaxAlpha, MathUtil::Hash01(id, 6)) * boost * gain;
 
     // 周期の端(出現・消滅)と、カメラに近すぎる所で消す
     const float edgeZ = (std::min)(Easing::SmoothStep(Easing::Saturate(zInPeriod / kStreakEdgeFade)),

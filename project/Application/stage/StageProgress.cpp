@@ -1,4 +1,5 @@
 #include "StageProgress.h"
+#include "../SaveFile.h"
 
 #include <filesystem>
 #include <fstream>
@@ -9,7 +10,6 @@
 
 namespace {
 // 保存先(exe 基準)
-constexpr const char *kSaveDirectory = "savedata";
 constexpr const char *kSaveFileName = "progress.json";
 constexpr const char *kSaveTempSuffix = ".tmp"; // 書き込み途中で止まっても、保存ファイルが壊れないよう、一時ファイルに書いてから置き換える
 
@@ -35,14 +35,11 @@ bool ParseRank(const std::string &text, RunRank &out) {
   return false;
 }
 
-std::filesystem::path GetSavePath() {
-  return AbsoluteEngine::AssetPath::GetExeDirectory() / kSaveDirectory / kSaveFileName;
-}
 } // namespace
 
 void StageProgress::Load() {
   entries_.clear();
-  const std::filesystem::path path = GetSavePath();
+  const std::filesystem::path path = SaveFile::GetPath(kSaveFileName);
   std::error_code ec;
   if (!std::filesystem::exists(path, ec)) return; // 初めての起動(保存が無い)。空の進行で始める
 
@@ -105,7 +102,7 @@ void StageProgress::EndVolatile() {
 
 void StageProgress::Save_() const {
   if (volatile_) return; // 仮の状態(展示)の間は、保存ファイルを書き込まない
-  const std::filesystem::path path = GetSavePath();
+  const std::filesystem::path path = SaveFile::GetPath(kSaveFileName);
   try {
     nlohmann::json stages = nlohmann::json::object();
     for (const auto &pair : entries_) {

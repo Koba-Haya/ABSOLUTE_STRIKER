@@ -1,4 +1,5 @@
 #include "SpeedStreaks.h"
+#include "MathUtil.h"
 #include "Easing.h"
 
 #include "AbsoluteEngine/resources/AssetManager.h"
@@ -37,18 +38,6 @@ constexpr float kMinStrength = 0.01f;
 // 長さがこれ以下のベクトルは、向きが決められないので、正規化しない
 constexpr float kMinDirectionLength = 1e-4f;
 
-// 筋の番号と用途から、0 〜 1 の値を作る(同じ番号・用途なら、いつも同じ値。状態を持たない)
-float Hash01(uint32_t index, uint32_t salt) {
-  uint32_t h = index * 374761393u + salt * 668265263u;
-  h = (h ^ (h >> 13u)) * 1274126177u;
-  h ^= h >> 16u;
-  return static_cast<float>(h) * (1.0f / 4294967295.0f);
-}
-
-float PositiveMod(float a, float period) {
-  const float m = std::fmod(a, period);
-  return m < 0.0f ? m + period : m;
-}
 } // namespace
 
 void SpeedStreaks::Initialize(const char *modelPath) {
@@ -88,11 +77,11 @@ void SpeedStreaks::Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &a
 
     // 進行方向の位置: ワールドに固定した周期の格子のうち、カメラの前方 kPeriodAhead 以内の位置。
     // カメラが進むと、同じ筋が後ろへ流れていき、周期の端で次の筋が前方に現れる
-    const float ahead = PositiveMod(Hash01(id, 3) * kPeriodAhead - eyeAhead, kPeriodAhead);
+    const float ahead = MathUtil::PositiveMod(MathUtil::Hash01(id, 3) * kPeriodAhead - eyeAhead, kPeriodAhead);
 
     // 軸のまわりの位置: 角度と半径で決める(カメラの軸のまわりに、放射状に散らす)
-    const float angle = Hash01(id, 1) * kTwoPi;
-    const float radius = Easing::Lerp(kMinRadius, kMaxRadius, Hash01(id, 2));
+    const float angle = MathUtil::Hash01(id, 1) * kTwoPi;
+    const float radius = Easing::Lerp(kMinRadius, kMaxRadius, MathUtil::Hash01(id, 2));
     const float right = eyeRight + std::cos(angle) * radius;
     const float up = eyeUp + std::sin(angle) * radius * kVerticalRatio;
 
@@ -105,7 +94,7 @@ void SpeedStreaks::Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &a
     const Vector3 toCamera{eye.x - pos.x, eye.y - pos.y, eye.z - pos.z};
     const float distance = Length(toCamera);
     const float nearFade = Easing::SmoothStep(Easing::Saturate((distance - kNearFadeStart) / (kNearFadeEnd - kNearFadeStart)));
-    const float alpha = settings.maxAlpha * Easing::Lerp(kMinAlphaRatio, 1.0f, Hash01(id, 6)) * strength * edge * nearFade;
+    const float alpha = settings.maxAlpha * Easing::Lerp(kMinAlphaRatio, 1.0f, MathUtil::Hash01(id, 6)) * strength * edge * nearFade;
     if (alpha <= 0.0f) {
       continue;
     }
@@ -114,8 +103,8 @@ void SpeedStreaks::Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &a
     Vector3 plateRight = Cross(flowAxis, toCamera);
     plateRight = Length(plateRight) > kMinDirectionLength ? Normalize(plateRight) : Vector3{1.0f, 0.0f, 0.0f};
     const Vector3 plateNormal = Cross(plateRight, flowAxis);
-    const float halfLength = Easing::Lerp(kMinHalfLength, kMaxHalfLength, Hash01(id, 4)) * stretch;
-    const float halfWidth = Easing::Lerp(kMinHalfWidth, kMaxHalfWidth, Hash01(id, 5));
+    const float halfLength = Easing::Lerp(kMinHalfLength, kMaxHalfLength, MathUtil::Hash01(id, 4)) * stretch;
+    const float halfWidth = Easing::Lerp(kMinHalfWidth, kMaxHalfWidth, MathUtil::Hash01(id, 5));
 
     ModelInstance &instance = instances_[static_cast<size_t>(i)];
     instance.SetWorld(MakeBasisMatrix({plateRight.x * halfWidth, plateRight.y * halfWidth, plateRight.z * halfWidth},

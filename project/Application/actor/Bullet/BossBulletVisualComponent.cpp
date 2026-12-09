@@ -1,4 +1,5 @@
 #include "BossBulletVisualComponent.h"
+#include "BillboardMath.h"
 #include "Easing.h"
 #include "../Enemy/BossEffectParticles.h"
 #include "AbsoluteEngine/graphics/Renderer.h"
@@ -12,31 +13,6 @@ namespace {
 using namespace BossBulletVisualDefaults;
 
 constexpr float kTwoPi = 6.28318530718f;
-
-// ビュー行列から、カメラの右と上と、視線の軸(ワールド)を取り出す。ArcRing のビルボードと同じ作り方(回転だけを逆にして、行を読む)。
-// 視線の軸の向き(前か後ろか)は使わない(角度の絶対値だけを使う)
-void GetCameraAxes(const Matrix4x4& view, Vector3& right, Vector3& up, Vector3& axis) {
-    Matrix4x4 billboard = view;
-    billboard.m[3][0] = 0.0f;
-    billboard.m[3][1] = 0.0f;
-    billboard.m[3][2] = 0.0f;
-    billboard = Inverse(billboard);
-    right = { billboard.m[0][0], billboard.m[0][1], billboard.m[0][2] };
-    up = { billboard.m[1][0], billboard.m[1][1], billboard.m[1][2] };
-    axis = { billboard.m[2][0], billboard.m[2][1], billboard.m[2][2] };
-}
-
-// 画面に平行な面の、角度 angle の向き(長さ 1)
-Vector3 PlaneDirection(const Vector3& right, const Vector3& up, float angle) {
-    const float c = std::cos(angle);
-    const float s = std::sin(angle);
-    return { right.x * c + up.x * s, right.y * c + up.y * s, right.z * c + up.z * s };
-}
-
-// 向き(ワールド)を、画面に平行な面へ落としたときの角度(カメラの右を 0、上を +90 度)
-float ScreenAngle(const Vector3& v, const Vector3& right, const Vector3& up) {
-    return std::atan2(Dot(v, up), Dot(v, right));
-}
 
 }
 
@@ -86,14 +62,14 @@ void BossBulletVisualComponent::Update(float deltaTime) {
     Vector3 right{ 1.0f, 0.0f, 0.0f };
     Vector3 up{ 0.0f, 1.0f, 0.0f };
     Vector3 axis{ 0.0f, 0.0f, 1.0f };
-    GetCameraAxes(Renderer::GetInstance()->GetViewMatrix(), right, up, axis);
+    BillboardMath::GetCameraAxes(Renderer::GetInstance()->GetViewMatrix(), right, up, axis);
     EmitParticles_(deltaTime, position, right, up, axis);
 }
 
 void BossBulletVisualComponent::EmitParticles_(float deltaTime, const Vector3& position, const Vector3& cameraRight,
                                                const Vector3& cameraUp, const Vector3& cameraAxis) {
     auto* particles = ParticleManager::GetInstance();
-    const float bulletAngle = ScreenAngle(direction_, cameraRight, cameraUp);
+    const float bulletAngle = BillboardMath::ScreenAngle(direction_, cameraRight, cameraUp);
 
     // --- 光の尾の滲み: 弾の位置に、進む向きへ長い光を、毎フレーム置く(短い寿命で消える) ---
     {
@@ -108,7 +84,7 @@ void BossBulletVisualComponent::EmitParticles_(float deltaTime, const Vector3& p
     streakCarry_ -= static_cast<float>(streakCount);
     for (int i = 0; i < streakCount; ++i) {
         const float life = Random_(kStreakLifeMin, kStreakLifeMax);
-        const Vector3 side = PlaneDirection(cameraRight, cameraUp, Random_(0.0f, kTwoPi));
+        const Vector3 side = BillboardMath::PlaneDirection(cameraRight, cameraUp, Random_(0.0f, kTwoPi));
         const float sideSpeed = Random_(0.0f, kStreakSideSpeedMax);
         const float backSpeed = Random_(kStreakBackSpeedMin, kStreakBackSpeedMax);
         const Vector3 velocity = {
@@ -124,7 +100,7 @@ void BossBulletVisualComponent::EmitParticles_(float deltaTime, const Vector3& p
         const Vector3 scale = { length, thickness, 1.0f };
         const Vector3 endScale = { length * kStreakEndLengthRatio, thickness * kStreakEndThicknessRatio, 1.0f };
         // 板の向きは、その火花自身の飛ぶ向き(画面の上での)に合わせる
-        const float streakAngle = ScreenAngle(velocity, cameraRight, cameraUp);
+        const float streakAngle = BillboardMath::ScreenAngle(velocity, cameraRight, cameraUp);
         const float hot = Random_(0.0f, 1.0f);
         const Vector4 color = { Easing::Lerp(kStreakColorRed.x, kStreakColorHot.x, hot), Easing::Lerp(kStreakColorRed.y, kStreakColorHot.y, hot),
                                 Easing::Lerp(kStreakColorRed.z, kStreakColorHot.z, hot), 1.0f };

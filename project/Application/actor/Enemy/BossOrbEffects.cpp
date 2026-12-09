@@ -1,4 +1,5 @@
 #include "BossOrbEffects.h"
+#include "BillboardMath.h"
 #include "Easing.h"
 #include "AbsoluteEngine/graphics/particle/ParticleManager.h"
 #include "BossEffectParticles.h"
@@ -128,18 +129,6 @@ constexpr float kEmberSizeStart = 0.22f;
 constexpr float kEmberSizeEnd = 0.02f;
 inline const Vector4 kEmberColor{ 0.65f, 0.35f, 1.00f, 0.9f };
 
-// 画面に平行な面の、角度 angle の向き(長さ 1)
-Vector3 PlaneDirection(const Vector3& right, const Vector3& up, float angle) {
-    const float c = std::cos(angle);
-    const float s = std::sin(angle);
-    return { right.x * c + up.x * s, right.y * c + up.y * s, right.z * c + up.z * s };
-}
-
-// 向き(ワールド)を、画面に平行な面へ落としたときの角度(カメラの右を 0、上を +90 度)
-float ScreenAngle(const Vector3& v, const Vector3& right, const Vector3& up) {
-    return std::atan2(Dot(v, up), Dot(v, right));
-}
-
 float Random(float lo, float hi) {
     static std::mt19937 rng(20261126u); // 演出ごとに、少しずつ違う火花にするための、共有の乱数
     std::uniform_real_distribution<float> dist(lo, hi);
@@ -173,7 +162,7 @@ void EmitRadialSparks(const Vector3& position, const Vector3& right, const Vecto
     auto* particles = ParticleManager::GetInstance();
     for (int i = 0; i < count; ++i) {
         const float angle = (static_cast<float>(i) + Random(-0.4f, 0.4f)) / static_cast<float>(count) * kTwoPi;
-        const Vector3 direction = PlaneDirection(right, up, angle);
+        const Vector3 direction = BillboardMath::PlaneDirection(right, up, angle);
         const float speed = Random(speedMin, speedMax);
         const Vector3 velocity = { direction.x * speed, direction.y * speed, direction.z * speed };
         const Vector3 endScale = { kSparkSizeEnd, kSparkSizeEnd, 1.0f };
@@ -187,7 +176,7 @@ void EmitRadialSparks(const Vector3& position, const Vector3& right, const Vecto
 void EmitEmbers(const Vector3& position, const Vector3& right, const Vector3& up) {
     auto* particles = ParticleManager::GetInstance();
     for (int i = 0; i < kEmberCount; ++i) {
-        const Vector3 direction = PlaneDirection(right, up, Random(0.0f, kTwoPi));
+        const Vector3 direction = BillboardMath::PlaneDirection(right, up, Random(0.0f, kTwoPi));
         const float speed = Random(kEmberSpeedMin, kEmberSpeedMax);
         const Vector3 velocity = { direction.x * speed, direction.y * speed, direction.z * speed };
         const Vector3 endScale = { kEmberSizeEnd, kEmberSizeEnd, 1.0f };
@@ -200,7 +189,7 @@ void EmitEmbers(const Vector3& position, const Vector3& right, const Vector3& up
 void EmitBackwardSpark(const Vector3& position, const Vector3& direction, const Vector3& right, const Vector3& up,
                        float speedMin, float speedMax, float sideSpeedMax, float lifeMin, float lifeMax,
                        float lengthMin, float lengthMax, float thicknessMin, float thicknessMax) {
-    const Vector3 side = PlaneDirection(right, up, Random(0.0f, kTwoPi));
+    const Vector3 side = BillboardMath::PlaneDirection(right, up, Random(0.0f, kTwoPi));
     const float sideSpeed = Random(0.0f, sideSpeedMax);
     const float backSpeed = Random(speedMin, speedMax);
     const Vector3 velocity = {
@@ -210,7 +199,7 @@ void EmitBackwardSpark(const Vector3& position, const Vector3& direction, const 
     const float length = Random(lengthMin, lengthMax);
     const float thickness = Random(thicknessMin, thicknessMax);
     const Vector3 endScale = { length * kSparkEndLengthRatio, thickness * kSparkEndThicknessRatio, 1.0f };
-    const float angle = ScreenAngle(velocity, right, up); // 板の向きは、その火花自身の飛ぶ向き(画面の上での)に合わせる
+    const float angle = BillboardMath::ScreenAngle(velocity, right, up); // 板の向きは、その火花自身の飛ぶ向き(画面の上での)に合わせる
     const float hot = Random(0.0f, 1.0f);
     const Vector4 color = { Easing::Lerp(kSparkColorViolet.x, kSparkColorHot.x, hot), Easing::Lerp(kSparkColorViolet.y, kSparkColorHot.y, hot),
                             Easing::Lerp(kSparkColorViolet.z, kSparkColorHot.z, hot), 1.0f };
@@ -231,7 +220,7 @@ void BossOrbEffects::EmitLaunch(const Vector3& position, const Vector3& directio
     {
         const Vector3 endScale = { kLaunchStreakLengthEnd, kLaunchStreakThicknessEnd, 1.0f };
         particles->Emit(kStreakGroupName, position, { 0.0f, 0.0f, 0.0f }, { kLaunchStreakLengthStart, kLaunchStreakThickness, 1.0f },
-                        { 0.0f, 0.0f, ScreenAngle(direction, right, up) }, kLaunchStreakLife, kLaunchStreakColor, &endScale);
+                        { 0.0f, 0.0f, BillboardMath::ScreenAngle(direction, right, up) }, kLaunchStreakLife, kLaunchStreakColor, &endScale);
     }
 
     // 後ろへ飛ぶ火花
