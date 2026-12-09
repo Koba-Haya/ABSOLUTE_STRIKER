@@ -214,36 +214,36 @@ void BossComponent::UpdateMovement(float deltaTime) {
 }
 
 namespace {
-// フェーズの境目(最大 HP に対する、残りの割合。この割合以下で、次のフェーズへ進む)
-constexpr float kPhase2HpRatio = 2.0f / 3.0f;
-constexpr float kPhase3HpRatio = 1.0f / 3.0f;
+// フェーズの境目(最大 HP に対する、残りの割合。この割合以下で、そのフェーズへ進む)。
+// 添え字は BossPhase の値(Phase1, Phase2, Phase3 の順)。Phase1 には「入る」境目がないので 0
+constexpr float kPhaseEnterHpRatios[] = {0.0f, 2.0f / 3.0f, 1.0f / 3.0f};
+static_assert(sizeof(kPhaseEnterHpRatios) / sizeof(kPhaseEnterHpRatios[0]) == kBossPhaseCount,
+              "kPhaseEnterHpRatios must have one entry per BossPhase");
 // 割合から HP の値を求めるときの、浮動小数点の誤差(30 x 2/3 = 20 が、19.9999 になって切り捨てられないようにする)
 constexpr float kHpBoundaryEpsilon = 0.0001f;
 
 // 次のフェーズ(nextPhase)に入る HP の境目。この値以下になると、そのフェーズへ進む。Phase1 には「入る」境目がないので 0
 int BoundaryHpOf(BossPhase nextPhase, int maxHp) {
-    float ratio = 0.0f;
-    if (nextPhase == BossPhase::Phase2) ratio = kPhase2HpRatio;
-    if (nextPhase == BossPhase::Phase3) ratio = kPhase3HpRatio;
+    const float ratio = kPhaseEnterHpRatios[static_cast<std::size_t>(nextPhase)];
     return static_cast<int>(std::floor(static_cast<float>(maxHp) * ratio + kHpBoundaryEpsilon));
 }
 
 // HP の残りから、いるべきフェーズ
 BossPhase PhaseFromHp(int hp, int maxHp) {
     const float hpRatio = static_cast<float>(hp) / static_cast<float>(maxHp);
-    if (hpRatio <= kPhase3HpRatio) return BossPhase::Phase3;
-    if (hpRatio <= kPhase2HpRatio) return BossPhase::Phase2;
+    // 後ろのフェーズ(境目が低い)から順に、境目を切っているかを調べる。どこも切っていなければ Phase1(添え字 0 は、境目がないので調べない)
+    for (std::size_t phase = kBossPhaseCount - 1; phase >= 1; --phase) {
+        if (hpRatio <= kPhaseEnterHpRatios[phase]) return static_cast<BossPhase>(phase);
+    }
     return BossPhase::Phase1;
 }
 } // namespace
 
 int BossComponent::GetNextPhaseBoundaryHp() const {
-    switch (phase_) {
-    case BossPhase::Phase1: return BoundaryHpOf(BossPhase::Phase2, maxHp_);
-    case BossPhase::Phase2: return BoundaryHpOf(BossPhase::Phase3, maxHp_);
-    case BossPhase::Phase3: return 0;
-    }
-    return 0;
+    // 次のフェーズの番号(いまの番号 + 1)。最後のフェーズなら、次の境目は無いので 0
+    const std::size_t next = static_cast<std::size_t>(phase_) + 1;
+    if (next >= kBossPhaseCount) return 0;
+    return BoundaryHpOf(static_cast<BossPhase>(next), maxHp_);
 }
 
 void BossComponent::UpdatePhase() {
