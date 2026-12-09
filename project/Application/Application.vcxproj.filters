@@ -60,6 +60,8 @@
     <ClCompile Include="actor\Bullet\ShadowedRibbonPainter.cpp" />
     <ClCompile Include="actor\Bullet\BulletComponent.cpp" />
     <ClCompile Include="actor\Player\PlayerComponent.cpp" />
+    <ClCompile Include="actor\Player\PlayerParamsLoader.cpp" />
+    <ClCompile Include="data\JsonFieldReader.cpp" />
     <ClCompile Include="actor\Enemy\BossAttackEffects.cpp" />
     <ClCompile Include="actor\Enemy\BossEffectParticles.cpp" />
     <ClCompile Include="actor\Enemy\BossAttackState.cpp" />
@@ -435,6 +437,9 @@
     <ClInclude Include="actor\Player\PlayerModelDefs.h" />
     <ClInclude Include="actor\Player\ReticleAim.h" />
     <ClInclude Include="actor\Player\PlayerFinder.h" />
+    <ClInclude Include="actor\Player\PlayerParams.h" />
+    <ClInclude Include="actor\Player\PlayerParamsLoader.h" />
+    <ClInclude Include="data\JsonFieldReader.h" />
     <ClInclude Include="scene\CloudSeaDebugUi.h" />
     <ClInclude Include="scene\VolumeCloudDebugUi.h" />
     <ClInclude Include="scene\GameIntroDirector.h" />

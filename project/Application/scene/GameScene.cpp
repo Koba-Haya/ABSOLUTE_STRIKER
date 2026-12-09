@@ -107,6 +107,11 @@ const BossBalanceCatalog *FindBossBalanceCatalog(const AbsoluteEngine::Component
   return FindService<const BossBalanceCatalog>(deps, "BossBalanceCatalog", componentName);
 }
 
+// 自機の調整値を取り出す
+const PlayerParams *FindPlayerParams(const AbsoluteEngine::ComponentDeps &deps, const char *componentName) {
+  return FindService<const PlayerParams>(deps, "PlayerParams", componentName);
+}
+
 // 敵の弾の、種類ごとの置き場所を取り出す
 EnemyBulletPools *FindEnemyBulletPools(const AbsoluteEngine::ComponentDeps &deps, const char *componentName) {
   return FindService<EnemyBulletPools>(deps, "EnemyBulletPools", componentName);
@@ -258,6 +263,7 @@ GameScene::GameScene(ExhibitionSession &exhibition, ExhibitionHint &exhibitionHi
   // 読み取り専用(const)で登録する。GameData はアプリの寿命なので、このシーンより長く生きる
   GetServiceTable().Register<const BulletCatalog>(gameData_.GetBulletCatalog());
   GetServiceTable().Register<const BossBalanceCatalog>(gameData_.GetBossBalanceCatalog());
+  GetServiceTable().Register<const PlayerParams>(gameData_.GetPlayerParams());
   // 敵の弾の置き場所は、借りるたびに中身が変わるので、書き換えできる形で登録する。このシーンのメンバなので、シーンと同じ寿命
   GetServiceTable().Register<EnemyBulletPools>(enemyBulletPools_);
 }
@@ -353,7 +359,9 @@ void GameScene::Initialize(const SceneServices &services) {
   });
   // コンポーネントファクトリの登録
   AbsoluteEngine::ComponentFactory::GetInstance().RegisterWithServices("PlayerComponent", [](const AbsoluteEngine::ComponentDeps& deps) -> std::unique_ptr<AbsoluteEngine::IComponent> {
-      auto comp = std::make_unique<PlayerComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *deps.playState, *deps.input);
+      const PlayerParams* params = FindPlayerParams(deps, "PlayerComponent");
+      if (!params) return nullptr;
+      auto comp = std::make_unique<PlayerComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *deps.playState, *deps.input, *params);
       comp->Initialize();
       return comp;
   });
@@ -439,7 +447,7 @@ void GameScene::Initialize(const SceneServices &services) {
   // PlayerComponent がアタッチされているか確認し、無ければ追加・初期化
   auto playerComp = playerObj_->GetComponent<PlayerComponent>();
   if (!playerComp) {
-      auto pComp = std::make_unique<PlayerComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), GetPlayState(), *GetInput());
+      auto pComp = std::make_unique<PlayerComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), GetPlayState(), *GetInput(), gameData_.GetPlayerParams());
       pComp->Initialize();
       playerObj_->AddComponent(std::move(pComp));
   } else {
@@ -1532,7 +1540,7 @@ void GameScene::UpdateHud_() {
     status.hpRatio = 0.0f;
   }
   // ロックオンの表示に出す値(輪の半径は、判定と同じ定数)。捕まえている敵の画面座標は、HUD の更新にも使うので 1 回だけ求める
-  status.lockRadius = LockOnSystem::kDefaultLockRadiusPixels;
+  status.lockRadius = gameData_.GetPlayerParams().lockOn.radiusPixels;
   if (pComp) {
     const LockOnSystem &lockOn = pComp->GetLockOn();
     status.lockRadius = lockOn.GetLockRadius(); // 強化で広がった値

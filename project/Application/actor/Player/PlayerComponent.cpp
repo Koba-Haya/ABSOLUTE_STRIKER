@@ -21,41 +21,18 @@
 #include "../Enemy/BossOrbTags.h"
 #include "PlayerModelDefs.h"
 
-// 照準点（世界で狙う1点）：カメラからカーソルレイ上に kAimDistance 進んだ点
-// カーソルに敵が重なっていないときの距離。重なっているときは、その敵の奥行きになる(ReticleAim::FindTarget)
-static constexpr float kDefaultAimDistance = 80.0f; // カメラから照準点までの距離（m）
-// 弾道の途中の小さな目印の位置: 発射基点(0)から照準点(1)へ向かう線の上の割合
-static constexpr float kGuideReticleRatio = 0.45f;
-// 敵の奥行きに合わせる範囲。手前は自機より少し奥まで(自機より手前へは撃てない)、奥は照準が届く程度まで
-static constexpr float kMinAimDepthBeyondPlayer = 4.0f;
-static constexpr float kMaxAimDistance = 150.0f;
-
-// バンク角の最大値・補間速度（スターフォックス64風：素早く傾き、素早く戻る）
-static constexpr float kMaxBankRoll  = 0.6f;  // 最大ロール角（ラジアン）：機敏な動きに合わせて強調
-static constexpr float kMaxBankPitch = 0.15f; // 最大ピッチ追加角（ラジアン）
-static constexpr float kBankSpeed    = 8.0f;  // バンク補間速度：素早く傾き、素早く戻るように倍速
-
-// 回避行動（バレルロール）のパラメータ
-static constexpr float kDodgeDuration     = 0.35f;  // 無敵＋ロール演出の時間（秒）
-static constexpr float kDodgeCooldown     = 0.8f;   // 再発動までのクールダウン（秒）
-static constexpr float kMinDodgeCooldown  = 0.2f;   // 強化で短くしても、これより短くならない（秒）
-static constexpr float kDodgeCursorOffset = 220.0f; // 回避時にカーソルを瞬間移動させる距離（ピクセル）
-static constexpr float kTwoPi             = 6.28318530718f;
-
-// 突風(調整値は GustSettings)
-static constexpr float kMinAimDistance       = 0.001f; // 照準方向を求められる最小距離
-static constexpr float kMinFireIntervalScale = 0.5f;   // 強化で連射を速くしても、間隔の倍率は、これより小さくならない
-
-// ホーミング弾
-static constexpr float kHomingBulletRadius   = 1.0f;   // コライダー半径
-static constexpr float kHomingBulletDuration = 0.6f;   // 着弾までの時間（秒）
-static constexpr float kHomingSideOffsetMax  = 6.0f;   // ベジェ制御点の横ブレ幅（±）
-static constexpr float kHomingUpOffsetMin    = 5.0f;   // ベジェ制御点の上方向オフセット（最小）
-static constexpr float kHomingUpOffsetMax    = 10.0f;  // 同（最大）
+// 照準の内部の計算に使う、最小の距離(これより近いと、照準方向を求められない)
+static constexpr float kMinAimDistance = 0.001f;
+static constexpr float kTwoPi = 6.28318530718f;
 
 PlayerComponent::PlayerComponent(AbsoluteEngine::ISpawner& spawner, AbsoluteEngine::IScreenView& screen, AbsoluteEngine::ISceneQuery& query,
-                                 AbsoluteEngine::IPlayState& playState, Input& input)
-    : spawner_(spawner), screen_(screen), query_(query), playState_(playState), input_(input) {}
+                                 AbsoluteEngine::IPlayState& playState, Input& input, const PlayerParams& params)
+    : spawner_(spawner), screen_(screen), query_(query), playState_(playState), input_(input), params_(params),
+      hp_(params.maxHp), maxHp_(params.maxHp), gust_(params.gust) {
+  // ロックオンの土台(強化で増える前)を、調整値に合わせる
+  lockon_.SetMaxLockTargets(params.lockOn.maxTargets);
+  lockon_.SetLockRadius(params.lockOn.radiusPixels);
+}
 
 void PlayerComponent::Initialize() {
   cursorPos_ = { ScreenSize::kCenterX, ScreenSize::kCenterY };
@@ -107,7 +84,7 @@ void PlayerComponent::Update(float deltaTime) {
   // マウス移動量は速度に換算し、キー/パッドと同じ -1〜1 の範囲に丸める。
   Vector2 moveDir = in.moveDir;
   if (deltaTime > 0.0f) {
-      const float mouseToDir = 1.0f / (cursorSpeed_ * deltaTime);
+      const float mouseToDir = 1.0f / (params_.movement.cursorSpeed * deltaTime);
       moveDir.x = std::clamp(moveDir.x + in.mouseDelta.x * mouseToDir, -1.0f, 1.0f);
       moveDir.y = std::clamp(moveDir.y + in.mouseDelta.y * mouseToDir, -1.0f, 1.0f);
   }
@@ -124,9 +101,9 @@ void PlayerComponent::Update(float deltaTime) {
   // 発射基点は1フレーム内で1回だけ求め、レティクル配置と弾の発射で同じ値を使う
   const Vector3 muzzlePos = GetMuzzlePosition_();
   const std::optional<ReticleAim::AimTarget> target = ReticleAim::FindTarget(
-      query_, screen_.GetEye(), cursorRayDir, cameraDistance_ + kMinAimDepthBeyondPlayer, kMaxAimDistance);
+      query_, screen_.GetEye(), cursorRayDir, params_.movement.cameraDistance + params_.aim.minDepthBeyondPlayer, params_.aim.maxDistance);
   aimTargetScreenRadius_ = target ? ReticleAim::ScreenRadius(screen_, target->center, target->radius) : 0.0f;
-  UpdateReticles_(cursorRayDir, muzzlePos, target ? target->depth : kDefaultAimDistance);
+  UpdateReticles_(cursorRayDir, muzzlePos, target ? target->depth : params_.aim.defaultDistance);
 
   // ロックオン・弾発射はPlayMode::Playのときのみ処理する
   // （タイムラインのエディットモードプレビュー（レールカメラのシーク同期）でも
@@ -144,7 +121,7 @@ void PlayerComponent::Update(float deltaTime) {
 }
 
 void PlayerComponent::MoveCursor_(const PlayerInputState& in, float deltaTime) {
-  const float step = cursorSpeed_ * deltaTime;
+  const float step = params_.movement.cursorSpeed * deltaTime;
   cursorPos_.x += in.moveDir.x * step + in.mouseDelta.x;
   cursorPos_.y += in.moveDir.y * step + in.mouseDelta.y;
 
@@ -155,11 +132,11 @@ void PlayerComponent::MoveCursor_(const PlayerInputState& in, float deltaTime) {
 
 // 左右移動でロール、上下移動でピッチ上乗せ。原作ライクな機体傾きを実現。
 void PlayerComponent::UpdateBank_(const Vector2& moveDir, float deltaTime) {
-  const float targetRoll  = -moveDir.x * kMaxBankRoll;  // 右移動で右傾き（マイナス）
-  const float targetPitch =  moveDir.y * kMaxBankPitch; // 上移動でピッチ下（前傾き）
+  const float targetRoll  = -moveDir.x * params_.bank.maxRoll;  // 右移動で右傾き（マイナス）
+  const float targetPitch =  moveDir.y * params_.bank.maxPitch; // 上移動でピッチ下（前傾き）
 
-  bankRoll_  += (targetRoll  - bankRoll_)  * kBankSpeed * deltaTime;
-  bankPitch_ += (targetPitch - bankPitch_) * kBankSpeed * deltaTime;
+  bankRoll_  += (targetRoll  - bankRoll_)  * params_.bank.speed * deltaTime;
+  bankPitch_ += (targetPitch - bankPitch_) * params_.bank.speed * deltaTime;
 }
 
 // スターフォックス64風に、入力方向へカーソルを瞬間的にずらしつつ機体を
@@ -180,16 +157,16 @@ float PlayerComponent::UpdateDodge_(const PlayerInputState& in, const Vector2& m
           // 方向入力があればその方向へカーソルを瞬間移動させる
           dodgeDirX /= dodgeDirLen;
           dodgeDirY /= dodgeDirLen;
-          cursorPos_.x = std::clamp(cursorPos_.x + dodgeDirX * kDodgeCursorOffset, 0.0f, ScreenSize::kWidth);
-          cursorPos_.y = std::clamp(cursorPos_.y + dodgeDirY * kDodgeCursorOffset, 0.0f, ScreenSize::kHeight);
+          cursorPos_.x = std::clamp(cursorPos_.x + dodgeDirX * params_.dodge.cursorOffsetPixels, 0.0f, ScreenSize::kWidth);
+          cursorPos_.y = std::clamp(cursorPos_.y + dodgeDirY * params_.dodge.cursorOffsetPixels, 0.0f, ScreenSize::kHeight);
       } else {
           // 無入力時はその場でロールするだけ（位置は変えない）
           dodgeDirX = 1.0f;
       }
 
       dodgeRollSign_ = (dodgeDirX < 0.0f) ? -1.0f : 1.0f;
-      dodgeTimer_ = kDodgeDuration;
-      dodgeCooldownTimer_ = (std::max)(kMinDodgeCooldown, kDodgeCooldown - dodgeCooldownReduction_);
+      dodgeTimer_ = params_.dodge.duration;
+      dodgeCooldownTimer_ = (std::max)(params_.dodge.minCooldown, params_.dodge.cooldown - dodgeCooldownReduction_);
 
       // 回避エフェクト（発光パーティクル）
       static std::mt19937 dodgeRng(std::random_device{}());
@@ -204,14 +181,14 @@ float PlayerComponent::UpdateDodge_(const PlayerInputState& in, const Vector2& m
   }
 
   if (dodgeTimer_ <= 0.0f) return 0.0f;
-  const float dodgeProgress = 1.0f - (dodgeTimer_ / kDodgeDuration);
+  const float dodgeProgress = 1.0f - (dodgeTimer_ / params_.dodge.duration);
   return dodgeRollSign_ * kTwoPi * dodgeProgress;
 }
 
-// カーソルが画面上で指している3D位置を、カメラ正面 cameraDistance_ の平面上に
+// カーソルが画面上で指している3D位置を、カメラ正面 params_.movement.cameraDistance の平面上に
 // 射影した Right/Up 成分を目標にして、Lerp で滑らかに追従する。
 // これによりカーソルが画面端にあれば自機も画面端まで移動でき、
-// cameraDistance_ を変更しても可動域が自動的に一致し続ける。
+// params_.movement.cameraDistance を変更しても可動域が自動的に一致し続ける。
 void PlayerComponent::UpdateBodyTransform_(const Vector3& cursorRayDir,
                                            float dodgeRollOffset, float deltaTime) {
   const Vector3 eye     = screen_.GetEye();
@@ -221,14 +198,14 @@ void PlayerComponent::UpdateBodyTransform_(const Vector3& cursorRayDir,
 
   // 平面の中心（カメラ正面）と、カーソルのレイが指す点
   const Vector3 basePos = {
-      eye.x + forward.x * cameraDistance_,
-      eye.y + forward.y * cameraDistance_,
-      eye.z + forward.z * cameraDistance_
+      eye.x + forward.x * params_.movement.cameraDistance,
+      eye.y + forward.y * params_.movement.cameraDistance,
+      eye.z + forward.z * params_.movement.cameraDistance
   };
   const Vector3 targetWorldPos = {
-      eye.x + cursorRayDir.x * cameraDistance_,
-      eye.y + cursorRayDir.y * cameraDistance_,
-      eye.z + cursorRayDir.z * cameraDistance_
+      eye.x + cursorRayDir.x * params_.movement.cameraDistance,
+      eye.y + cursorRayDir.y * params_.movement.cameraDistance,
+      eye.z + cursorRayDir.z * params_.movement.cameraDistance
   };
   const Vector3 delta = {
       targetWorldPos.x - basePos.x,
@@ -238,8 +215,8 @@ void PlayerComponent::UpdateBodyTransform_(const Vector3& cursorRayDir,
   const float localTargetX = Dot(delta, right);
   const float localTargetY = Dot(delta, up);
 
-  localPos_.x += (localTargetX - localPos_.x) * moveSpeed_ * deltaTime;
-  localPos_.y += (localTargetY - localPos_.y) * moveSpeed_ * deltaTime;
+  localPos_.x += (localTargetX - localPos_.x) * params_.movement.followSpeed * deltaTime;
+  localPos_.y += (localTargetY - localPos_.y) * params_.movement.followSpeed * deltaTime;
 
   // ワールド座標: Eye + Forward*Dist + Right*localX + Up*localY
   GetOwner()->SetPosition({
@@ -269,9 +246,9 @@ void PlayerComponent::UpdateReticles_(const Vector3& cursorRayDir,
   };
   aimReticleWorldPos_ = aimPoint;
   guideReticleWorldPos_ = {
-      muzzlePos.x + (aimPoint.x - muzzlePos.x) * kGuideReticleRatio,
-      muzzlePos.y + (aimPoint.y - muzzlePos.y) * kGuideReticleRatio,
-      muzzlePos.z + (aimPoint.z - muzzlePos.z) * kGuideReticleRatio
+      muzzlePos.x + (aimPoint.x - muzzlePos.x) * params_.aim.guideReticleRatio,
+      muzzlePos.y + (aimPoint.y - muzzlePos.y) * params_.aim.guideReticleRatio,
+      muzzlePos.z + (aimPoint.z - muzzlePos.z) * params_.aim.guideReticleRatio
   };
 }
 
@@ -326,8 +303,8 @@ void PlayerComponent::FireHomingBullets_(const Vector3& muzzlePos) {
   if (targets.empty()) return;
 
   static std::mt19937 rng(std::random_device{}());
-  std::uniform_real_distribution<float> sideDist(-kHomingSideOffsetMax, kHomingSideOffsetMax);
-  std::uniform_real_distribution<float> upDist(kHomingUpOffsetMin, kHomingUpOffsetMax);
+  std::uniform_real_distribution<float> sideDist(-params_.homing.sideOffsetMax, params_.homing.sideOffsetMax);
+  std::uniform_real_distribution<float> upDist(params_.homing.upOffsetMin, params_.homing.upOffsetMax);
 
   const Vector3 right = screen_.GetRight();
 
@@ -348,8 +325,8 @@ void PlayerComponent::FireHomingBullets_(const Vector3& muzzlePos) {
           midPoint.y + upOffset,
           midPoint.z + right.z * sideOffset
       };
-      spec.duration = kHomingBulletDuration;
-      spec.radius   = kHomingBulletRadius;
+      spec.duration = params_.homing.durationSec;
+      spec.radius   = params_.homing.radius;
       spec.target   = weakTarget;
       spawner_.Spawn(BulletFactory::CreatePlayerHoming(spec, spawner_));
   }
@@ -393,7 +370,7 @@ void PlayerComponent::SetMaxHp(int maxHp) {
 }
 
 void PlayerComponent::SetFireIntervalScale(float scale) {
-  fireIntervalScale_ = (std::max)(scale, kMinFireIntervalScale);
+  fireIntervalScale_ = (std::max)(scale, params_.minGustIntervalScale);
 }
 
 void PlayerComponent::TakeDamage(int damage) {

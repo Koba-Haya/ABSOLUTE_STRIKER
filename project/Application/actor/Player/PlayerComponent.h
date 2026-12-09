@@ -7,6 +7,7 @@
 #include "PlayerInput.h"
 #include "PlayerAnimator.h"
 #include "../Bullet/GustSettings.h"
+#include "PlayerParams.h"
 #include <memory>
 
 class Input;
@@ -19,14 +20,12 @@ class IPlayState;
 
 class PlayerComponent : public AbsoluteEngine::IComponent {
 public:
-  // 最大 HP の基本の値(強化で増える前)
-  static constexpr int kBaseMaxHp = 5;
-
   // spawner: 弾を出す窓口。screen: 照準や追従に使う、カメラの位置・向き・行列を知る窓口。query: 敵を探す窓口(ロックオン用)。
   // playState: 再生状態を知る窓口。input: 入力。
-  // いずれも所有しない。このコンポーネントより長く生きること
+  // いずれも所有しない。このコンポーネントより長く生きること。
+  // params: 自機の調整値(最大 HP、ロックオン、回避、照準、突風など。外部ファイルから読んだもの)。コピーして持つ
   PlayerComponent(AbsoluteEngine::ISpawner& spawner, AbsoluteEngine::IScreenView& screen, AbsoluteEngine::ISceneQuery& query,
-                  AbsoluteEngine::IPlayState& playState, Input& input);
+                  AbsoluteEngine::IPlayState& playState, Input& input, const PlayerParams& params);
   ~PlayerComponent() override = default;
 
 
@@ -93,6 +92,8 @@ public:
   float GetReloadRatio() const;
   // 突風の調整値(調整 UI は、コピーを編集して SetGustSettings で戻す)
   const GustSettings& GetGustSettings() const { return gust_; }
+  // 自機の調整値(強化の土台と下限を含む。ItemEffectApplier や、調整 UI のリセットが読む)
+  const PlayerParams& GetParams() const { return params_; }
   void SetGustSettings(const GustSettings& settings) { gust_ = settings; }
 
 private:
@@ -101,6 +102,7 @@ private:
   AbsoluteEngine::ISceneQuery& query_;  // 敵を探すために、シーンのオブジェクト一覧を調べる窓口(ロックオン用)
   AbsoluteEngine::IPlayState& playState_; // 再生状態(エディットか、プレイか)を知る窓口
   Input& input_;                        // 入力(キーボード、マウス、パッド)
+  PlayerParams params_;                 // 自機の調整値(外部ファイルから読んだもの。強化の土台と下限も、ここ)
   LockOnSystem lockon_;
   PlayerAnimator animator_; // 蝶のアニメーション(羽ばたき / 被弾)の切り替え
 
@@ -126,11 +128,8 @@ private:
   bool mouseAimEnabled_ = false; // マウスで照準を動かすか(SetMouseAimEnabled。シーンがカーソルを閉じ込めている間 true)
   bool invulnerable_ = false; // true の間はダメージを受けない(SetInvulnerable)
   Vector2 cursorPos_{ 640.0f, 360.0f }; // カーソルのスクリーン座標
-  float cursorSpeed_ = 1000.0f;          // カーソルの移動速度（ピクセル/秒）：キビキビした操作感のため引き上げ
 
   Vector2 localPos_{ 0.0f, -0.5f }; // 自機の目標ローカル座標への追従用
-  float moveSpeed_ = 4.0f;          // 追従速度（Lerpの係数）：スターフォックス64風に大幅引き上げ
-  float cameraDistance_ = 22.0f;    // カメラから自機までの前方距離
 
   // バンク角制御（原作ライクなロール・ピッチ傾き）
   float bankRoll_  = 0.0f; // 現在のロール角（ラジアン）
@@ -147,13 +146,13 @@ private:
   // 重なって方向が定まらない場合のフォールバックにのみ使う。
   Vector3 camDirCached_{ 0, 0, 1 }; // 初期値は正面方向
 
-  int hp_ = kBaseMaxHp;
-  int maxHp_ = kBaseMaxHp;
+  int hp_;     // 最大 HP の土台は params_.maxHp(強化で増える)
+  int maxHp_;
   float dodgeCooldownReduction_ = 0.0f; // 回避のクールダウンの短縮(秒。強化)
   float fireIntervalScale_ = 1.0f;      // 突風の間隔の倍率(強化)
   float shootCooldown_ = 0.0f;          // 突風を次に撃てるまでの残り秒
   float reloadDuration_ = 0.0f;         // 直前に撃ったときの間隔(再装填の表示に使う)
-  GustSettings gust_;                   // 突風の調整値
+  GustSettings gust_;                   // 突風の調整値(最初は params_.gust。調整 UI が書き換える)
 
   // 回避行動（バレルロール）：残り無敵時間・クールダウン・ロール方向（+1/-1）
   float dodgeTimer_ = 0.0f;

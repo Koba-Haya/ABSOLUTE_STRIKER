@@ -40,7 +40,7 @@ void Draw(PlayerComponent &player, StageClouds &clouds) {
   ImGui::SliderFloat("End Power", &settings.endPower, kPowerMin, kPowerMax, "%.2f");
   ImGui::SliderFloat("Visual Size", &settings.visualScale, kVisualScaleMin, kVisualScaleMax, "%.2f");
   if (ImGui::Button("Reset Gust")) {
-    settings = GustSettings{};
+    settings = player.GetParams().gust; // 外部ファイルから読んだ値に戻す
   }
   player.SetGustSettings(settings);
   ImGui::SameLine();

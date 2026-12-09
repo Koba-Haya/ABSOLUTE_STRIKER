@@ -1,6 +1,7 @@
 #pragma once
 #include "actor/Bullet/BulletCatalog.h"
 #include "actor/Enemy/BossBalanceCatalog.h"
+#include "actor/Player/PlayerParams.h"
 #include "cloud/CloudCatalog.h"
 #include "inheritance/InheritanceState.h"
 #include "item/ItemCatalog.h"
@@ -30,6 +31,8 @@ public:
   const RatingCatalog &GetRatingCatalog() const { return ratingCatalog_; }
   // 弾の定義(モデル、大きさ、当たり判定の半径など)
   const BulletCatalog &GetBulletCatalog() const { return bulletCatalog_; }
+  // 自機の調整値(最大 HP、ロックオン、回避、照準、突風など)
+  const PlayerParams &GetPlayerParams() const { return playerParams_; }
   // ボスの調整値(最大 HP、フェーズ、攻撃の並び、シールド。ボスの種類ごと)
   const BossBalanceCatalog &GetBossBalanceCatalog() const { return bossBalanceCatalog_; }
 
@@ -52,6 +55,7 @@ private:
   RatingCatalog ratingCatalog_;
   BulletCatalog bulletCatalog_;
   BossBalanceCatalog bossBalanceCatalog_;
+  PlayerParams playerParams_;
   CloudCatalog cloudCatalog_;
   StageProgress stageProgress_;
   InheritanceState inheritanceState_;

@@ -12,12 +12,6 @@ namespace AbsoluteEngine {
 
 class LockOnSystem {
 public:
-    // ロックオンできる数の初期値(成長システムで SetMaxLockTargets により増やす予定)
-    static constexpr int kDefaultMaxLockTargets = 3;
-    // ロックオンの範囲の半径(スクリーンのピクセル)の初期値。カーソルからこの距離以内の敵を捕まえる。
-    // 強化で広げられる(SetLockRadius)。判定(SearchAndLockTargets)と、範囲の輪の表示(HUD)の両方が、GetLockRadius の値を使う
-    static constexpr float kDefaultLockRadiusPixels = 75.0f;
-
     LockOnSystem() = default;
     ~LockOnSystem() = default;
 
@@ -45,8 +39,10 @@ public:
 private:
     // weak_ptrで保持することで、ターゲットが破棄された後も安全に参照できる
     std::vector<std::weak_ptr<AbsoluteEngine::GameObject>> lockedTargets_;
-    int maxLockTargets_ = kDefaultMaxLockTargets; // ロックオンできる数の上限
-    float lockRadius_ = kDefaultLockRadiusPixels; // ロックオンの範囲の半径(スクリーンのピクセル)
+    // 上限と範囲の土台は、自機の調整値(PlayerParams)が決める。PlayerComponent が、生成のときに SetMaxLockTargets / SetLockRadius で入れる。
+    // カーソルからこの距離以内の敵を捕まえる。判定(SearchAndLockTargets)と、範囲の輪の表示(HUD)の両方が、GetLockRadius の値を使う
+    int maxLockTargets_ = 0;     // ロックオンできる数の上限
+    float lockRadius_ = 0.0f;    // ロックオンの範囲の半径(スクリーンのピクセル)
 
     float holdTimer_ = 0.0f;
     float lockOnThreshold_ = 0.2f; // 何秒長押ししたらロックオンモードに入るか

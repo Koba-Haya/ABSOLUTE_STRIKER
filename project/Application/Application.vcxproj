@@ -253,6 +253,8 @@
     <ClCompile Include="inheritance\InheritanceState.cpp" />
     <ClCompile Include="actor\Player\LockOnSystem.cpp" />
     <ClCompile Include="actor\Player\PlayerComponent.cpp" />
+    <ClCompile Include="actor\Player\PlayerParamsLoader.cpp" />
+    <ClCompile Include="data\JsonFieldReader.cpp" />
     <ClCompile Include="actor\Bullet\BossBulletVisualComponent.cpp" />
     <ClCompile Include="actor\Bullet\BulletFactory.cpp" />
     <ClCompile Include="actor\Bullet\BulletCatalog.cpp" />
@@ -532,6 +534,9 @@
     <ClInclude Include="actor\Player\PlayerModelDefs.h" />
     <ClInclude Include="actor\Player\ReticleAim.h" />
     <ClInclude Include="actor\Player\PlayerFinder.h" />
+    <ClInclude Include="actor\Player\PlayerParams.h" />
+    <ClInclude Include="actor\Player\PlayerParamsLoader.h" />
+    <ClInclude Include="data\JsonFieldReader.h" />
     <ClInclude Include="scene\CloudSeaDebugUi.h" />
     <ClInclude Include="scene\VolumeCloudDebugUi.h" />
     <ClInclude Include="scene\CloudObjectDebugUi.h" />

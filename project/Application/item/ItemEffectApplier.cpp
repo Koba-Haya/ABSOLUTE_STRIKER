@@ -28,9 +28,11 @@ float ItemEffectApplier::GetValue(ItemEffectKind kind, const PlayerUpgradeState 
 void ItemEffectApplier::SyncToPlayer(const PlayerUpgradeState &state, const ItemUpgradeSettings &settings, PlayerComponent &player) {
   auto value = [&](ItemEffectKind kind) { return GetValue(kind, state, settings); };
 
-  player.SetMaxLockTargets(LockOnSystem::kDefaultMaxLockTargets + static_cast<int>(std::lround(value(ItemEffectKind::LockOnMax))));
-  player.SetMaxHp(PlayerComponent::kBaseMaxHp + static_cast<int>(std::lround(value(ItemEffectKind::MaxHp))));
-  player.SetLockRadius(LockOnSystem::kDefaultLockRadiusPixels + value(ItemEffectKind::LockRadius));
+  // 強化の土台は、自機の調整値(外部ファイル)。そこへ、強化の分を足す
+  const PlayerParams &base = player.GetParams();
+  player.SetMaxLockTargets(base.lockOn.maxTargets + static_cast<int>(std::lround(value(ItemEffectKind::LockOnMax))));
+  player.SetMaxHp(base.maxHp + static_cast<int>(std::lround(value(ItemEffectKind::MaxHp))));
+  player.SetLockRadius(base.lockOn.radiusPixels + value(ItemEffectKind::LockRadius));
   player.SetDodgeCooldownReduction(value(ItemEffectKind::DodgeCooldown));
   player.SetFireIntervalScale(1.0f - value(ItemEffectKind::FireRate));
 }
