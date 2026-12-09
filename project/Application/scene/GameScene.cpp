@@ -2091,14 +2091,10 @@ void GameScene::DrawEditorUI() {
         for (const auto& obj : GetRootObjects()) {
             if (!obj) continue;
             if (auto* bComp = obj->GetComponent<BossComponent>()) {
-                const char* phaseName = "1";
-                switch (bComp->GetPhase()) {
-                    case BossPhase::Phase1: phaseName = "1"; break;
-                    case BossPhase::Phase2: phaseName = "2"; break;
-                    case BossPhase::Phase3: phaseName = "3"; break;
-                }
-                ImGui::TextColored(ImVec4(0.8f, 0.3f, 1.0f, 1.0f), "BOSS HP: %d / %d  (Phase %s)",
-                    bComp->GetHp(), bComp->GetMaxHp(), phaseName);
+                // フェーズの表示番号は、enum の値(Phase1 = 0)に 1 を足したもの(文字の表は要らない)
+                const int phaseNumber = static_cast<int>(bComp->GetPhase()) + 1;
+                ImGui::TextColored(ImVec4(0.8f, 0.3f, 1.0f, 1.0f), "BOSS HP: %d / %d  (Phase %d)",
+                    bComp->GetHp(), bComp->GetMaxHp(), phaseNumber);
                 break;
             }
         }

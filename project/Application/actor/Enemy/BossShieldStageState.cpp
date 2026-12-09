@@ -8,14 +8,15 @@
 namespace {
 // 外へ見せる状態の名札を、ログ用の文字にする(シールドの流れを、実機のログで確認するため)
 const char* StageName(BossShieldStage stage) {
-    switch (stage) {
-    case BossShieldStage::Deploy: return "Deploy";
-    case BossShieldStage::Hold:   return "Hold";
-    case BossShieldStage::Break:  return "Break";
-    case BossShieldStage::Burst:  return "Burst";
-    case BossShieldStage::None:
-    default:                      return "None";
-    }
+    // 段ごとの名札の表。添え字は BossShieldStage の値(None, Deploy, Hold, Break, Burst の順)
+    static constexpr const char* kStageNames[] = {"None", "Deploy", "Hold", "Break", "Burst"};
+    constexpr std::size_t kStageNameCount = sizeof(kStageNames) / sizeof(kStageNames[0]);
+    static_assert(kStageNameCount == static_cast<std::size_t>(BossShieldStage::Burst) + 1,
+                  "kStageNames must have one entry per BossShieldStage");
+
+    // 範囲外の値のときは、None の名札にする
+    const std::size_t index = static_cast<std::size_t>(stage);
+    return kStageNames[index < kStageNameCount ? index : static_cast<std::size_t>(BossShieldStage::None)];
 }
 } // namespace
 

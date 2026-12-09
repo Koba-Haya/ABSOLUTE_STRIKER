@@ -47,6 +47,24 @@ namespace {
 constexpr uint32_t kMaxRibbonVertices = 16384;
 // 1 フレームに描けるエネルギーのリボンの本数(帯ごとに、パラメータの枠を 1 つ使う)
 constexpr uint32_t kMaxEnergyRibbonDraws = 512;
+
+// ポストプロセスのルートパラメータの番号(全画面描画 DrawFullscreen)
+namespace RootSlot {
+constexpr UINT kParamCB = 0;                // 定数バッファ(パラメータがあるモード)
+constexpr UINT kMainTextureWithParam = 1;   // 元の絵(t0)。パラメータがあるモード
+constexpr UINT kSubTexture = 2;             // 2 枚目のテクスチャ(t1: 深度、マスク)
+constexpr UINT kMainTextureNoParam = 0;     // 元の絵(t0)。パラメータがないモード
+} // namespace RootSlot
+
+// ブレンドモードごとのパイプラインの表から、mode の行を引く。
+// 表の並びは BlendMode の定義の順。行数が BlendMode の数と合わないときは、ビルドの時点で止める。
+// 範囲外のモード(キャストで作った不正な値)のときは、Alpha の行を返す
+template <size_t N>
+UnifiedPipeline *PickBlendPipeline(UnifiedPipeline *const (&pipelines)[N], BlendMode mode) {
+  static_assert(N == static_cast<size_t>(BlendMode::PremultipliedAlpha) + 1, "pipelines must have one row per BlendMode");
+  const size_t index = static_cast<size_t>(mode);
+  return pipelines[index < N ? index : static_cast<size_t>(BlendMode::Alpha)];
+}
 } // namespace
 
 // シングルトンの実体を .cpp 内に隠蔽
@@ -1890,33 +1908,32 @@ UnifiedPipeline *Renderer::GetSpritePipeline_(BlendMode mode) {
   if (spriteColorOnly_ && mode == BlendMode::Alpha) {
     return spritePipelineAlphaColorOnly_.get();
   }
-  switch (mode) {
-  case BlendMode::Add:
-    return spritePipelineAdd_.get();
-  case BlendMode::Subtract:
-    return spritePipelineSub_.get();
-  case BlendMode::Multiply:
-    return spritePipelineMul_.get();
-  case BlendMode::Screen:
-    return spritePipelineScreen_.get();
-  default:
-    return spritePipelineAlpha_.get();
-  }
+  // ブレンドモードごとのパイプラインの表。並びは BlendMode の定義の順。
+  // 専用のパイプラインがないモード(Opaque, PremultipliedAlpha)は、通常のアルファ合成で描く
+  UnifiedPipeline *const pipelines[] = {
+      spritePipelineAlpha_.get(),  // Opaque
+      spritePipelineAlpha_.get(),  // Alpha
+      spritePipelineAdd_.get(),    // Add
+      spritePipelineSub_.get(),    // Subtract
+      spritePipelineMul_.get(),    // Multiply
+      spritePipelineScreen_.get(), // Screen
+      spritePipelineAlpha_.get(),  // PremultipliedAlpha
+  };
+  return PickBlendPipeline(pipelines, mode);
 }
 
 UnifiedPipeline *Renderer::GetParticlePipeline_(BlendMode mode) {
-  switch (mode) {
-  case BlendMode::Add:
-    return particlePipelineAdd_.get();
-  case BlendMode::Subtract:
-    return particlePipelineSub_.get();
-  case BlendMode::Multiply:
-    return particlePipelineMul_.get();
-  case BlendMode::Screen:
-    return particlePipelineScreen_.get();
-  default:
-    return particlePipelineAlpha_.get();
-  }
+  // ブレンドモードごとのパイプラインの表(スプライトと同じ並びと規則)
+  UnifiedPipeline *const pipelines[] = {
+      particlePipelineAlpha_.get(),  // Opaque
+      particlePipelineAlpha_.get(),  // Alpha
+      particlePipelineAdd_.get(),    // Add
+      particlePipelineSub_.get(),    // Subtract
+      particlePipelineMul_.get(),    // Multiply
+      particlePipelineScreen_.get(), // Screen
+      particlePipelineAlpha_.get(),  // PremultipliedAlpha
+  };
+  return PickBlendPipeline(pipelines, mode);
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
@@ -2027,42 +2044,38 @@ void Renderer::SetRandomParam(float time) {
 }
 
 void Renderer::DrawFullscreen(D3D12_GPU_DESCRIPTOR_HANDLE textureHandle, PostProcessMode mode, D3D12_GPU_DESCRIPTOR_HANDLE depthOrMaskTextureHandle) {
-  UnifiedPipeline *pipeline = nullptr;
-  switch (mode) {
-  case PostProcessMode::Normal:
-    pipeline = copyImagePipeline_.get();
-    break;
-  case PostProcessMode::Grayscale:
-    pipeline = grayscalePipeline_.get();
-    break;
-  case PostProcessMode::Sepia:
-    pipeline = sepiaPipeline_.get();
-    break;
-  case PostProcessMode::Vignette:
-    pipeline = vignettePipeline_.get();
-    break;
-  case PostProcessMode::BoxFilter:
-    pipeline = boxFilterPipeline_.get();
-    break;
-  case PostProcessMode::GaussianFilter:
-    pipeline = gaussianFilterPipeline_.get();
-    break;
-  case PostProcessMode::LuminanceBasedOutline:
-    pipeline = luminanceBasedOutlinePipeline_.get();
-    break;
-  case PostProcessMode::DepthBasedOutline:
-    pipeline = pipelineDepthBasedOutline_.get();
-    break;
-  case PostProcessMode::RadialBlur:
-    pipeline = radialBlurPipeline_.get();
-    break;
-  case PostProcessMode::Dissolve:
-    pipeline = dissolvePipeline_.get();
-    break;
-  case PostProcessMode::Random:
-    pipeline = randomPipeline_.get();
-    break;
-  }
+  // ポストプロセスのモードごとの描き方の表(1 行 = 1 モード)。処理は全モード共通で、違うのは次の 3 つの値だけ:
+  //   pipeline    = 使うパイプライン
+  //   paramCB     = 定数バッファ(パラメータ)。無いモードは nullptr
+  //   hasSubTexture = 2 枚目のテクスチャ(深度、マスク)を受け取るか
+  struct PostProcessEntry {
+    UnifiedPipeline *pipeline;
+    ID3D12Resource *paramCB;
+    bool hasSubTexture;
+  };
+  const PostProcessEntry entries[] = {
+      {copyImagePipeline_.get(), nullptr, false},                                   // Normal
+      {grayscalePipeline_.get(), nullptr, false},                                   // Grayscale
+      {sepiaPipeline_.get(), nullptr, false},                                       // Sepia
+      {vignettePipeline_.get(), vignetteParamCB_.Get(), false},                     // Vignette
+      {boxFilterPipeline_.get(), boxFilterParamCB_.Get(), false},                   // BoxFilter
+      {gaussianFilterPipeline_.get(), gaussianFilterParamCB_.Get(), false},         // GaussianFilter
+      {luminanceBasedOutlinePipeline_.get(), nullptr, false},                       // LuminanceBasedOutline
+      {pipelineDepthBasedOutline_.get(), depthBasedOutlineParamCB_.Get(), true},    // DepthBasedOutline(2 枚目 = 深度)
+      {radialBlurPipeline_.get(), radialBlurParamCB_.Get(), false},                 // RadialBlur
+      {dissolvePipeline_.get(), dissolveParamCB_.Get(), true},                      // Dissolve(2 枚目 = マスク)
+      {randomPipeline_.get(), randomParamCB_.Get(), false},                         // Random
+  };
+  // 並びは PostProcessMode の定義の順。モードを足したときに、表の追加漏れをビルドで止める
+  constexpr size_t kEntryCount = sizeof(entries) / sizeof(entries[0]);
+  static_assert(kEntryCount == static_cast<size_t>(PostProcessMode::Random) + 1, "entries must have one row per PostProcessMode");
+
+  // 範囲外のモードは、描かない(従来と同じ)
+  const size_t modeIndex = static_cast<size_t>(mode);
+  if (modeIndex >= kEntryCount)
+    return;
+  const PostProcessEntry &entry = entries[modeIndex];
+  UnifiedPipeline *pipeline = entry.pipeline;
 
   if (!pipeline)
     return;
@@ -2076,36 +2089,18 @@ void Renderer::DrawFullscreen(D3D12_GPU_DESCRIPTOR_HANDLE textureHandle, PostPro
   // パイプライン設定
   pipeline->SetPipelineState(cmdList);
 
-  if (mode == PostProcessMode::Vignette) {
-    cmdList->SetGraphicsRootConstantBufferView(0, vignetteParamCB_->GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootDescriptorTable(1, textureHandle);
-  } else if (mode == PostProcessMode::BoxFilter) {
-    cmdList->SetGraphicsRootConstantBufferView(0, boxFilterParamCB_->GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootDescriptorTable(1, textureHandle);
-  } else if (mode == PostProcessMode::GaussianFilter) {
-    cmdList->SetGraphicsRootConstantBufferView(0, gaussianFilterParamCB_->GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootDescriptorTable(1, textureHandle);
-  } else if (mode == PostProcessMode::DepthBasedOutline) {
-    cmdList->SetGraphicsRootConstantBufferView(0, depthBasedOutlineParamCB_->GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootDescriptorTable(1, textureHandle);
-    if (depthOrMaskTextureHandle.ptr != 0) {
-      cmdList->SetGraphicsRootDescriptorTable(2, depthOrMaskTextureHandle);
+  // ルートパラメータの並び: 定数バッファがあるモードは [0] = 定数バッファ, [1] = 元の絵(t0), [2] = 2 枚目(t1)。
+  // 定数バッファが無いモードは [0] = 元の絵(t0) だけ
+  if (entry.paramCB) {
+    cmdList->SetGraphicsRootConstantBufferView(RootSlot::kParamCB, entry.paramCB->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootDescriptorTable(RootSlot::kMainTextureWithParam, textureHandle);
+    // 2 枚目(深度、マスク)は、受け取るモードで、渡されているときだけ設定する
+    if (entry.hasSubTexture && depthOrMaskTextureHandle.ptr != 0) {
+      cmdList->SetGraphicsRootDescriptorTable(RootSlot::kSubTexture, depthOrMaskTextureHandle);
     }
-  } else if (mode == PostProcessMode::RadialBlur) {
-    cmdList->SetGraphicsRootConstantBufferView(0, radialBlurParamCB_->GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootDescriptorTable(1, textureHandle);
-  } else if (mode == PostProcessMode::Dissolve) {
-    cmdList->SetGraphicsRootConstantBufferView(0, dissolveParamCB_->GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootDescriptorTable(1, textureHandle); // t0
-    if (depthOrMaskTextureHandle.ptr != 0) {
-      cmdList->SetGraphicsRootDescriptorTable(2, depthOrMaskTextureHandle); // t1: mask
-    }
-  } else if (mode == PostProcessMode::Random) {
-    cmdList->SetGraphicsRootConstantBufferView(0, randomParamCB_->GetGPUVirtualAddress());
-    cmdList->SetGraphicsRootDescriptorTable(1, textureHandle);
   } else {
     // テクスチャをセット (t0)
-    cmdList->SetGraphicsRootDescriptorTable(0, textureHandle);
+    cmdList->SetGraphicsRootDescriptorTable(RootSlot::kMainTextureNoParam, textureHandle);
   }
 
   // 頂点バッファなしで3頂点描画（大きな三角形1つで全画面を覆う）
