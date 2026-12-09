@@ -4,16 +4,18 @@
 #include "AbsoluteEngine/scene/ISceneQuery.h"
 #include "AbsoluteEngine/scene/GameObject.h"
 #include "LockOnTarget.h"
+#include "ReticleAim.h"
 #include "../Bullet/HomingBulletComponent.h"
 #include "Application/occlusion/OcclusionWorld.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
-// カメラから敵までの視線が、遮蔽物に遮られているか。ロックオンは、島と雲(将来)のどちらに遮られても狙えない
+// カメラから敵までの視線が、遮蔽物に遮られているか。ロックオンは、島と雲のどちらに遮られても狙えない
 // (島: 見えない。雲: 見えるが、ロックオンはできない、という決定)。通常弾の判定とは、遮る種類が違う
-bool IsHiddenFromCamera(const Vector3& eye, const Vector3& targetPos) {
-    return OcclusionWorld::GetInstance().IsSegmentBlocked(eye, targetPos, OccluderKind::kAll);
+bool IsHiddenFromCamera(const Vector3& eye, const AbsoluteEngine::GameObject& target) {
+    return OcclusionWorld::GetInstance().IsBodyBlocked(eye, target.GetTransform().translate, ReticleAim::TargetRadius(target),
+                                                      OccluderKind::kAll);
 }
 } // namespace
 
@@ -39,7 +41,7 @@ void LockOnSystem::Update(float deltaTime, bool fireHeld, const AbsoluteEngine::
             // 理由: (1) 見えない敵に枠が残ると、隠れている位置が分かってしまう。(2) そのまま撃つと、ロック弾は島に当たって消えるので、
             // 枠を 1 つ無駄にする。外した枠は空くので、別の敵を捕まえられる。敵が島の陰から出てきて、カーソルの範囲に入れば、
             // 長押しのまま、また捕まえられる(検索は長押しの間、毎フレーム行われる)
-            if (IsHiddenFromCamera(eye, obj->GetTransform().translate)) return true;
+            if (IsHiddenFromCamera(eye, *obj)) return true;
             return false;
         }), lockedTargets_.end());
 
@@ -124,7 +126,7 @@ void LockOnSystem::SearchAndLockTargets(const AbsoluteEngine::IScreenView& scree
             if (distSq <= lockRadius_ * lockRadius_) {
                 // カメラ(自機の視点)から敵までの線分が、島や雲に遮られているなら、対象にしない(見えない敵は狙えない)。
                 // 画面の判定を通ったものだけに行うので、遮蔽の問い合わせは、カーソルの近くの敵の数だけで済む
-                if (IsHiddenFromCamera(screen.GetEye(), worldPos)) continue;
+                if (IsHiddenFromCamera(screen.GetEye(), *obj)) continue;
 
                 // shared_ptr → weak_ptr に変換して安全に保持
                 lockedTargets_.push_back(obj);

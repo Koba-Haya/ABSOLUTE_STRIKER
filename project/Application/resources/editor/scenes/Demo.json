@@ -1,0 +1,191 @@
+{
+  "rootObjects": [
+    {
+      "children": [],
+      "components": [
+        {
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "coneAngleDeg": 30.0,
+          "decay": 2.0,
+          "distance": 10.0,
+          "intensity": 1.0,
+          "lightType": 1,
+          "radius": 10.0,
+          "type": "LightNodeComponent"
+        }
+      ],
+      "name": "Directional Light",
+      "tag": "Light",
+      "transform": {
+        "rotate": {
+          "x": 1.0,
+          "y": 2.5,
+          "z": 0.05000000074505806
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "translate": {
+          "x": 0.0,
+          "y": 1.7000000476837158,
+          "z": -20.100000381469727
+        }
+      }
+    },
+    {
+      "children": [],
+      "components": [
+        {
+          "speed": 15.0,
+          "type": "RailCameraComponent",
+          "waypoints": [
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -50.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 70.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 140.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 210.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 280.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 350.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 420.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 490.0
+            },
+            {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 560.0
+            }
+          ]
+        }
+      ],
+      "name": "RailCamera",
+      "tag": "RailCameraPoint",
+      "transform": {
+        "rotate": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "translate": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 70.0
+        }
+      }
+    },
+    {
+      "children": [],
+      "components": [
+        {
+          "color": {
+            "w": 1.0,
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "environmentCoefficient": 0.0,
+          "modelPath": "resources/app/butterfly/butterfly.gltf",
+          "texturePath": "",
+          "type": "ModelComponent"
+        },
+        {
+          "centerOffset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "colliderType": 2,
+          "radius": 1.0,
+          "size": {
+            "x": 0.5,
+            "y": 0.5,
+            "z": 0.5
+          },
+          "type": "ColliderComponent"
+        },
+        {
+          "type": "PlayerComponent"
+        },
+        {
+          "drag": 0.0,
+          "isKinematic": true,
+          "mass": 1.0,
+          "type": "RigidbodyComponent",
+          "useGravity": false,
+          "velocity": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "type": "DissolveComponent"
+        }
+      ],
+      "name": "Player",
+      "tag": "Player",
+      "transform": {
+        "rotate": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "scale": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "translate": {
+          "x": 0.0,
+          "y": -0.5,
+          "z": -28.0
+        }
+      }
+    }
+  ]
+}

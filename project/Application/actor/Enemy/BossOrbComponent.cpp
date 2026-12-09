@@ -1,4 +1,5 @@
 #include "BossOrbComponent.h"
+#include "../Bullet/GustComponent.h"
 #include "AbsoluteEngine/scene/GameObject.h"
 #include "../Bullet/HomingBulletComponent.h"
 #include "Application/occlusion/OcclusionWorld.h"
@@ -191,8 +192,9 @@ void BossOrbComponent::OnCollision(AbsoluteEngine::GameObject* other) {
     if (state_ == State::Ended || !other) return;
     const std::string& tag = other->GetTag();
 
-    // 自機の弾に撃ち落とされる(待機中も飛行中も)。通常弾はどの玉にも当たり、ロックオン弾は、狙った玉にだけ当たる
+    // 自機の弾に撃ち落とされる(待機中も飛行中も)。ロックオン弾は、狙った玉にだけ当たる。突風は、敵の弾を消さないので素通りする
     if (tag == kPlayerBulletTag) {
+        if (other->GetComponent<GustComponent>()) return;
         if (IsTargetable() && HomingBulletComponent::CanHit(*other, GetOwner())) {
             End_(BossOrbEnd::ShotDown, "shot");
         }

@@ -1,9 +1,11 @@
 #pragma once
 #include <memory>
+#include "GustSettings.h"
 #include "Type/Vector.h"
 
 namespace AbsoluteEngine {
 class GameObject;
+class IScreenView;
 class ISpawner;
 }
 
@@ -24,5 +26,10 @@ namespace BulletFactory {
 
 // spawner: 尾(RibbonTrailComponent)が、弾が消えるときに、尾をシーンへ残すために使う窓口。弾より長く生きること(シーンが持つ)
 std::shared_ptr<AbsoluteEngine::GameObject> CreatePlayerHoming(const HomingBulletSpec& spec, AbsoluteEngine::ISpawner& spawner);
+
+// 突風の GameObject(コライダー・動き・仮の見た目)を組み立てて撃ち出す。position: 撃つ位置、direction: 向き(長さ 1)。
+// view: 突風が一緒に進むカメラ。突風より長く生きること
+std::shared_ptr<AbsoluteEngine::GameObject> CreatePlayerGust(const Vector3& position, const Vector3& direction,
+                                                             const GustSettings& settings, const AbsoluteEngine::IScreenView& view);
 
 } // namespace BulletFactory

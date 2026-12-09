@@ -58,8 +58,9 @@ std::optional<AimTarget> FindTarget(const AbsoluteEngine::ISceneQuery& query, co
     const float reach = TargetRadius(*obj) + depth * kAimAssistAngle;
     if (offset.x * offset.x + offset.y * offset.y + offset.z * offset.z > reach * reach) continue;
 
-    // 島の陰の対象には、照準を合わせない。距離の判定を通ったものだけに行い、問い合わせを減らす
-    if (OcclusionWorld::GetInstance().IsSegmentBlocked(eye, center, OccluderKind::kIsland)) continue;
+    // 島や雲の陰の対象には、照準を合わせない(隠れた敵の位置が、レティクルで分からないように)。
+    // 距離の判定を通ったものだけに行い、問い合わせを減らす
+    if (OcclusionWorld::GetInstance().IsBodyBlocked(eye, center, TargetRadius(*obj), OccluderKind::kAll)) continue;
 
     nearest = depth;
     found = AimTarget{depth, center, TargetRadius(*obj)};

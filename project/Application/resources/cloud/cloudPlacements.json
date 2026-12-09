@@ -1,0 +1,18 @@
+{
+  "clouds": [
+    { "type": "NormalSmall", "distance": 90.0, "lateral": -24.0, "height": 2.0 },
+    { "type": "NormalSmall", "distance": 130.0, "lateral": 26.0, "height": -4.0 },
+    { "type": "NormalSmall", "distance": 200.0, "lateral": 0.0, "height": 0.0 },
+    { "type": "Thunder", "distance": 240.0, "lateral": 40.0, "height": 6.0 },
+    { "type": "NormalLarge", "distance": 317.0, "lateral": 0.0, "height": -2.8 },
+    { "type": "NormalSmall", "distance": 420.0, "lateral": -22.0, "height": 4.0 },
+    { "type": "Thunder", "distance": 480.0, "lateral": -4.0, "height": 0.0 },
+    { "type": "NormalSmall", "distance": 560.0, "lateral": 20.0, "height": -2.0 },
+    { "type": "NormalLarge", "distance": 620.0, "lateral": 70.0, "height": 0.0 },
+    { "type": "NormalSmall", "distance": 700.0, "lateral": 0.0, "height": 3.0 },
+    { "type": "Thunder", "distance": 770.0, "lateral": 28.0, "height": 2.0 },
+    { "type": "NormalSmall", "distance": 850.0, "lateral": -30.0, "height": -3.0 },
+    { "type": "Thunder", "distance": 930.0, "lateral": 0.0, "height": -2.0 },
+    { "type": "NormalSmall", "distance": 1010.0, "lateral": 18.0, "height": 5.0 }
+  ]
+}

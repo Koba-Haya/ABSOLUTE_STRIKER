@@ -17,6 +17,14 @@ struct PlayerInputState {
   bool dodgePressed = false; // 回避ボタンを押した瞬間
 };
 
+// 人の操作の代わりに、自機の操作を作る側の窓口(展示のデモの自動操作が実装する)
+class IPlayerInputSource {
+public:
+  virtual ~IPlayerInputSource() = default;
+  // このフレームの操作を返す。cursorPos: 今の照準の画面座標
+  virtual PlayerInputState Poll(const Vector2 &cursorPos) = 0;
+};
+
 class PlayerInput {
 public:
   // 現在の入力状態を読み取る。

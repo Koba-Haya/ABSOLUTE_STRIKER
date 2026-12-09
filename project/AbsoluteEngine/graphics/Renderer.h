@@ -13,6 +13,7 @@
 #include "graphics/CloudSeaSettings.h"
 #include "graphics/VolumeCloudSettings.h"
 #include "graphics/VolumeCloudQuality.h"
+#include "graphics/cloud/CloudVolume.h"
 #include "graphics/SeaSkySettings.h"
 #include "graphics/TransitionStyle.h"
 
@@ -40,8 +41,10 @@ class EnergyOrb;
 struct EnergyRibbonStyle;
 class EnergyRibbonParamsRing;
 class ShieldDome;
+class TornadoMesh;
 class Cylinder;
 class CloudNoiseTextures;
+class CloudObjectGpuData;
 struct ID3D12Resource;
 class TextureResource;
 
@@ -187,6 +190,12 @@ public:
   // sunDirection: 太陽へ向かう向き(正規化は内部で行う)、time: 雲が風で流れるアニメーション用の秒。
   // 3D ノイズの生成に失敗しているときや、settings.enabled が false のときは何もしない
   void AddVolumeCloud(const VolumeCloudSettings &settings, const Vector3 &sunDirection, float time);
+  // 地形の雲(CloudVolume の一覧)を、まとめて 1 回で描くよう依頼する。AddVolumeCloud と同じ並びの 1 件として扱うので、
+  // 重ねる順は呼んだ順(雲海の層より後に呼ぶ)。1 フレームに 1 回まで(2 回目以降は無視する)。
+  // look: 全部の雲で共通の見た目(箱の位置と大きさは使わない)。濃さは look.density に雲ごとの倍率を掛ける。
+  // volumes は、このフレームの描画が終わるまで(EndRenderScene まで)生きていること
+  void AddCloudObjects(const VolumeCloudSettings &look, const std::vector<CloudVolume> &volumes, const Vector3 &sunDirection,
+                       float time);
   // 依頼済みのボリューム雲を、今ここで描いてシーンへ合成する(通常は EndRenderScene の中で描かれる)。
   // 雲は深度を見て重ねるので、深度を持たないスプライトは、先に描くと雲に隠れる。雲より手前に出したいスプライト
   // (見出しなど)は、この関数を呼んだあと、EndRenderScene の前に DrawSprite する。
@@ -246,6 +255,11 @@ public:
   void DrawShieldDome(ShieldDome *dome);
   // ShieldDome のメッシュと定数バッファを、このレンダラーのデバイスで作る。失敗したら false
   bool InitializeShieldDome(ShieldDome &dome);
+  // 竜巻を描く。形と色は TornadoMesh::SetParams / SetTransform で、描く前に決めておく。
+  // アルファ合成で、シーンの深度を読んで手前の物の後ろは隠す。雲の合成のあと(描画先が色だけのとき)にだけ描く(それ以外では、何も描かない)
+  void DrawTornado(TornadoMesh *tornado);
+  // TornadoMesh のメッシュと定数バッファを、このレンダラーのデバイスで作る。失敗したら false
+  bool InitializeTornado(TornadoMesh &tornado);
   void DrawCylinder(Cylinder *cylinder, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle);
   // 軌跡(リボン)を、カメラに面を向けた帯として描く。シーンの Draw の中で、描きたい軌跡の数だけ呼ぶ。
   // blendMode: Add(既定。加算で光らせる。暗い背景向き)か Alpha(通常のアルファ合成。明るい背景でも、色が白く飛ばない)。それ以外は Add として描く
@@ -293,6 +307,15 @@ public:
   
   PostProcessMode GetPostProcessMode() const { return postProcessMode_; }
   void SetPostProcessMode(PostProcessMode mode) { postProcessMode_ = mode; }
+
+  // --- プレイ中のレンズの水滴 ---
+  // ここまでに描いた画面を屈折させて、レンズに付いた水滴を重ねる(画面遷移の水滴と同じシェーダー)。
+  // HUD など、歪ませたくないものより前に呼ぶ(この関数のあとに描いたものは歪まない)。
+  // edge: 水滴を画面の縁へ寄せる設定と、数と見た目。wetness: 濡れ具合(0 から 1。大きいほど水滴が多い)。
+  // wetSeconds: 水滴が付き始めてからの秒(大粒が流れる位置に使う)。
+  // 依頼済みのボリューム雲は、ここで先に合成する(FlushVolumeClouds と同じ。以降のスプライトは深度なしで描かれる)。
+  // wetness が 0 以下のときと、画面遷移の覆いの間(遷移の水滴を優先する)は、何もしない
+  void DrawLensDrops(const LensEdgeStyle &edge, float wetness, float wetSeconds);
 
   // --- 画面遷移の覆い ---
   // ポストエフェクトのあと(画面へ出す直前)に、覆い具合 cover(0 = 透明、1 = 完全に覆う)で style の効果をかける。
@@ -396,6 +419,7 @@ private:
   std::unique_ptr<UnifiedPipeline> arcRingPipeline_; // 切れ目のある輪(DrawArcRing)
   std::unique_ptr<UnifiedPipeline> arcRingColorOnlyPipeline_; // 同、雲の合成のあと(描画先が色だけ)の版
   std::unique_ptr<UnifiedPipeline> energyOrbColorOnlyPipeline_; // 渦巻く光の玉(DrawEnergyOrb)。雲の合成のあと(描画先が色だけ)の版だけ
+  std::unique_ptr<UnifiedPipeline> tornadoColorOnlyPipeline_;     // 竜巻(DrawTornado)。雲の合成のあと(描画先が色だけ)の版だけ
   std::unique_ptr<UnifiedPipeline> shieldDomePipeline_;           // シールドのドーム(DrawShieldDome)
   std::unique_ptr<UnifiedPipeline> shieldDomeColorOnlyPipeline_;  // 同、雲の合成のあとの版(シーンの深度を読む)
   std::unique_ptr<UnifiedPipeline> ribbonAlphaColorOnlyPipeline_; // リボン(アルファ合成)の、雲の合成のあとの版
@@ -520,6 +544,12 @@ private:
 
   // 画面遷移の覆いを、ポストエフェクト後のテクスチャ(postProcessTexture_)へ上書きでかける
   void ApplyTransitionPass_();
+  // 水滴のシェーダー(LensDrops.PS.hlsl)が読む項目のうち、水滴の量と形の分を埋める(画面遷移とプレイ中で共通)
+  static void FillLensDropParam_(TransitionParam &param, const LensEdgeStyle &edge, float wetness, float wetSeconds);
+
+  // プレイ中の水滴の定数バッファ。同じフレームの画面遷移の値と上書きし合わないように、遷移とは別に持つ
+  ComPtr<ID3D12Resource> lensDropParamCB_;
+  TransitionParam *lensDropParamMapped_ = nullptr;
 
   // SeaSky.PS.hlsl の cbuffer SeaSkyParam と同じ並び(16 バイト区切り)にすること
   struct alignas(16) SeaSkyParam {
@@ -587,10 +617,21 @@ private:
     float moundAmplitude;
     float moundScale;
     float debugView;
+    float objectCount;  // 地形の雲を描くときの、雲の数
+    // 地形の雲の縁の見せ方(CloudEdgeLook)
+    float edgeRimStrength; // 縁の色の強さ(0 で付けない)
+    float edgeRimRadius;   // 縁の幅(低解像度の画素)
+    float edgeRimLight;    // 縁の色(0 = 濃い色、1 = 明るい色)
+    float edgeHardness;    // 薄い部分の幅を狭くする度合い
+    // 地形の雲の模様の動き(CloudMotion)
+    float motionStyle;
+    float motionSpeed;
   };
   std::unique_ptr<UnifiedPipeline> volumeCloudDepthPipeline_;     // パス 1: 深度を低解像度へ縮める
   std::unique_ptr<UnifiedPipeline> volumeCloudPipeline_;          // パス 2: 雲を低解像度で描く
   std::unique_ptr<UnifiedPipeline> volumeCloudCompositePipeline_; // パス 3: 拡大してシーンへ重ねる
+  std::unique_ptr<UnifiedPipeline> cloudObjectsPipeline_;         // 地形の雲のパス 2
+  std::unique_ptr<CloudObjectGpuData> cloudObjectData_;           // 地形の雲の一覧と残量マス(GPU 側)
   // 低解像度の描画先。解像度の分母を実行中に変えられるよう、シーンと同じ大きさで作り、左上の一部だけを使う
   std::unique_ptr<RenderTexture> volumeCloudDistanceLow_; // R32_FLOAT: 物体までの距離
   std::unique_ptr<RenderTexture> volumeCloudColorLow_;    // R16G16B16A16_FLOAT: 雲の光と alpha
@@ -601,6 +642,7 @@ private:
     VolumeCloudSettings settings;
     Vector3 sunDirection;
     float time;
+    const std::vector<CloudVolume> *objects = nullptr; // 地形の雲の依頼なら、その一覧(箱や層の依頼は nullptr)
   };
   std::vector<VolumeCloudRequest> volumeCloudRequests_;
   // 定数バッファは、雲 1 つにつき 1 つ(同じフレームに複数の雲を描くとき、設定が上書きされないように)

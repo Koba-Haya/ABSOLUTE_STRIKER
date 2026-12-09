@@ -40,6 +40,11 @@
 #include "StageImpactEffects.h"
 #include "SpeedStreaks.h"
 #include "StageIslands.h"
+#include "CloudObjectDebugUi.h"
+#include "Application/cloud/StageClouds.h"
+#include "Application/exhibition/ActionDemoDirector.h"
+#include "Application/cloud/CloudLensWetness.h"
+#include "Application/occlusion/CloudOccluders.h"
 #include "IslandTurretSpawner.h"
 #include "gameflow/GameFlow.h"
 #include "gameflow/IGameFlowActions.h"
@@ -165,6 +170,8 @@ private:
   float GetEnemyDrawScaleDuringDeath_(const AbsoluteEngine::GameObject& obj) const;
   // 展示: スタート演出のあと、道中を飛ばしてボス戦へ入り、ボスをすぐ倒す(以降の撃破演出とクリア画面への遷移は、本番と同じ。操作は受け付けない)
   void UpdateExhibitionFlow_(float deltaTime);
+  // 展示のアクションのデモ: 台本を進め、自機へ自動操作を差し込む。終わったら、同じ場面を最初からやり直す
+  void UpdateActionDemo_(float deltaTime);
   // スタート演出のデモ: 演出が終わってから一定時間後に、タイトルへ戻る遷移を要求する(操作は受け付けない)
   void UpdateStageStartDemoFlow_(float deltaTime);
   // 開発用: 道中を飛ばして、ボス戦へ入るショートカット(撃破演出の確認や録画のため)
@@ -230,6 +237,9 @@ private:
   bool isDebugCamera_ = false;
   bool showDebugRail_ = false;
   bool showDebugGrid_ = false; // 地面のグリッド線(デバッグ用)
+  const bool isActionDemo_;          // 展示のアクションのデモとして始めたシーンか(配置と進行が、通常と違う)
+  ActionDemoDirector actionDemo_;    // デモの台本の進行と自動操作
+  bool actionDemoRestartRequested_ = false;
   float exhibitionHoldTimer_ = 0.0f; // 展示: スタート演出が終わってからの経過(秒。ボス戦へ飛ぶと、0 から数え直す)
   bool exhibitionBossKilled_ = false; // 展示: ボスを倒す指示を出したか(1 回だけ)
   float stageStartDemoTimer_ = 0.0f; // スタート演出のデモ: 演出が終わってからの経過(秒)
@@ -243,21 +253,22 @@ private:
   // skybox_ は、雲海のときも環境マップ(反射)として使い続ける
   CloudSeaSettings cloudSea_;
   bool useCloudSea_ = true;
-  // ボリューム雲(ワールドに固定した箱の雲。ImGui で調整できる)。useVolumeCloud_ が false なら描かない(比較用)。
-  // 描画の仕組みは Renderer::AddVolumeCloud と shaders/VolumeCloud.hlsli を参照
-  VolumeCloudSettings volumeCloud_;
-  bool useVolumeCloud_ = true;
+  // 地形の雲(ステージに置いた、晴らせる雲の群れ)。配置と種類は resources/cloud の JSON
+  StageClouds stageClouds_;
+  CloudLensWetness cloudLensWetness_; // 地形の雲を抜けるときの、レンズの水滴
+  CloudObjectDebugUi cloudObjectDebugUi_; // 雲に穴を開ける確認用の UI(指定中の位置と半径を保持する)
   // 雲海を、どちらの方式で描くか(比較用。既定は新方式)。
   //   OldMethod: 旧方式(高さの地図を探す簡易版。空と雲を CloudSea.hlsli が 1 つのシェーダーで描く。cloudSea_)
   //   NewMethod: 新方式。空は SeaSky.PS.hlsl(seaSky_)、雲はボリューム雲の「層」(volumeCloudSea_)。
-  //              箱の雲(volumeCloud_)と同じフレームに重ねて描ける(奥から手前の順)
+  //              地形の雲(stageClouds_)は、この層の上に重ねて描く
   enum class SeaCloudMode : int { OldMethod = 0, NewMethod = 1 };
   SeaCloudMode seaCloudMode_ = SeaCloudMode::NewMethod;
   SeaSkySettings seaSky_;
   VolumeCloudSettings volumeCloudSea_ = MakeSeaLayerSettings();
-  bool volumeCloudEditSea_ = true; // 調整 UI で、雲海の層(true)と箱(false)のどちらを調整するか
+  bool volumeCloudEditSea_ = true; // 調整 UI で、雲海の層(true)と地形の雲(false)のどちらを調整するか
   StageIslands stageIslands_;      // 雲海の上へ頭を出す浮島の群れ(レールに沿って置く。距離感と速度感を出す)
   IslandOccluders islandOccluders_; // 浮島の遮蔽物(円柱)。OcclusionWorld へ登録して、ロックオンと弾が問い合わせる
+  CloudOccluders cloudOccluders_{stageClouds_}; // 地形の雲の遮蔽。島と同じく OcclusionWorld へ登録する
   IslandTurretSpawner islandTurrets_; // タレットの島の上へ、自機が近づいたらタレットを出す
 
   // アクター関連

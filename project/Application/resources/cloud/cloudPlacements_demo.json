@@ -1,0 +1,9 @@
+{
+  "clouds": [
+    { "type": "DemoWall", "distance": 300.0, "lateral": 0.0, "height": 0.0 },
+    { "type": "NormalSmall", "distance": 100.0, "lateral": -42.0, "height": 6.0 },
+    { "type": "Thunder", "distance": 230.0, "lateral": 62.0, "height": 8.0 },
+    { "type": "NormalSmall", "distance": 190.0, "lateral": -34.0, "height": -2.0 },
+    { "type": "NormalSmall", "distance": 400.0, "lateral": 30.0, "height": 4.0 }
+  ]
+}

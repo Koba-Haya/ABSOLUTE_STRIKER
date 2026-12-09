@@ -39,6 +39,37 @@ struct VolumeCloudImpact {
   float seaFillRelief = 0.4f;    // 満たしたとき、大きな周期の濃淡(盛り上がり)を残す割合(0 = 全部均す、1 = 満たさない場合と同じ)
 };
 
+// 地形の雲の縁の見せ方の種類
+enum class CloudEdgeStyle : int32_t {
+  None = 0,          // 縁の処理なし
+  DarkRim = 1,       // 縁を濃い色にする
+  SharpLightRim = 2, // 薄い部分の幅を狭くして、縁を光らせる
+};
+
+// 地形の雲の縁の見せ方(輪郭と、晴らした穴の縁の両方に効く)。
+// 縁の色は、重ねるパス(VolumeCloudComposite.PS)で、周りより雲が濃い画素を縁とみなして付ける。
+// 強さを方式ごとに分けて持つのは、方式を切り替えて比べても、それぞれの調整値が残るようにするため
+struct CloudEdgeLook {
+  CloudEdgeStyle style = CloudEdgeStyle::None;
+  float rimWidth = 24.0f;     // 縁の幅(画面の画素)
+  float darkStrength = 0.9f;  // 濃い縁の強さ(0 から 1。DarkRim)
+  float lightStrength = 0.6f; // 光る縁の強さ(0 から 1。SharpLightRim)
+  float hardness = 1.0f;      // 薄い部分の幅を狭くする度合い(0 = そのまま、1 = 最も狭い。SharpLightRim)
+};
+
+// 地形の雲の模様の動き方の種類(雲海は横に流れるので、違う動きにすると見分けやすい)
+enum class CloudMotionStyle : int32_t {
+  Drift = 0, // 風で横に流れる(雲海と同じ)
+  Boil = 1,  // 下から上へ湧き上がる
+  Swirl = 2, // 縦の軸の周りに渦を巻く
+};
+
+// 地形の雲の模様の動き。雲の位置と、開けた穴は動かない
+struct CloudMotion {
+  CloudMotionStyle style = CloudMotionStyle::Boil;
+  float speed = 1.0f; // 模様が動く速さ(ユニット / 秒。Swirl は雲の外周の速さ。Drift は wind を使うので無関係)
+};
+
 struct VolumeCloudSettings {
   bool enabled = true;
   VolumeCloudShape shape = VolumeCloudShape::Box;
@@ -79,6 +110,10 @@ struct VolumeCloudSettings {
   // 確認用の表示(層のみ)。起伏が本当にあるのか、光の当たり方だけの問題かを見分ける
   int32_t debugView = 0;          // 0 = 通常、1 = 光の厚み(1 - 透過率。照明なし)、2 = 雲の表面の高さ(明るいほど高い。照明なし)
 
+  // --- 縁の見せ方と、模様の動き(地形の雲のみ) ---
+  CloudEdgeLook edge;
+  CloudMotion motion;
+
   // --- 着地の反応(層のみ) ---
   VolumeCloudImpact impact;
 
@@ -90,6 +125,26 @@ struct VolumeCloudSettings {
   int32_t lightSteps = 4;         // 太陽方向のステップ数
   float lightStepLength = 8.0f;   // 太陽方向の 1 歩目の長さ(ユニット)
 };
+
+// 地形の雲(CloudVolume。晴らせる雲)の、全部の雲で共通の見た目の既定の設定を作る。
+// 濃くはっきりしたかたまりにする(背景の雲海と区別でき、晴らした所が分かるように)。濃くするだけだと
+// なめらかな卵形になるので、しきい値と削りを強くして、もこもこさせる(調整 UI で詰める)
+inline VolumeCloudSettings MakeCloudObjectSettings() {
+  VolumeCloudSettings s;
+  s.noiseScale = 0.099f;
+  s.threshold = 0.67f;
+  s.erosion = 0.76f;
+  s.density = 0.75f;
+  s.edgeFade = 0.33f;
+  s.ambientIntensity = 0.97f;
+  s.sunIntensity = 0.40f;
+  // 縁: 薄い部分を少し狭くして、細い光の縁を付ける
+  s.edge.style = CloudEdgeStyle::SharpLightRim;
+  s.edge.rimWidth = 10.0f;
+  s.edge.lightStrength = 0.35f;
+  s.edge.hardness = 0.30f;
+  return s;
+}
 
 // 雲海(下に広がる雲の層)の既定の設定を作る。箱の雲と同じ構造体を、層の外形で使う。
 // 値は、旧方式の雲海に見た目を寄せるための出発点(調整 UI で詰める)

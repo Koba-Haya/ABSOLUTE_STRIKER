@@ -24,6 +24,17 @@ static const float32_t kNoBlurSigma = 0.0001f;     // 等倍(分母 1)のとき�
 static const float32_t kShapeModeLayerThreshold = 0.5f; // gShapeMode はこの値より大きければ層
 static const float32_t kMinWeightSum = 1.0e-6f;
 
+// 地形の雲の縁の色
+static const uint32_t kRimTapCount = 24u;          // 周りを調べる点の数
+static const uint32_t kRimRingCount = 3u;          // 点を置く輪の数(半径を等分する)
+static const float32_t kTwoPi = 6.2831853f;
+static const float32_t kRimGain = 4.0f;            // 周りとの濃さの差を、縁の強さにする倍率
+static const float32_t kRimAlphaGain = 2.0f;       // 薄い画素ほど縁の色を弱める(値が大きいほど、薄くても付く)
+static const float32_t kRimMinAlpha = 0.01f;       // これより薄い画素は、調べない
+static const float32_t kRimOccluderRatio = 0.9f;   // この画素より手前の物体がある点は、縁とみなさない
+static const float32_t3 kRimDarkColor = float32_t3(0.01f, 0.02f, 0.07f);
+static const float32_t3 kRimLightColor = float32_t3(1.20f, 1.18f, 1.10f);
+
 struct PixelShaderOutput {
     float32_t4 color : SV_TARGET0;
 };
@@ -68,5 +79,23 @@ PixelShaderOutput main(VertexShaderOutput input) {
     }
 
     output.color = sum / max(weightSum, kMinWeightSum);
+
+    // 縁の色: 周りより雲が濃い画素は、雲の輪郭か、晴らした穴の縁。そこだけ色を寄せる
+    if (gEdgeRimStrength > 0.0f && output.color.a > kRimMinAlpha) {
+        float32_t around = 0.0f;
+        [loop]
+        for (uint32_t i = 0u; i < kRimTapCount; ++i) {
+            float32_t angle = kTwoPi * (float32_t)i / (float32_t)kRimTapCount;
+            float32_t radius = gEdgeRimRadius * (float32_t)(i % kRimRingCount + 1u) / (float32_t)kRimRingCount;
+            int2 tap = clamp(center + int2(round(float32_t2(cos(angle), sin(angle)) * radius)), int2(0, 0), maxLow);
+            // 手前の物体で雲が切れている所は、差が無いことにする(物体の周りに線を出さない)
+            bool occluded = gDistanceLow.Load(int3(tap, 0)) < distanceFull * kRimOccluderRatio;
+            around += occluded ? output.color.a : gCloudLow.Load(int3(tap, 0)).a;
+        }
+        around /= (float32_t)kRimTapCount;
+        float32_t edge = saturate((output.color.a - around) * kRimGain) * saturate(output.color.a * kRimAlphaGain);
+        float32_t3 rimColor = lerp(kRimDarkColor, kRimLightColor, gEdgeRimLight);
+        output.color.rgb = lerp(output.color.rgb, rimColor * output.color.a, edge * gEdgeRimStrength);
+    }
     return output;
 }

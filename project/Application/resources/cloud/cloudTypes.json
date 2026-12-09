@@ -1,0 +1,36 @@
+{
+  "tones": [
+    { "id": "Normal", "litColor": [0.55, 0.62, 0.80], "shadowColor": [0.026, 0.060, 0.185] },
+    { "id": "Thunder", "litColor": [0.137, 0.151, 0.201], "shadowColor": [0.0, 0.0, 0.0] }
+  ],
+  "types": [
+    {
+      "id": "NormalSmall",
+      "tone": "Normal",
+      "halfSize": [14.0, 7.0, 14.0],
+      "densityScale": 1.0,
+      "clearResistance": 1.0
+    },
+    {
+      "id": "NormalLarge",
+      "tone": "Normal",
+      "halfSize": [40.0, 16.0, 45.0],
+      "densityScale": 1.0,
+      "clearResistance": 1.0
+    },
+    {
+      "id": "DemoWall",
+      "tone": "Normal",
+      "halfSize": [28.0, 17.0, 18.0],
+      "densityScale": 1.0,
+      "clearResistance": 1.0
+    },
+    {
+      "id": "Thunder",
+      "tone": "Thunder",
+      "halfSize": [22.0, 12.0, 22.0],
+      "densityScale": 1.6,
+      "clearResistance": 1.5
+    }
+  ]
+}

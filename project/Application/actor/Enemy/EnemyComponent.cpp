@@ -1,4 +1,5 @@
 #include "EnemyComponent.h"
+#include "../Bullet/PlayerShotHit.h"
 #include "AbsoluteEngine/scene/GameObject.h"
 #include "AbsoluteEngine/scene/DissolveComponent.h"
 #include "AbsoluteEngine/scene/ModelComponent.h"
@@ -108,8 +109,8 @@ void EnemyComponent::OnCollision(AbsoluteEngine::GameObject* other) {
     if (!isActive_ || isDead_) return;
 
     // タグ判定：自機弾が当たったらダメージを受ける
-    // ロックオン弾(ホーミング弾)は、ロック対象にしか当たらない。ほかの敵は通り抜けさせる
-    if (other->GetTag() == "PlayerBullet" && HomingBulletComponent::CanHit(*other, GetOwner())) {
-        OnHit();
+    // ロックオン弾はロック対象にだけ、突風は 1 発につき 1 回だけ当たる(PlayerShotHit)
+    if (other->GetTag() == "PlayerBullet" && PlayerShotHit::TryHit(*other, GetOwner())) {
+        OnHit(PlayerShotHit::Damage(*other));
     }
 }

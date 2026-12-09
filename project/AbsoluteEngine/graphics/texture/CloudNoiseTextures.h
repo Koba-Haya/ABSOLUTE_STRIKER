@@ -1,4 +1,5 @@
 #pragma once
+#include "CloudNoiseVolume.h"
 #include "TextureResource.h"
 
 class DirectXCommon;
@@ -22,7 +23,13 @@ public:
   // 青色雑音(2D。レイの開始位置を画素ごとにずらす乱数。タイル可能なので、画素座標を画像の大きさで折り返して引く)
   D3D12_GPU_DESCRIPTOR_HANDLE GetBlueNoiseSrvGpu() const { return blueNoise_.GetSrvGpu(); }
 
+  // CPU 側の写し(ゲームの判定が、描画と同じ模様を読む)
+  const CloudNoiseVolume &GetShapeVolume() const { return shapeVolume_; }
+  const CloudNoiseVolume &GetDetailVolume() const { return detailVolume_; }
+
 private:
+  CloudNoiseVolume shapeVolume_;
+  CloudNoiseVolume detailVolume_;
   TextureResource shape_;
   TextureResource detail_;
   TextureResource blueNoise_;

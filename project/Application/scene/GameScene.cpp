@@ -1,5 +1,8 @@
 #define NOMINMAX
 #include "GameScene.h"
+#include "CloudLookDebugUi.h"
+#include "GustDebugUi.h"
+#include "Application/cloud/GustCloudClearing.h"
 #include "Renderer.h"
 #include "DirectXCommon.h"
 #include "DirectXResourceUtils.h"
@@ -108,12 +111,6 @@ EnemyBulletPools *FindEnemyBulletPools(const AbsoluteEngine::ComponentDeps &deps
 constexpr float kGameCameraFovY = 0.45f;
 constexpr float kGameCameraNear = 0.1f;
 constexpr float kGameCameraFar = 1000.0f;
-// 箱の雲(volumeCloud_)を置く、レール上の距離(ユニット)。レールが直線だったころの位置(ワールド z=267、始点が z=-50)と同じ地点。
-// 箱はワールド固定ではなく、この地点のレールの上に置く(レールを曲げても、カメラが箱の中を通り抜ける)
-constexpr float kVolumeCloudRailDistance = 317.0f;
-// 箱の中心の、レールの高さからの相対の高さ(負は下)。以前は、レールが y=0 で、箱の中心が y=-2.8 だった。
-// レールが上下しても、カメラが箱の同じ位置(やや上寄り)を通るよう、レール基準にした
-constexpr float kVolumeCloudHeightFromRail = -2.8f;
 // ステージ名の板のモデル(板に貼る画像は、ステージの定義(StageDefinition::stageNameTexture)が持つ)
 constexpr const char *kStageNameModelPath = "resources/app/stage/stage_name_board.obj";
 // 雲の文字のパフの画像(タイトルの雲の粒と同じ)
@@ -227,6 +224,7 @@ constexpr float kDebugOrbShotRadius = 1.0f;
 constexpr int kDebugShieldDamage = 3;
 constexpr float kDebugShieldHitOffsetY = 4.0f;
 constexpr float kDebugShieldHitOffsetZ = -6.0f;
+constexpr const char *kActionDemoDataName = "Demo";
 } // namespace
 
 const StageDefinition &GameScene::ResolveStage_() const {
@@ -240,13 +238,15 @@ const StageDefinition &GameScene::ResolveStage_() const {
 }
 
 std::string GameScene::GetDataName() const {
-  return ResolveStage_().dataName;
+  // 展示のアクションのデモは、専用の配置(editor/scenes/Demo.json と Demo_timeline.json)を使う
+  return isActionDemo_ ? std::string(kActionDemoDataName) : ResolveStage_().dataName;
 }
 
 GameScene::GameScene(ExhibitionSession &exhibition, ExhibitionHint &exhibitionHint, GameData &gameData)
     : exhibition_(exhibition), exhibitionHint_(exhibitionHint), gameData_(gameData),
       itemSystem_(gameData.GetItemCatalog(), gameData.GetInheritanceState(), gameData.GetPlayerUpgradeState()),
-      enemyDefeatRewards_(hitEffects_, itemSystem_, scoreTracker_, runStats_, GetSpawner(), GetSceneQuery()) {
+      enemyDefeatRewards_(hitEffects_, itemSystem_, scoreTracker_, runStats_, GetSpawner(), GetSceneQuery()),
+      isActionDemo_(exhibition.IsEnabled() && ExhibitionMode::kContent == ExhibitionMode::Content::ActionDemo) {
   // 弾を撃つ部品(自機、敵の射撃部品)は、弾の定義の表を、生成の関数の中で、この表から受け取る。
   // 読み取り専用(const)で登録する。GameData はアプリの寿命なので、このシーンより長く生きる
   GetServiceTable().Register<const BulletCatalog>(gameData_.GetBulletCatalog());
@@ -345,9 +345,7 @@ void GameScene::Initialize(const SceneServices &services) {
   });
   // コンポーネントファクトリの登録
   AbsoluteEngine::ComponentFactory::GetInstance().RegisterWithServices("PlayerComponent", [](const AbsoluteEngine::ComponentDeps& deps) -> std::unique_ptr<AbsoluteEngine::IComponent> {
-      const BulletCatalog* bullets = FindBulletCatalog(deps, "PlayerComponent");
-      if (!bullets) return nullptr;
-      auto comp = std::make_unique<PlayerComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *deps.playState, *deps.input, *bullets);
+      auto comp = std::make_unique<PlayerComponent>(*deps.spawner, *deps.screen, *deps.sceneQuery, *deps.playState, *deps.input);
       comp->Initialize();
       return comp;
   });
@@ -431,8 +429,7 @@ void GameScene::Initialize(const SceneServices &services) {
   // PlayerComponent がアタッチされているか確認し、無ければ追加・初期化
   auto playerComp = playerObj_->GetComponent<PlayerComponent>();
   if (!playerComp) {
-      auto pComp = std::make_unique<PlayerComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), GetPlayState(), *GetInput(),
-                                                     gameData_.GetBulletCatalog());
+      auto pComp = std::make_unique<PlayerComponent>(GetSpawner(), GetScreenView(), GetSceneQuery(), GetPlayState(), *GetInput());
       pComp->Initialize();
       playerObj_->AddComponent(std::move(pComp));
   } else {
@@ -516,8 +513,10 @@ void GameScene::Initialize(const SceneServices &services) {
   // LoadEditorScene() 後に rootObjects_ を走査して RailCameraComponent を探し、
   // BaseScene 経由でタイムラインと紐付ける
   // -----------------------------------------------------------------------
+  // アクションのデモは、段ごとに進む速さを変えるので、紐付けない(紐付けると、レールの位置が「経過時間 x 今の速さ」で
+  // 決まり、速さを落とすとカメラが戻る)。紐付けなければ、レールは今の速さで少しずつ進む
   for (const auto& obj : GetRootObjects()) {
-      if (!obj) continue;
+      if (!obj || isActionDemo_) continue;
       auto* railComp = obj->GetComponent<RailCameraComponent>();
       if (railComp) {
           SetTimelineCamera(railComp);
@@ -558,24 +557,31 @@ void GameScene::Initialize(const SceneServices &services) {
   // 浮島。レールの形から配置を決めるので、レールカメラを読み込んだあとに行う(失敗しても、島が出ないだけで、ゲームは進められる)
   if (const auto *rail = FindRailCamera_()) {
     stageIslands_.Initialize(*rail, volumeCloudSea_.layerTop);
-    // 箱の雲を、レール上の決めた地点へ置く(x と z と高さをレールに合わせる。大きさと向きは変えない)
-    const AbsoluteEngine::RailFrame cloudFrame = rail->GetRailFrame(kVolumeCloudRailDistance);
-    volumeCloud_.center = {cloudFrame.position.x, cloudFrame.position.y + kVolumeCloudHeightFromRail, cloudFrame.position.z};
+    // 地形の雲を、データのとおりにレールに沿って置く
+    const CloudCatalog &clouds = gameData_.GetCloudCatalog();
+    stageClouds_.Initialize(clouds, isActionDemo_ ? clouds.GetDemoPlacements() : clouds.GetPlacements(), *rail);
   }
   // 島を遮蔽物として登録する(前のシーンの登録は消す)。島が 1 つも無ければ、空のまとまりが登録されるだけで、何も遮らない
   OcclusionWorld::GetInstance().Clear();
   stageIslands_.BuildOccluders(islandOccluders_);
   OcclusionWorld::GetInstance().Register(&islandOccluders_);
+  OcclusionWorld::GetInstance().Register(&cloudOccluders_);
 
   // ゲームの進行を、道中から始める(次の状態は、状態クラスが決める)
   flow_.Start(std::make_unique<InProgressState>(), *this);
 
-  // 画面遷移の覆いの中で始まった場合は、晴れる間の助走(イントロ)を始める
-  BeginIntro_();
+  // 画面遷移の覆いの中で始まった場合は、晴れる間の助走(イントロ)を始める。アクションのデモは、開幕の演出なしで、すぐ操作を見せる
+  if (isActionDemo_) {
+    actionDemo_.Reset();
+    actionDemoRestartRequested_ = false;
+  } else {
+    BeginIntro_();
+  }
 }
 
 void GameScene::Finalize() {
   OcclusionWorld::GetInstance().Unregister(&islandOccluders_); // このシーンが消えたあと、遮蔽物を指すポインタを残さない
+  OcclusionWorld::GetInstance().Unregister(&cloudOccluders_);
   mouseCapture_.Apply(false); // 隠していたOSマウスカーソルを必ず元に戻す
   // 破片のために潰した翅の三角形を元へ戻す(蝶のモデルは、次のゲームでも共有される)
   wingShatter_.Reset();
@@ -1187,6 +1193,22 @@ void GameScene::UpdateExhibitionFlow_(float deltaTime) {
   }
 }
 
+void GameScene::UpdateActionDemo_(float deltaTime) {
+  PlayerComponent *player = playerObj_ ? playerObj_->GetComponent<PlayerComponent>() : nullptr;
+  RailCameraComponent *rail = FindRailCamera_();
+  // TAB で展示を終える遷移の間は、進めない
+  if (!player || !rail || !exhibition_.IsEnabled()) {
+    return;
+  }
+  player->SetInputSource(&actionDemo_);
+  player->SetInvulnerable(true); // 途中でゲームオーバーにならないようにする
+  actionDemo_.Update(deltaTime * GetWorldTimeScale(), GetComponentDeps(), *rail, stageClouds_);
+  if (actionDemo_.IsFinished() && !actionDemoRestartRequested_ && !IsSceneTransitioning()) {
+    actionDemoRestartRequested_ = true;
+    RequestSceneChange(SceneId::Game, StageLaunchParams{ResolveStage_().id});
+  }
+}
+
 void GameScene::UpdateStageStartDemoFlow_(float deltaTime) {
   // 演出の最中は数えない。終了の要求を出している間も何もしない(二重に要求しない)
   if (opening_.IsActive() || stageStartDemoReturnRequested_) {
@@ -1520,6 +1542,7 @@ void GameScene::UpdateHud_() {
   reticle.lockingMode = pComp->GetLockOn().IsLockingMode();
   reticle.targetRadius = pComp->GetAimTargetScreenRadius();
   reticle.shotCount = pComp->GetShotCount();
+  reticle.reload = pComp->GetReloadRatio();
   reticle.guideWorldPos = pComp->GetGuideReticleWorldPos();
   reticle.aimWorldPos = pComp->GetAimReticleWorldPos();
   gameHUD_->Update(hudCam, reticle);
@@ -1562,9 +1585,15 @@ void GameScene::Update() {
   // ステージ開始演出の加速の間は、世界の更新(タイムライン、敵、自機、当たり判定)を、1 フレームに複数回回して速くする。
   // 通常は 1 回。エディット中は、速くしない
   const int worldSteps = GetPlayMode() == PlayMode::Play ? CalcWorldSteps_() : 1;
+  // 展示のアクションのデモは、自機を更新する前に、このフレームの操作を作る
+  if (isActionDemo_ && GetPlayMode() == PlayMode::Play) {
+      UpdateActionDemo_(deltaTime);
+  }
   for (int i = 0; i < worldSteps; ++i) {
       UpdateWorld();
   }
+  // 突風が通った所の雲を晴らす
+  GustCloudClearing::Apply(GetRootObjects(), stageClouds_);
 
   UpdateMouseCapture_();
 
@@ -1594,14 +1623,18 @@ void GameScene::Update() {
 
       RemoveExpiredObjects_();
 
-      // 島のタレット: 自機(カメラ)がタレットの島へ近づいたら、島の上へ出す
-      if (const auto *rail = FindRailCamera_()) {
+      // 島のタレット: 自機(カメラ)がタレットの島へ近づいたら、島の上へ出す(アクションのデモでは出さない)
+      if (const auto *rail = FindRailCamera_(); rail && !isActionDemo_) {
           islandTurrets_.Update(GetComponentDeps(), stageIslands_, rail->GetProgress() * rail->GetTotalLength());
       }
 
       // パーティクルの更新（爆発エフェクト等）
       // 世界の時間の速さに合わせる(ヒットストップで止まり、スローモーションで遅くなる)
       const float worldDeltaTime = deltaTime * GetWorldTimeScale();
+      // 地形の雲を抜けるときのレンズの水滴。水滴はレンズに付くので、自機ではなくカメラの位置の雲で決める
+      if (const auto *lens = GetMainCamera()) {
+          cloudLensWetness_.Update(worldDeltaTime, stageClouds_.RemainingAt(lens->GetEye()));
+      }
       ParticleManager::GetInstance()->Update(worldDeltaTime);
 
       // 強化を取ったことを知らせる文字を動かす
@@ -1621,7 +1654,9 @@ void GameScene::Update() {
       if (StageStartDemoMode::kEnabled) {
           UpdateStageStartDemoFlow_(deltaTime);
       } else if (exhibition_.IsEnabled()) {
-          UpdateExhibitionFlow_(deltaTime);
+          if (!isActionDemo_) {
+              UpdateExhibitionFlow_(deltaTime);
+          }
       } else {
           CheckSkipToBossShortcut_();
           CheckKillBossShortcut_();
@@ -1751,15 +1786,13 @@ void GameScene::Draw() {
   }
 
   // ボリューム雲。実際の描画は、物体を描き終えたあと(EndRenderScene)に行われる。毎フレーム依頼する。
-  // 重なるときは奥から手前の順に追加する: 雲海の層(下)→ 箱の雲。太陽の向きは背景と同じにして、光の向きをそろえる
+  // 重なるときは奥から手前の順に追加する: 雲海の層(下)→ 地形の雲。太陽の向きは背景と同じにして、光の向きをそろえる
   const Vector3 sunDirection = newMethod ? seaSky_.SunDirection() : cloudSea_.SunDirection();
   if (newMethod) {
       cloudImpact_.ApplyToSea(volumeCloudSea_); // 着地の反応(続いていなければ強さ 0 で、何も起きない)
       renderer->AddVolumeCloud(volumeCloudSea_, sunDirection, time_);
   }
-  if (useVolumeCloud_) {
-      renderer->AddVolumeCloud(volumeCloud_, sunDirection, time_);
-  }
+  stageClouds_.Draw(renderer, sunDirection, time_);
   VolumeCloudSettings impactPuff;
   if (cloudImpact_.BuildPuff(impactPuff)) {
       renderer->AddVolumeCloud(impactPuff, sunDirection, time_); // 着地点に湧く雲の塊(手前の雲として、最後に追加する)
@@ -1877,6 +1910,10 @@ void GameScene::Draw() {
       // 雲は通常 EndRenderScene で描かれるため、先に描いた HUD が雲に隠れてしまう。
       // HUD を描く前に雲を合成しておく(GameOverBackdrop::ResolveClouds と同じ方法)。以降の 2D は、深度なしのパイプラインで描かれる
       renderer->FlushVolumeClouds();
+      // 雲を抜けた水滴は、HUD より先に重ねる(HUD は歪ませない)。デバッグカメラは、水滴を判定したレンズと別なので出さない
+      if (!isDebugCamera_) {
+          cloudLensWetness_.Draw(renderer);
+      }
       gameHUD_->Draw();
       hudStatus_.Draw();
       itemSystem_.Draw();
@@ -1914,6 +1951,13 @@ void GameScene::DrawEditorUI() {
     ImGui::Begin("GameScene Controls##LeftPanel");
     ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
     ImGui::Separator();
+
+    if (playerObj_) {
+        if (auto *player = playerObj_->GetComponent<PlayerComponent>()) {
+            GustDebugUi::Draw(*player, stageClouds_);
+        }
+    }
+    CloudLookDebugUi::Draw(stageClouds_, cloudOccluders_);
 
     if (ImGui::CollapsingHeader("Death Director")) {
         // 死亡演出の確認用。設定は、次に死んだとき(Begin)に反映される。「Hold at Cover」を入れると、遷移を要求せず、演出をその場で保つ
@@ -1987,22 +2031,28 @@ void GameScene::DrawEditorUI() {
     }
 
     if (ImGui::CollapsingHeader("Volume Cloud")) {
-        ImGui::Checkbox("Use Volume Cloud (box)", &useVolumeCloud_);
-        // 調整する雲。新方式のときは、雲海の層と箱を選べる(旧方式のときは、箱だけ)
+        // 調整する雲。新方式のときは、雲海の層と地形の雲を選べる(旧方式のときは、地形の雲だけ)
         const bool canEditSea = seaCloudMode_ == SeaCloudMode::NewMethod;
         if (canEditSea) {
             int editTarget = volumeCloudEditSea_ ? 0 : 1;
             ImGui::RadioButton("Edit: sea layer", &editTarget, 0);
             ImGui::SameLine();
-            ImGui::RadioButton("Edit: box", &editTarget, 1);
+            ImGui::RadioButton("Edit: cloud objects", &editTarget, 1);
             volumeCloudEditSea_ = editTarget == 0;
         }
-        VolumeCloudSettings &editing = (canEditSea && volumeCloudEditSea_) ? volumeCloudSea_ : volumeCloud_;
+        // 地形の雲の見た目は、コピーを編集して戻す
+        const bool editSea = canEditSea && volumeCloudEditSea_;
+        VolumeCloudSettings cloudLook = stageClouds_.GetLook();
+        VolumeCloudSettings &editing = editSea ? volumeCloudSea_ : cloudLook;
         VolumeCloudDebugUi::Draw(editing);
         // 品質の自動調整の設定は、コピーを編集して、Renderer へ戻す
         VolumeCloudQualityConfig qualityConfig = Renderer::GetInstance()->GetVolumeCloudQuality().GetConfig();
         VolumeCloudDebugUi::DrawQuality(Renderer::GetInstance()->GetVolumeCloudQuality(), editing, qualityConfig);
         Renderer::GetInstance()->SetVolumeCloudQualityConfig(qualityConfig);
+        stageClouds_.SetLook(cloudLook);
+        if (const auto *camera = GetMainCamera()) {
+            cloudObjectDebugUi_.Draw(stageClouds_, cloudOccluders_, camera->GetEye(), camera->GetTarget());
+        }
         ImGui::Separator();
     }
     

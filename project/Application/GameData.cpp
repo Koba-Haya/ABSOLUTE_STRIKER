@@ -5,6 +5,7 @@ void GameData::Load() {
   itemCatalog_.Load();
   ratingCatalog_.Load();
   bulletCatalog_.Load();
+  cloudCatalog_.Load();
   stageProgress_.Load();
   inheritanceState_.Load();
 }

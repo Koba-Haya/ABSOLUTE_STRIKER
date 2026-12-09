@@ -1,4 +1,5 @@
 #include "BossComponent.h"
+#include "../Bullet/PlayerShotHit.h"
 #include "BossModelSpec.h"
 #include "BossIdleState.h"
 #include "AbsoluteEngine/scene/ColliderComponent.h"
@@ -403,9 +404,9 @@ void BossComponent::TakeDamage(int damage, const Vector3* hitPosition) {
 void BossComponent::OnCollision(AbsoluteEngine::GameObject* other) {
     if (!isActive_ || !other) return;
 
-    // ロックオン弾(ホーミング弾)は、ロック対象にしか当たらない
+    // ロックオン弾はロック対象にだけ、突風は 1 発につき 1 回だけ当たる(PlayerShotHit)
     if ((other->GetName().find("PlayerBullet") != std::string::npos || other->GetTag() == "PlayerBullet") &&
-        HomingBulletComponent::CanHit(*other, GetOwner())) {
+        PlayerShotHit::TryHit(*other, GetOwner())) {
         const Vector3 hitPosition = other->GetTransform().translate;
         TakeDamage(1, &hitPosition);
     }

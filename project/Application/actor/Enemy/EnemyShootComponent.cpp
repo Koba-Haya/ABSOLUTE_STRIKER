@@ -35,7 +35,7 @@ void EnemyShootComponent::Update(float deltaTime) {
     hasPrevPos_ = true;
 
     // 島の陰に隠れているかを毎フレーム追う(隠れている間は撃たない。出てきてから少し待つ)
-    islandGate_.Update(screen_, currentPos, deltaTime);
+    hideGate_.Update(screen_, *GetOwner(), deltaTime);
 
     // タイマー更新
     shootTimer_ += deltaTime;
@@ -52,7 +52,7 @@ void EnemyShootComponent::Update(float deltaTime) {
     if (!screen_.IsOnScreen(currentPos, ndcMargin)) return;
 
     // 島に隠れている(または、出てきたばかりの)敵は撃たない。隠れている間に来た発射の時刻は、捨てる
-    if (!islandGate_.CanShoot()) return;
+    if (!hideGate_.CanShoot()) return;
 
     // --- プレイヤーを探す ---
     const auto playerObj = PlayerFinder::FindPlayer(query_);

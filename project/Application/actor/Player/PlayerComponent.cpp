@@ -17,10 +17,6 @@
 #include "ReticleAim.h"
 #include "Application/ScreenSize.h"
 #include "../Bullet/BulletFactory.h"
-#include "../Bullet/BulletBuilder.h"
-#include "../Bullet/BulletCatalog.h"
-#include "../Bullet/BulletComponent.h"
-#include "Logger.h"
 #include "../Bullet/BulletTag.h"
 #include "../Enemy/BossOrbTags.h"
 #include "PlayerModelDefs.h"
@@ -30,7 +26,7 @@
 static constexpr float kDefaultAimDistance = 80.0f; // カメラから照準点までの距離（m）
 // 弾道の途中の小さな目印の位置: 発射基点(0)から照準点(1)へ向かう線の上の割合
 static constexpr float kGuideReticleRatio = 0.45f;
-// 敵の奥行きに合わせる範囲。手前は自機より少し奥まで(自機より手前へは撃てない)、奥は通常弾が寿命内に届く程度まで
+// 敵の奥行きに合わせる範囲。手前は自機より少し奥まで(自機より手前へは撃てない)、奥は照準が届く程度まで
 static constexpr float kMinAimDepthBeyondPlayer = 4.0f;
 static constexpr float kMaxAimDistance = 150.0f;
 
@@ -46,10 +42,8 @@ static constexpr float kMinDodgeCooldown  = 0.2f;   // 強化で短くしても�
 static constexpr float kDodgeCursorOffset = 220.0f; // 回避時にカーソルを瞬間移動させる距離（ピクセル）
 static constexpr float kTwoPi             = 6.28318530718f;
 
-// 通常弾
-static constexpr float kNormalBulletSpeed    = 50.0f;  // 弾速（m/秒）
+// 突風(調整値は GustSettings)
 static constexpr float kMinAimDistance       = 0.001f; // 照準方向を求められる最小距離
-static constexpr float kNormalShootInterval  = 0.15f;  // 連射間隔（秒）
 static constexpr float kMinFireIntervalScale = 0.5f;   // 強化で連射を速くしても、間隔の倍率は、これより小さくならない
 
 // ホーミング弾
@@ -59,21 +53,9 @@ static constexpr float kHomingSideOffsetMax  = 6.0f;   // ベジェ制御点の�
 static constexpr float kHomingUpOffsetMin    = 5.0f;   // ベジェ制御点の上方向オフセット（最小）
 static constexpr float kHomingUpOffsetMax    = 10.0f;  // 同（最大）
 
-// 通常弾の定義の id(bullets.json)。見た目と当たり判定の大きさは、定義で決まる
-static constexpr const char* kNormalBulletId = "PlayerBullet";
-
 PlayerComponent::PlayerComponent(AbsoluteEngine::ISpawner& spawner, AbsoluteEngine::IScreenView& screen, AbsoluteEngine::ISceneQuery& query,
-                                 AbsoluteEngine::IPlayState& playState, Input& input, const BulletCatalog& bullets)
-    : spawner_(spawner), screen_(screen), query_(query), playState_(playState), input_(input),
-      normalBulletDef_(bullets.Find(kNormalBulletId)) {
-  if (!normalBulletDef_) {
-    // bullets.json から PlayerBullet が消された。撃てないことが分かるよう、理由を出す
-    Logger::GetInstance().Log("[PlayerComponent] bullet \"%s\" is not defined in bullets.json. normal shots are disabled", kNormalBulletId);
-    return;
-  }
-  // 最初の連射で、弾を作る処理が重なって止まらないよう、前もって作っておく
-  BulletBuilder::Prewarm(normalBulletPool_, *normalBulletDef_, BulletTag::kPlayer);
-}
+                                 AbsoluteEngine::IPlayState& playState, Input& input)
+    : spawner_(spawner), screen_(screen), query_(query), playState_(playState), input_(input) {}
 
 void PlayerComponent::Initialize() {
   cursorPos_ = { ScreenSize::kCenterX, ScreenSize::kCenterY };
@@ -84,6 +66,7 @@ void PlayerComponent::Initialize() {
   dodgeTimer_ = 0.0f;
   dodgeCooldownTimer_ = 0.0f;
   dodgeRollSign_ = 1.0f;
+  shootCooldown_ = 0.0f;
   dying_ = false;
   animator_.Reset();
 
@@ -111,7 +94,12 @@ void PlayerComponent::Update(float deltaTime) {
   // マウスはPlayモードでカーソルを閉じ込めている間だけ照準に使う
   // 操作のロック中(ステージ開始演出、展示中)は、キーボード・パッド・マウスのどれも受け付けない(何も操作していない状態にする)
   const bool ignoreInput = inputLocked_;
-  const PlayerInputState in = ignoreInput ? PlayerInputState{} : PlayerInput::Poll(input_, isPlaying && mouseAimEnabled_);
+  PlayerInputState in;
+  if (inputSource_) {
+      in = inputSource_->Poll(cursorPos_); // 展示のデモの自動操作
+  } else if (!ignoreInput) {
+      in = PlayerInput::Poll(input_, isPlaying && mouseAimEnabled_);
+  }
 
   MoveCursor_(in, deltaTime);
 
@@ -299,13 +287,16 @@ Vector3 PlayerComponent::GetMuzzlePosition_() const {
 void PlayerComponent::UpdateFire_(const PlayerInputState& in, const Vector3& muzzlePos) {
   if (!in.fireReleased) return;
 
-  EmitMuzzleFlash_(muzzlePos);
-
   if (lockon_.IsLockingMode()) {
-      // ロックオンモード → ホーミング弾（ベジェ曲線）を全ターゲットに発射
-      FireHomingBullets_(muzzlePos);
-  } else {
-      FireNormalBullet_(muzzlePos);
+      // ロックオンモード → ホーミング弾（ベジェ曲線）を全ターゲットに発射。1 体もロックしていなければ、何も出さない
+      if (!lockon_.GetLockedTargets().empty()) {
+          EmitMuzzleFlash_(muzzlePos);
+          FireHomingBullets_(muzzlePos);
+      }
+  } else if (shootCooldown_ <= 0.0f) {
+      // 短押し → 突風。再装填の間は撃てない
+      EmitMuzzleFlash_(muzzlePos);
+      FireGust_(muzzlePos);
   }
   lockon_.Initialize();
 }
@@ -364,12 +355,9 @@ void PlayerComponent::FireHomingBullets_(const Vector3& muzzlePos) {
   }
 }
 
-// 通常弾：発射基点から照準点へ向けて発射する。
-// レティクルは UpdateReticles_ で発射基点と同じ値から求めているため、必ずこの弾道上に載る。
-void PlayerComponent::FireNormalBullet_(const Vector3& muzzlePos) {
-  if (shootCooldown_ > 0.0f) return;
-  shootCooldown_ = kNormalShootInterval * fireIntervalScale_;
-
+// 突風：発射基点から照準点へ向けて撃つ。
+// レティクルは UpdateReticles_ で発射基点と同じ値から求めているため、必ずこの通り道の上に載る。
+void PlayerComponent::FireGust_(const Vector3& muzzlePos) {
   Vector3 aimDir = {
       aimReticleWorldPos_.x - muzzlePos.x,
       aimReticleWorldPos_.y - muzzlePos.y,
@@ -383,20 +371,16 @@ void PlayerComponent::FireNormalBullet_(const Vector3& muzzlePos) {
       aimDir = camDirCached_;
   }
 
-  if (!normalBulletDef_) return;
-
-  // 置き場所から借りる(空きが無ければ、定義から新しく組み立てる)。今回の位置と速度を入れてから出す
-  const Vector3 velocity = { aimDir.x * kNormalBulletSpeed, aimDir.y * kNormalBulletSpeed, aimDir.z * kNormalBulletSpeed };
-  auto bullet = BulletBuilder::AcquireOrBuild(normalBulletPool_, *normalBulletDef_, BulletTag::kPlayer);
-  BulletBuilder::Launch(*bullet, muzzlePos, velocity);
-  // カメラと一緒に進ませて、画面上でレティクルの方向へ飛んで見えるようにする
-  if (auto* motion = bullet->GetComponent<BulletComponent>()) {
-      motion->FollowView(screen_);
-  }
-  spawner_.Spawn(bullet);
+  spawner_.Spawn(BulletFactory::CreatePlayerGust(muzzlePos, aimDir, gust_, screen_));
+  reloadDuration_ = gust_.interval * fireIntervalScale_;
+  shootCooldown_ = reloadDuration_;
   ++shotCount_;
 }
 
+float PlayerComponent::GetReloadRatio() const {
+  if (shootCooldown_ <= 0.0f || reloadDuration_ <= 0.0f) return 1.0f;
+  return std::clamp(1.0f - shootCooldown_ / reloadDuration_, 0.0f, 1.0f);
+}
 
 void PlayerComponent::SetMaxHp(int maxHp) {
   maxHp = (std::max)(maxHp, 1);

@@ -77,8 +77,8 @@ bool TelegraphComponent::IsAllowedToShow_() const {
     if (!GetOwner()) return false;
     // 画面外では出さない(撃っても、見えないため)
     if (!screen_.IsOnScreen(GetOwner()->GetTransform().translate, screenMargin_)) return false;
-    // 島に隠れている間は出さない: 島の遮蔽の判定(EnemyShootUtil::IsHiddenByIsland)が、このブランチに入ったら、
-    //   ここへ「if (EnemyShootUtil::IsHiddenByIsland(...)) return false;」を 1 行足す
+    // 島や雲に隠れている間は出さない(隠れた敵は撃たないので、予備動作も見せない)
+    if (EnemyShootUtil::IsHiddenFromCamera(screen_, *GetOwner())) return false;
     return true;
 }
 

@@ -32,6 +32,8 @@ struct PipelineDesc {
   bool usePSEnvironmentMap_t1 = false; // PS: t1 (環境マップ用SRVテーブル)
   bool usePSMaskTexture_t2 = false; // 追加: PS: t2 (Dissolve用マスクなど)
   bool usePSBlueNoise_t3 = false;   // PS: t3 (青色雑音。ボリューム雲の、レイの開始位置のずらし用)
+  bool usePSCloudInstances_t4 = false; // PS: t4 (地形の雲の一覧。StructuredBuffer)
+  bool usePSCloudMask_t5 = false;      // PS: t5 (地形の雲の残量マス。3D テクスチャ)
   // PS: s1 に、線形補間 + 繰り返し(WRAP)のサンプラーを足す。タイル可能なノイズ(3D ノイズ)を、継ぎ目なく引くために使う。
   // s0 は従来どおり端を引き伸ばす(CLAMP)
   bool usePSWrapSampler_s1 = false;
@@ -115,6 +117,7 @@ public:
   static PipelineDesc MakeVolumeCloudDesc();
   // パス 3: 低解像度の雲を拡大してシーンの色へ重ねる(t0 = 低解像度の雲、t1 = 縮めた距離、t2 = 元の深度)。
   // プリマルチプライドでブレンドする
+  static PipelineDesc MakeCloudObjectsDesc(); // 地形の雲をまとめて描くパス(ボリューム雲のパス 2 の代わり)
   static PipelineDesc MakeVolumeCloudCompositeDesc();
   static PipelineDesc MakePrimitiveDesc();
   // 3D空間用のエフェクト（ライティングなし）の記述
@@ -135,6 +138,9 @@ public:
   // 同、雲の合成のあと(描画先が色だけで、深度バッファが付いていない)に描く版。シーンの深度を、テクスチャ(t0)として読んで、
   // ピクセルシェーダーが自分で比べる(ルートパラメータは 0 = b0(PS)、1 = b0(VS)、2 = t0(深度))
   static PipelineDesc MakeShieldDomeColorOnlyDesc();
+  // 竜巻(TornadoMesh)。格子を層の数だけ重ね、頂点シェーダーが形を作り、ピクセルシェーダーが流れる筋を描く。通常のアルファ合成。
+  // 雲の合成のあと(描画先が色だけ)に描く版だけを持つ(ルートパラメータは 0 = b0(PS)、1 = b0(VS)、2 = t0(シーンの深度))
+  static PipelineDesc MakeTornadoColorOnlyDesc();
   // 軌跡の帯(リボン)。頂点は位置・UV・色。b0 は VS の変換行列だけ(PS の定数バッファ・テクスチャなし)
   static PipelineDesc MakeRibbonDesc();
   static PipelineDesc MakeCylinderDesc();

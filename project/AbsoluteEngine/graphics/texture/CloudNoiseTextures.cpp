@@ -107,6 +107,8 @@ bool CloudNoiseTextures::Initialize(DirectXCommon *dx) {
     return false;
   }
   const auto uploaded = std::chrono::steady_clock::now();
+  shapeVolume_.Assign(shape);
+  detailVolume_.Assign(detail);
 
   using Ms = std::chrono::duration<double, std::milli>;
   Logger::GetInstance().Log("[CloudNoise] 生成 %.1fms / GPU への転送命令 %.1fms\n",

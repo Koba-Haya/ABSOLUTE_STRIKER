@@ -139,6 +139,10 @@
     <ClCompile Include="editor\InspectorEditTracker.cpp" />
     <ClCompile Include="graphics\Renderer.cpp" />
     <ClCompile Include="graphics\VolumeCloudQuality.cpp" />
+    <ClCompile Include="graphics\cloud\CloudMaskAtlas.cpp" />
+    <ClCompile Include="graphics\cloud\CloudObjectGpuData.cpp" />
+    <ClCompile Include="graphics\cloud\CloudDensitySampler.cpp" />
+    <ClCompile Include="graphics\cloud\CloudVolume.cpp" />
     <ClCompile Include="graphics\Skybox.cpp" />
     <ClCompile Include="graphics\2d\Sprite.cpp" />
     <ClCompile Include="graphics\2d\BitmapFont.cpp" />
@@ -169,6 +173,7 @@
     <ClCompile Include="graphics\primitive\EnergyRibbon.cpp" />
     <ClCompile Include="graphics\primitive\ShaderQuad.cpp" />
     <ClCompile Include="graphics\primitive\ShieldDome.cpp" />
+    <ClCompile Include="graphics\primitive\TornadoMesh.cpp" />
     <ClCompile Include="graphics\primitive\Ring.cpp" />
     <ClCompile Include="graphics\primitive\RibbonDrawer.cpp" />
     <ClCompile Include="graphics\primitive\RibbonTrail.cpp" />
@@ -181,6 +186,7 @@
     <ClCompile Include="graphics\texture\TextureUtils.cpp" />
     <ClCompile Include="graphics\texture\DepthTexture.cpp" />
     <ClCompile Include="graphics\texture\CloudNoiseGenerator.cpp" />
+    <ClCompile Include="graphics\texture\CloudNoiseVolume.cpp" />
     <ClCompile Include="graphics\texture\CloudNoiseTextures.cpp" />
     <ClCompile Include="math\Method.cpp" />
     <ClCompile Include="math\Spline.cpp" />
@@ -243,6 +249,10 @@
     <ClInclude Include="graphics\LightTypes.h" />
     <ClInclude Include="graphics\Renderer.h" />
     <ClInclude Include="graphics\VolumeCloudQuality.h" />
+    <ClInclude Include="graphics\cloud\CloudMaskAtlas.h" />
+    <ClInclude Include="graphics\cloud\CloudObjectGpuData.h" />
+    <ClInclude Include="graphics\cloud\CloudDensitySampler.h" />
+    <ClInclude Include="graphics\cloud\CloudVolume.h" />
     <ClInclude Include="graphics\Skybox.h" />
     <ClInclude Include="graphics\2d\Sprite.h" />
     <ClInclude Include="graphics\2d\BitmapFont.h" />
@@ -278,6 +288,7 @@
     <ClInclude Include="graphics\primitive\EnergyRibbon.h" />
     <ClInclude Include="graphics\primitive\ShaderQuad.h" />
     <ClInclude Include="graphics\primitive\ShieldDome.h" />
+    <ClInclude Include="graphics\primitive\TornadoMesh.h" />
     <ClInclude Include="graphics\primitive\Ring.h" />
     <ClInclude Include="graphics\primitive\RibbonDrawer.h" />
     <ClInclude Include="graphics\primitive\RibbonTrail.h" />
@@ -292,6 +303,7 @@
     <ClInclude Include="graphics\texture\TextureUtils.h" />
     <ClInclude Include="graphics\texture\DepthTexture.h" />
     <ClInclude Include="graphics\texture\CloudNoiseGenerator.h" />
+    <ClInclude Include="graphics\texture\CloudNoiseVolume.h" />
     <ClInclude Include="graphics\texture\CloudNoiseTextures.h" />
     <ClInclude Include="math\Method.h" />
     <ClInclude Include="math\Spline.h" />

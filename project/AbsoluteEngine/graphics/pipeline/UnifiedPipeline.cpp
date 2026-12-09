@@ -156,6 +156,14 @@ bool UnifiedPipeline::Initialize(ID3D12Device *device, IDxcUtils *dxcUtils,
   srvRangeBlue.NumDescriptors = 1;
   srvRangeBlue.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
+  // t4: 地形の雲の一覧 (PS)
+  D3D12_DESCRIPTOR_RANGE srvRangeCloudInstances = srvRangeBlue;
+  srvRangeCloudInstances.BaseShaderRegister = 4; // t4
+
+  // t5: 地形の雲の残量マス (PS)
+  D3D12_DESCRIPTOR_RANGE srvRangeCloudMask = srvRangeBlue;
+  srvRangeCloudMask.BaseShaderRegister = 5; // t5
+
   // --- Root Parameters（フラグに応じて詰める） ---
   D3D12_ROOT_PARAMETER params[16]{};
   UINT numParams = 0;
@@ -229,6 +237,20 @@ bool UnifiedPipeline::Initialize(ID3D12Device *device, IDxcUtils *dxcUtils,
     p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
     p.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
     p.DescriptorTable.pDescriptorRanges = &srvRangeBlue;
+    p.DescriptorTable.NumDescriptorRanges = 1;
+  }
+  if (desc.usePSCloudInstances_t4) {
+    auto &p = params[numParams++];
+    p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    p.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    p.DescriptorTable.pDescriptorRanges = &srvRangeCloudInstances;
+    p.DescriptorTable.NumDescriptorRanges = 1;
+  }
+  if (desc.usePSCloudMask_t5) {
+    auto &p = params[numParams++];
+    p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    p.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    p.DescriptorTable.pDescriptorRanges = &srvRangeCloudMask;
     p.DescriptorTable.NumDescriptorRanges = 1;
   }
   if (desc.useVSSkinning_t2) { // Index 9 (Skinningの場合)
@@ -682,6 +704,25 @@ PipelineDesc UnifiedPipeline::MakeShieldDomeDesc() {
   return d;
 }
 
+PipelineDesc UnifiedPipeline::MakeTornadoColorOnlyDesc() {
+  PipelineDesc d{};
+  d.inputElements = {
+      {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}, // 格子の位置(u, v)
+  };
+  d.vsPath = L"resources/engine/shaders/Tornado.VS.hlsl";
+  d.psPath = L"resources/engine/shaders/Tornado.PS.hlsl";
+  d.usePSMaterial_b0 = true;       // ルートパラメータ 0 番: PS の色と層の模様
+  d.useVSTransform_b0 = true;      // ルートパラメータ 1 番: VS の変換行列と層の形
+  d.usePSTextureTable_t0 = true;   // ルートパラメータ 2 番: シーンの深度(t0)
+  d.enableDepth = false;           // 描画先に深度バッファが付いていない。深度は、ピクセルシェーダーが比べる
+  d.dsvFormat = DXGI_FORMAT_UNKNOWN;
+  d.alphaBlend = true;
+  d.blendMode = BlendMode::Alpha;
+  d.cullMode = D3D12_CULL_MODE_NONE; // 筒の手前と奥の両方を描く
+  return d;
+}
+
 PipelineDesc UnifiedPipeline::MakeShieldDomeColorOnlyDesc() {
   PipelineDesc d = MakeShieldDomeDesc();
   d.psPath = L"resources/engine/shaders/ShieldDomeSrvDepth.PS.hlsl";
@@ -894,6 +935,14 @@ PipelineDesc UnifiedPipeline::MakeVolumeCloudDesc() {
   d.usePSWrapSampler_s1 = true;       // s1: 繰り返し
   d.rtvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT; // 光はリニア、1 を超えてもよい(HDR)。ブレンドなしで、そのまま書く
   d.dsvFormat = DXGI_FORMAT_UNKNOWN;
+  return d;
+}
+
+PipelineDesc UnifiedPipeline::MakeCloudObjectsDesc() {
+  PipelineDesc d = MakeVolumeCloudDesc(); // b0 と t0 から t3、出力の形は、ボリューム雲のパス 2 と同じ
+  d.psPath = L"resources/engine/shaders/CloudObjects.PS.hlsl";
+  d.usePSCloudInstances_t4 = true;
+  d.usePSCloudMask_t5 = true;
   return d;
 }
 

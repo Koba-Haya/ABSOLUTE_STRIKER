@@ -33,6 +33,10 @@ constexpr float kMinOpenRadius = 38.0f;  // 遠くの敵でも、開いたこと
 constexpr float kMaxOpenRadius = 100.0f; // 近くの敵やボスで広がりすぎない上限
 constexpr float kTargetBlendSeconds = 0.1f;
 
+constexpr float kReloadRadius = 22.0f;   // 再装填の進みの弧の半径(px)
+constexpr float kReloadWidth = 8.0f;
+constexpr float kReloadStart = -1.5708f; // 弧の始まり(真上)
+constexpr float kReloadDimAlpha = 0.35f; // 再装填の間の、手前の輪の濃さ
 constexpr float kShotKickSeconds = 0.12f; // 撃った反動が戻るまでの時間
 constexpr float kShotKickScale = 0.18f;   // 反動で広がる割合
 constexpr float kRotationSpeed = 0.6f;    // 輪が回る速さ(ラジアン / 秒)。奥の輪は逆に回る
@@ -57,6 +61,7 @@ void GameHUD::Update(Camera *camera, const ReticleState &state) {
   aimVisible_ = WorldToScreen_(camera, state.aimWorldPos, aimScreen_);
   guideVisible_ = WorldToScreen_(camera, state.guideWorldPos, guideScreen_);
   lockingMode_ = state.lockingMode;
+  reload_ = state.reload;
 
   const bool onTarget = state.targetRadius > 0.0f;
   if (onTarget) {
@@ -84,7 +89,12 @@ void GameHUD::Draw() {
   for (int i = 0; i < kArcCount; ++i) {
     arcs_.AddArc(nearCenter, nearRadius, kNearWidth, kNearStart + rotation_ + kArcStep * i, kNearSweep);
   }
-  arcs_.Draw(AimPalette::kAim);
+  const bool reloading = reload_ < 1.0f;
+  arcs_.Draw(AimPalette::kAim, reloading ? kReloadDimAlpha : 1.0f);
+  if (reloading) {
+    arcs_.AddArc(nearCenter, kReloadRadius, kReloadWidth, kReloadStart, kTwoPi * reload_);
+    arcs_.Draw(AimPalette::kAim);
+  }
 
   // 奥の輪: 敵に重なる間は消す(敵の体の上に重なるため)
   if (targetBlend_ >= 1.0f) return;
