@@ -1,4 +1,5 @@
 #include "ResultTally.h"
+#include "Easing.h"
 #include "UiColor.h"
 #include "../ScreenSize.h"
 #include "../result/RatingCatalog.h"
@@ -73,11 +74,9 @@ constexpr const char *kRankUpFormat = "RANK UP  %s -> %s";
 constexpr const char *kBestFormat = "ベスト %.1f (%s)";
 constexpr size_t kTextBufferSize = 96;
 
-float Saturate(float v) { return std::clamp(v, 0.0f, 1.0f); }
-
 // 始めは速く、終わりへ向けてゆるやかに止まる(1 - (1 - t)^3)
 float EaseOutCubic(float t) {
-  const float inv = 1.0f - Saturate(t);
+  const float inv = 1.0f - Easing::Saturate(t);
   return 1.0f - inv * inv * inv;
 }
 
@@ -229,7 +228,7 @@ void ResultTally::DrawRows_(float alpha) {
     const Row &row = rows_[i];
     const float t = time_ - RowStartTime_(static_cast<int>(i));
     if (t <= 0.0f) continue; // まだ現れない
-    const float rowAlpha = alpha * Saturate(t / kRowFadeSeconds);
+    const float rowAlpha = alpha * Easing::Saturate(t / kRowFadeSeconds);
     const float count = EaseOutCubic(t / kRowCountSeconds); // 数え上がりの進み具合(0 〜 1)
 
     const float y = origin.y + static_cast<float>(i) * rowHeight;
@@ -264,11 +263,11 @@ void ResultTally::DrawRank_(float alpha) {
 
   // ランク(中央): 押される(大きい -> 元の大きさ。同時に、濃くなる)
   if (time_ >= stampStart_) {
-    const float t = Saturate((time_ - stampStart_) / kStampSeconds);
+    const float t = Easing::Saturate((time_ - stampStart_) / kStampSeconds);
     const float eased = EaseOutCubic(t);
     const float scale = kRankStampStartScale + (1.0f - kRankStampStartScale) * eased;
     const float fontSize = kRankFontSize * scale;
-    const Vector4 color = UiColor::WithAlphaScale(RankColor(result_.rank), alpha * Saturate(t * 3.0f));
+    const Vector4 color = UiColor::WithAlphaScale(RankColor(result_.rank), alpha * Easing::Saturate(t * 3.0f));
     // 行ボックスの中心を、合計(上)と、ベスト更新の表示(下)の間の、中央へ合わせる
     const float topBlock = font_.GetLineHeight(kTotalFontSize);
     const float bottomBlock = font_.GetLineHeight(kRecordFontSize) + font_.GetLineHeight(kBestFontSize);
@@ -277,7 +276,7 @@ void ResultTally::DrawRank_(float alpha) {
     font_.Draw(RankToString(result_.rank), {centerX, centerY - lineHeight * kHalf}, fontSize, color, BitmapFont::Align::Center);
 
     // ベスト更新の表示(下): ランクが押されたあとに現れる。「NEW RECORD」(点数を更新したとき)、ランクアップ、前のベスト
-    const float recordT = Saturate((time_ - stampStart_ - kStampSeconds - kRecordDelaySeconds) / kRecordFadeSeconds);
+    const float recordT = Easing::Saturate((time_ - stampStart_ - kStampSeconds - kRecordDelaySeconds) / kRecordFadeSeconds);
     if (recordT > 0.0f) {
       const float recordAlpha = alpha * recordT;
       float lineY = origin.y + body.y - bottomBlock;
@@ -297,7 +296,7 @@ void ResultTally::DrawRank_(float alpha) {
     }
 
     // 押された瞬間の光(すぐ収まる)
-    const float flashT = Saturate((time_ - stampStart_ - kStampSeconds * kHalf) / kFlashSeconds);
+    const float flashT = Easing::Saturate((time_ - stampStart_ - kStampSeconds * kHalf) / kFlashSeconds);
     if (flashT > 0.0f && flashT < 1.0f) {
       rects_.Fill(UiRect{origin.x, origin.y, body.x, body.y}, UiColor::WithAlphaScale(kFlashColor, kFlashAlpha * (1.0f - flashT) * alpha));
     }

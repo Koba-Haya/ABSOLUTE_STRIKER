@@ -1,4 +1,5 @@
 #include "StageIslands.h"
+#include "Easing.h"
 
 #include "../camera/RailCameraComponent.h"
 #include "AbsoluteEngine/resources/AssetManager.h"
@@ -24,8 +25,6 @@ constexpr const char *kTurretModelPath = "resources/app/island/island_rock.gltf"
 constexpr float kTwoPi = 6.2831853f;
 constexpr float kMinVectorLengthSq = 1e-6f; // これより短い向きベクトルは、向きが定まらないとみなす
 constexpr Vector3 kUp{0.0f, 1.0f, 0.0f};
-
-float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 // レール上の距離 distance の位置から、水平に lateral(正は右)だけ離れた点の x, z を求める。
 // 右は、レールの進行方向と真上の外積。進行方向が真上 / 真下のときは、+x を右とする。
@@ -130,7 +129,7 @@ bool StageIslands::Initialize(const RailCameraComponent &rail, float cloudLayerT
     int32_t index = 0;
     for (float distance = StageIslandDefaults::kFirstDistance; distance < totalLength;
          distance += StageIslandDefaults::kSpacing * (1.0f + (unit(rng) * 2.0f - 1.0f) * StageIslandDefaults::kSpacingJitter)) {
-      const float scale = Lerp(StageIslandDefaults::kScaleMin, StageIslandDefaults::kScaleMax, unit(rng));
+      const float scale = Easing::Lerp(StageIslandDefaults::kScaleMin, StageIslandDefaults::kScaleMax, unit(rng));
       // 左右は交互。大きい島ほど、上面の半径ぶん外へ離す(島の縁が、通り道へはみ出さないように)
       const float side = (index % 2 == 0) ? 1.0f : -1.0f;
       const float lateral = StageIslandDefaults::kCorridorHalfWidth + scale * StageIslandDefaults::kTopRadiusPerScale +
@@ -159,10 +158,10 @@ bool StageIslands::Initialize(const RailCameraComponent &rail, float cloudLayerT
       Vector3 position = PointBesideRail(rail, totalLength, distance, lateral * side);
       // 高さ: 値が小さいほうは、従来どおり雲の上面が基準(下側が雲に埋まる)。残りは、レールの高さが基準で、空に浮く
       if (heightDraw < StageIslandDefaults::kSunkFraction) {
-        position.y = cloudLayerTop + Lerp(StageIslandDefaults::kHeightAboveCloudMin, StageIslandDefaults::kHeightAboveCloudMax, heightDraw / StageIslandDefaults::kSunkFraction);
+        position.y = cloudLayerTop + Easing::Lerp(StageIslandDefaults::kHeightAboveCloudMin, StageIslandDefaults::kHeightAboveCloudMax, heightDraw / StageIslandDefaults::kSunkFraction);
       } else {
         const float floatT = (heightDraw - StageIslandDefaults::kSunkFraction) / (1.0f - StageIslandDefaults::kSunkFraction);
-        position.y += Lerp(StageIslandDefaults::kFloatHeightMin, StageIslandDefaults::kFloatHeightMax, floatT); // position.y は、その距離のレールの高さ
+        position.y += Easing::Lerp(StageIslandDefaults::kFloatHeightMin, StageIslandDefaults::kFloatHeightMax, floatT); // position.y は、その距離のレールの高さ
       }
       // カーブの内側で、道へ食い込む島は置かない(乱数は引いたあとなので、ほかの島の配置は変わらない)
       if (IntrudesIntoRail(railSamples, position, scale)) {

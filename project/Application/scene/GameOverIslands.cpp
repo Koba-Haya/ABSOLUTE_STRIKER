@@ -1,4 +1,5 @@
 #include "GameOverIslands.h"
+#include "Easing.h"
 
 #include "AbsoluteEngine/resources/AssetManager.h"
 #include "Method.h"
@@ -50,8 +51,6 @@ constexpr float kBobSpeedMax = 2.0f;
 constexpr float kSpinSpeedMax = 0.5f;
 constexpr float kLightMax = 3.0f;
 #endif
-
-float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 // 水平(x, z)の点 p と、線分 a-b の距離。島がカメラの通り道をふさがないかの判定に使う
 float DistanceToSegment2D(float px, float pz, float ax, float az, float bx, float bz) {
@@ -118,16 +117,16 @@ void GameOverIslands::Layout_() {
     // 距離は、範囲を島の数で区切った区間の中から 1 つずつ選ぶ(近い島と遠い島が偏らない)。
     // 左右は交互にして、正面に近すぎない範囲でばらす
     const float stratum = (static_cast<float>(i % count) + kStratumJitterMin + kStratumJitterRange * unit(rng)) / static_cast<float>(count);
-    const float distance = Lerp(minDistance_, maxDistance_, stratum);
+    const float distance = Easing::Lerp(minDistance_, maxDistance_, stratum);
     const float side = (i % 2 == 0) ? 1.0f : -1.0f;
-    const float ratio = Lerp(minLayerRatio_, maxLayerRatio_, unit(rng));
-    island.scale = Lerp(scaleMin_, scaleMax_, unit(rng));
+    const float ratio = Easing::Lerp(minLayerRatio_, maxLayerRatio_, unit(rng));
+    island.scale = Easing::Lerp(scaleMin_, scaleMax_, unit(rng));
 
     // 巣の近くと、カメラの通り道(原点から巣まで)をふさぐ位置は、角度を引き直す(回数に上限。固定の乱数なので結果は毎回同じ)
     float x = 0.0f;
     float z = 0.0f;
     for (int32_t attempt = 0; attempt <= GameOverIslandDefaults::kAvoidRetries; ++attempt) {
-      const float azimuth = side * spreadDeg_ * kDegToRad * Lerp(kAzimuthMinRatio, 1.0f, unit(rng));
+      const float azimuth = side * spreadDeg_ * kDegToRad * Easing::Lerp(kAzimuthMinRatio, 1.0f, unit(rng));
       x = std::sin(azimuth) * distance;
       z = std::cos(azimuth) * distance;
       const float margin = island.scale * GameOverIslandDefaults::kClearPerScale;

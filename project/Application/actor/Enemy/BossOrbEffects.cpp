@@ -1,4 +1,5 @@
 #include "BossOrbEffects.h"
+#include "Easing.h"
 #include "AbsoluteEngine/graphics/particle/ParticleManager.h"
 #include "BossEffectParticles.h"
 #include "Method.h"
@@ -145,8 +146,6 @@ float Random(float lo, float hi) {
     return dist(rng);
 }
 
-float Mix(float a, float b, float t) { return a + (b - a) * t; }
-
 // 柔らかい光の粒を 1 つ出す(その場で、大きさだけが変わる)
 void EmitGlow(const Vector3& position, float sizeStart, float sizeEnd, float life, const Vector4& color) {
     const Vector3 endScale = { sizeEnd, sizeEnd, 1.0f };
@@ -213,8 +212,8 @@ void EmitBackwardSpark(const Vector3& position, const Vector3& direction, const 
     const Vector3 endScale = { length * kSparkEndLengthRatio, thickness * kSparkEndThicknessRatio, 1.0f };
     const float angle = ScreenAngle(velocity, right, up); // 板の向きは、その火花自身の飛ぶ向き(画面の上での)に合わせる
     const float hot = Random(0.0f, 1.0f);
-    const Vector4 color = { Mix(kSparkColorViolet.x, kSparkColorHot.x, hot), Mix(kSparkColorViolet.y, kSparkColorHot.y, hot),
-                            Mix(kSparkColorViolet.z, kSparkColorHot.z, hot), 1.0f };
+    const Vector4 color = { Easing::Lerp(kSparkColorViolet.x, kSparkColorHot.x, hot), Easing::Lerp(kSparkColorViolet.y, kSparkColorHot.y, hot),
+                            Easing::Lerp(kSparkColorViolet.z, kSparkColorHot.z, hot), 1.0f };
     ParticleManager::GetInstance()->Emit(kStreakGroupName, position, velocity, { length, thickness, 1.0f },
                                          { 0.0f, 0.0f, angle }, Random(lifeMin, lifeMax), color, &endScale);
 }

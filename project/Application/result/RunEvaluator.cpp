@@ -1,16 +1,14 @@
 #include "RunEvaluator.h"
+#include "Easing.h"
 
 #include <algorithm>
 
 namespace {
-float Saturate(float v) {
-  return std::clamp(v, 0.0f, 1.0f);
-}
 
 // 割合(0 〜 1)と重みから、評価の 1 項目を作る
 RatingEntry MakeEntry(float ratio, float weight) {
   RatingEntry entry;
-  entry.ratio = Saturate(ratio);
+  entry.ratio = Easing::Saturate(ratio);
   entry.points = entry.ratio * weight;
   return entry;
 }
@@ -46,8 +44,8 @@ RunResult RunEvaluator::Evaluate(const RunStats &stats, int score, int kills, in
                                     settings.weightFormation);
 
   // マルチロック(同時ロック数と、一斉撃破の、それぞれの目標に対する割合の平均)
-  const float lockRatio = Saturate(SafeRatio(static_cast<float>(stats.maxLockCount), static_cast<float>(settings.lockTarget)));
-  const float killsRatio = Saturate(SafeRatio(static_cast<float>(stats.maxKillsInWindow), static_cast<float>(settings.killsInWindowTarget)));
+  const float lockRatio = Easing::Saturate(SafeRatio(static_cast<float>(stats.maxLockCount), static_cast<float>(settings.lockTarget)));
+  const float killsRatio = Easing::Saturate(SafeRatio(static_cast<float>(stats.maxKillsInWindow), static_cast<float>(settings.killsInWindowTarget)));
   result.multiLockEntry = MakeEntry((lockRatio + killsRatio) * 0.5f, settings.weightMultiLock);
 
   // ボス戦ノーダメージ

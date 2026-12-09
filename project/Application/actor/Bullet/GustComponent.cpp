@@ -1,4 +1,5 @@
 #include "GustComponent.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,8 +18,6 @@ constexpr float kStampCoverage = 1.5f;
 constexpr float kFadeSeconds = 0.6f;
 // 雲を抜けたあと、巻き込んだ雲が離れきるまでの秒
 constexpr float kCloudCarrySeconds = 0.7f;
-
-float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 // ワールドの向きを、カメラの右、上、前の成分に分ける
 Vector3 ToViewAxes(const AbsoluteEngine::IScreenView &view, const Vector3 &world) {
@@ -82,7 +81,7 @@ void GustComponent::Update(float deltaTime) {
 
   // 進むほど広がり、威力は下がる。当たり判定の球も合わせて広げる
   const float progress = travelled_ / settings_.range;
-  radius_ = Lerp(settings_.startRadius, settings_.endRadius, progress);
+  radius_ = Easing::Lerp(settings_.startRadius, settings_.endRadius, progress);
   if (auto *collider = GetOwner()->GetComponent<AbsoluteEngine::ColliderComponent>()) {
     AbsoluteEngine::ColliderComponent::Settings shape = collider->GetSettings();
     shape.radius = radius_;
@@ -95,7 +94,7 @@ void GustComponent::Update(float deltaTime) {
   if (deltaTime > 0.0f) {
     worldVelocity_ = {moved.x / deltaTime, moved.y / deltaTime, moved.z / deltaTime};
   }
-  const float power = Lerp(settings_.startPower, settings_.endPower, progress) * kStampSpacing / (radius_ * kStampCoverage);
+  const float power = Easing::Lerp(settings_.startPower, settings_.endPower, progress) * kStampSpacing / (radius_ * kStampCoverage);
   for (float at = kStampSpacing - sinceStamp_; at <= length; at += kStampSpacing) {
     const float t = at / length;
     stamps_.push_back({{previous.x + moved.x * t, previous.y + moved.y * t, previous.z + moved.z * t}, radius_, power});

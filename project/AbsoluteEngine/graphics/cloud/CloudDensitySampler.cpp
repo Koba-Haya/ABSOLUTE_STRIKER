@@ -1,4 +1,5 @@
 #include "CloudDensitySampler.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <array>
@@ -29,10 +30,8 @@ struct Hit {
   float tFar;
 };
 
-float Saturate(float value) { return std::clamp(value, 0.0f, 1.0f); }
-float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 float SmoothStep(float edge0, float edge1, float x) {
-  const float t = Saturate((x - edge0) / (edge1 - edge0));
+  const float t = Easing::Saturate((x - edge0) / (edge1 - edge0));
   return t * t * (3.0f - 2.0f * t);
 }
 float Remap(float v, float oldMin, float oldMax) { return (v - oldMin) / (std::max)(oldMax - oldMin, kMinRange); }
@@ -77,22 +76,22 @@ float Density(const CloudVolume &volume, const VolumeCloudSettings &look, float 
   }
   const float hardness = look.edge.style == CloudEdgeStyle::SharpLightRim ? look.edge.hardness : 0.0f;
   float remaining = volume.MaskValueAt(p);
-  remaining = Lerp(remaining, SmoothStep(kHardRemainingLow, kHardRemainingHigh, remaining), hardness);
+  remaining = Easing::Lerp(remaining, SmoothStep(kHardRemainingLow, kHardRemainingHigh, remaining), hardness);
   if (remaining <= 0.0f) {
     return 0.0f;
   }
 
   const std::array<float, 4> shape = noise.GetShapeVolume().Sample(
       NoisePosition(volume, MovedPosition(volume, look, time, local, 1.0f), look.noiseScale));
-  const float base = Saturate(Remap(shape[0], Fbm(shape, 1) - 1.0f, 1.0f));
-  float density = Saturate(Remap(base * fade, look.threshold, 1.0f));
+  const float base = Easing::Saturate(Remap(shape[0], Fbm(shape, 1) - 1.0f, 1.0f));
+  float density = Easing::Saturate(Remap(base * fade, look.threshold, 1.0f));
   if (density > 0.0f) {
     const Vector3 position = NoisePosition(volume, MovedPosition(volume, look, time, local, kDetailMotionRatio), look.noiseScale);
     const std::array<float, 4> detail = noise.GetDetailVolume().Sample(
         {position.x * look.detailScale, position.y * look.detailScale, position.z * look.detailScale});
-    density = Saturate(Remap(density, Fbm(detail, 0) * look.erosion, 1.0f));
+    density = Easing::Saturate(Remap(density, Fbm(detail, 0) * look.erosion, 1.0f));
   }
-  density = Lerp(density, SmoothStep(0.0f, kHardShapeHigh, density), hardness);
+  density = Easing::Lerp(density, SmoothStep(0.0f, kHardShapeHigh, density), hardness);
   return density * remaining * volume.GetDensityScale();
 }
 

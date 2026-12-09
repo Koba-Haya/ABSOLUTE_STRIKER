@@ -1,4 +1,5 @@
 #include "BossDefeatVisual.h"
+#include "Easing.h"
 
 #include <algorithm>
 
@@ -21,9 +22,6 @@ float Smooth01(float t) {
   return t * t * (3.0f - 2.0f * t);
 }
 
-float Lerp(float a, float b, float t) {
-  return a + (b - a) * t;
-}
 } // namespace
 
 void BossDefeatVisual::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, std::shared_ptr<AbsoluteEngine::GameObject> shards,
@@ -133,7 +131,7 @@ void BossDefeatVisual::Update(ClearPhase phase, float phaseProgress, float delta
       ApplyCrack_(1.0f, cellBreak);
     } else {
       // 剥離の段階(マスク画像): ひびの段階の最後から、すべて消えるまで
-      ApplyShell_(true, Lerp(crackEnd_, kThresholdAllGone, p));
+      ApplyShell_(true, Easing::Lerp(crackEnd_, kThresholdAllGone, p));
     }
     break;
   case ClearPhase::Burst:

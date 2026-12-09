@@ -1,4 +1,5 @@
 #include "BossDefeatCamera.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,22 +17,10 @@ constexpr float kShakeZRatio = 0.4f;
 // 追う向き(ボスの中心から島への水平の距離)の下限。これ以下は、向きが決められないので、追わない
 constexpr float kMinChaseLength = 1e-3f;
 
-float Saturate(float v) {
-  return std::clamp(v, 0.0f, 1.0f);
-}
-
 // 0 〜 1 のなめらかな補間(始まりと終わりがゆるやか)
 float Smooth01(float t) {
-  t = Saturate(t);
+  t = Easing::Saturate(t);
   return t * t * (3.0f - 2.0f * t);
-}
-
-float Lerp(float a, float b, float t) {
-  return a + (b - a) * t;
-}
-
-Vector3 Lerp(const Vector3 &a, const Vector3 &b, float t) {
-  return {Lerp(a.x, b.x, t), Lerp(a.y, b.y, t), Lerp(a.z, b.z, t)};
 }
 
 // 衝撃からの経過 t(秒)での、揺れの強さ(1 から 0 へ。2 乗で、始めに強く、すぐ収まる)。範囲外は 0
@@ -55,7 +44,7 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
   // ここで差し替えをやめると、レールカメラへ飛び戻ってから、遷移してしまう)。追わないときは、Flow の終わり(= レールの位置)と同じで、差し替えても変わらない
   const ClearPhase rawPhase = director.GetPhase();
   const ClearPhase phase = (rawPhase == ClearPhase::Cover && chase) ? ClearPhase::Release : rawPhase;
-  const float p = rawPhase == ClearPhase::Cover ? 1.0f : Saturate(director.GetPhaseProgress());
+  const float p = rawPhase == ClearPhase::Cover ? 1.0f : Easing::Saturate(director.GetPhaseProgress());
   const float elapsed = director.GetElapsed();
 
   // 周回の割合(0 = 元の位置、1 = 周回の終わり)、水平距離の倍率、注視点がボスの中心へ寄る割合
@@ -66,17 +55,17 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
   // Crack と Peel を通した進み具合(0 〜 1)。周回は、この間を、1 つのなめらかな曲線で進む
   const float spanStart = director.GetPhaseEndTime(ClearPhase::HitStop);
   const float spanEnd = director.GetPhaseEndTime(ClearPhase::Peel);
-  const float spanProgress = spanEnd > spanStart ? Saturate((elapsed - spanStart) / (spanEnd - spanStart)) : 1.0f;
+  const float spanProgress = spanEnd > spanStart ? Easing::Saturate((elapsed - spanStart) / (spanEnd - spanStart)) : 1.0f;
 
   switch (phase) {
   case ClearPhase::Crack:
     angleFraction = Smooth01(spanProgress);
-    distanceScale = Lerp(1.0f, settings.crackDistanceScale, Smooth01(p)); // 寄る
+    distanceScale = Easing::Lerp(1.0f, settings.crackDistanceScale, Smooth01(p)); // 寄る
     aimBlend = Smooth01(p);
     break;
   case ClearPhase::Peel:
     angleFraction = Smooth01(spanProgress);
-    distanceScale = Lerp(settings.crackDistanceScale, 1.0f, Smooth01(p)); // 元の距離へ引く
+    distanceScale = Easing::Lerp(settings.crackDistanceScale, 1.0f, Smooth01(p)); // 元の距離へ引く
     aimBlend = 1.0f;
     break;
   case ClearPhase::Burst:
@@ -107,7 +96,7 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
   BossDefeatCameraPose pose;
   pose.eye = {center.x + (offsetX * cosA + offsetZ * sinA) * distanceScale, center.y + offsetY,
               center.z + (-offsetX * sinA + offsetZ * cosA) * distanceScale};
-  pose.target = Lerp(baseTarget, center, aimBlend);
+  pose.target = Easing::Lerp(baseTarget, center, aimBlend);
 
   // 粒を追う(Flow、Release): 位置は、周回の終わりのまま。向き(注視点)だけを、ボスの中心から島の見た目の中心へ移す(粒の流れを追う)。
   // ただし、島全体が枠に収まる距離(島を含む球が、縦の画角に収まる距離 x 余裕)より近いときは、島から離れる方向へ、その距離まで下がる(近づきはしない)。
@@ -134,8 +123,8 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
     }
     if (phase == ClearPhase::Flow) {
       const float f = Smooth01(p);
-      pose.eye = Lerp(orbitEye, stopEye, f);
-      pose.target = Lerp(center, chase->viewCenter, f);
+      pose.eye = Easing::Lerp(orbitEye, stopEye, f);
+      pose.target = Easing::Lerp(center, chase->viewCenter, f);
     } else {
       pose.eye = stopEye;
       pose.target = chase->viewCenter;
@@ -153,7 +142,7 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
                         std::sin(wave + kShakePhaseZ) * amplitude * kShakeZRatio};
     pose.eye = {pose.eye.x + shake.x, pose.eye.y + shake.y, pose.eye.z + shake.z};
     pose.target = {pose.target.x + shake.x, pose.target.y + shake.y, pose.target.z + shake.z};
-    pose.fovScale = Lerp(1.0f, settings.punchFovScale, envelope);
+    pose.fovScale = Easing::Lerp(1.0f, settings.punchFovScale, envelope);
   }
   return pose;
 }

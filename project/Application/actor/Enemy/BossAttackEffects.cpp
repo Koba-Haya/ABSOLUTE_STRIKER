@@ -1,4 +1,5 @@
 #include "BossAttackEffects.h"
+#include "Easing.h"
 #include "AbsoluteEngine/graphics/Renderer.h"
 #include "AbsoluteEngine/graphics/particle/ParticleManager.h"
 #include "BossEffectParticles.h"
@@ -11,9 +12,6 @@ using namespace BossAttackEffectDefaults;
 using namespace BossEffectParticles;
 
 constexpr float kTwoPi = 6.28318530718f;
-
-// a から b へ、t(0 〜 1)で混ぜる
-float Mix(float a, float b, float t) { return a + (b - a) * t; }
 
 // 0 〜 1 の t を、始めと終わりをなめらかにして返す
 float SmoothStep(float t) {
@@ -128,7 +126,7 @@ void BossAttackEffects::Update(float deltaTime, const Vector3* muzzle) {
     // 回る速さ: 予告は一定、溜めで速くなり、発射では溜めの終わりの速さのまま
     float spinSpeed = kSpinTelegraph;
     if (stage_ == BossAttackStage::Charge) {
-        spinSpeed = Mix(kSpinTelegraph, kSpinChargeEnd, SmoothStep(progress));
+        spinSpeed = Easing::Lerp(kSpinTelegraph, kSpinChargeEnd, SmoothStep(progress));
     } else if (stage_ == BossAttackStage::Fire) {
         spinSpeed = kSpinChargeEnd;
     }
@@ -147,20 +145,20 @@ void BossAttackEffects::ApplyLook_(float progress) {
     switch (stage_) {
     case BossAttackStage::Telegraph:
         alpha = SmoothStep(progress / kTelegraphFadeInShare);
-        scale = Mix(kScaleTelegraphStart, kScaleTelegraphEnd, SmoothStep(progress));
+        scale = Easing::Lerp(kScaleTelegraphStart, kScaleTelegraphEnd, SmoothStep(progress));
         break;
     case BossAttackStage::Charge: {
         // 輪は、溜めの終わりの少し前に口へ着き、残りは、口で強く光って発射を待つ
         const float arrive = SmoothStep(progress / kChargeArriveShare);
-        scale = Mix(kScaleTelegraphEnd, kScaleChargeEnd, arrive);
-        gap = Mix(kGapTelegraph, kGapChargeEnd, arrive);
-        intensity = Mix(kIntensityTelegraph, kIntensityChargeEnd, SmoothStep(progress));
+        scale = Easing::Lerp(kScaleTelegraphEnd, kScaleChargeEnd, arrive);
+        gap = Easing::Lerp(kGapTelegraph, kGapChargeEnd, arrive);
+        intensity = Easing::Lerp(kIntensityTelegraph, kIntensityChargeEnd, SmoothStep(progress));
         break;
     }
     case BossAttackStage::Fire: {
         const float eased = EaseOut(progress);
-        scale = Mix(kScaleChargeEnd, kScaleFireEnd, eased);
-        gap = Mix(kGapChargeEnd, kGapFireEnd, eased);
+        scale = Easing::Lerp(kScaleChargeEnd, kScaleFireEnd, eased);
+        gap = Easing::Lerp(kGapChargeEnd, kGapFireEnd, eased);
         intensity = kIntensityChargeEnd;
         alpha = 1.0f - progress * progress; // 広がるにつれて薄れる
         break;
@@ -189,7 +187,7 @@ void BossAttackEffects::ApplyLook_(float progress) {
 
 void BossAttackEffects::EmitConverge_(float deltaTime, float progress) {
     // 出す数: 溜めが進むほど増える。端数は、次のフレームへ持ち越す
-    emitCarry_ += Mix(kConvergeRateStart, kConvergeRateEnd, SmoothStep(progress)) * deltaTime;
+    emitCarry_ += Easing::Lerp(kConvergeRateStart, kConvergeRateEnd, SmoothStep(progress)) * deltaTime;
     const int count = static_cast<int>(emitCarry_);
     emitCarry_ -= static_cast<float>(count);
 

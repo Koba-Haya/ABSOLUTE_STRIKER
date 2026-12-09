@@ -1,4 +1,5 @@
 #include "NextIslandView.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,13 +9,10 @@
 #include "ModelResource.h"
 
 namespace {
-float Saturate(float v) {
-  return std::clamp(v, 0.0f, 1.0f);
-}
 
 // 0 〜 1 のなめらかな補間(始まりと終わりがゆるやか)
 float Smooth01(float t) {
-  t = Saturate(t);
+  t = Easing::Saturate(t);
   return t * t * (3.0f - 2.0f * t);
 }
 } // namespace

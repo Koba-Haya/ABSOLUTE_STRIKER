@@ -1,4 +1,5 @@
 #include "CloudNoiseGenerator.h"
+#include "Easing.h"
 #include "externals/DirectXTex/DirectXTex.h"
 #include <algorithm>
 #include <array>
@@ -67,8 +68,6 @@ int32_t Wrap(int32_t i, int32_t period) { return ((i % period) + period) % perio
 
 float Fade(float t) { return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); }
 
-float Saturate(float v) { return std::clamp(v, 0.0f, 1.0f); }
-
 // 周期 period の Perlin ノイズ。(u, v, w) は 0〜1 の位置。戻り値は 0〜1
 float PerlinTile(float u, float v, float w, int32_t period, uint32_t seed) {
   const float x = u * static_cast<float>(period);
@@ -104,7 +103,7 @@ float PerlinTile(float u, float v, float w, int32_t period, uint32_t seed) {
     layer[dz] = std::lerp(row0, row1, uy);
   }
   const float n = std::lerp(layer[0], layer[1], uz); // おおよそ -1〜1
-  return Saturate(n * kPerlinToUnitScale + kPerlinToUnitScale);
+  return Easing::Saturate(n * kPerlinToUnitScale + kPerlinToUnitScale);
 }
 
 // 周期 period の Worley ノイズ(反転)。点の近くほど 1 に近い。戻り値は 0〜1
@@ -133,7 +132,7 @@ float WorleyInvertedTile(float u, float v, float w, int32_t period, uint32_t see
       }
     }
   }
-  return 1.0f - Saturate(std::sqrt(minDistSq) / kWorleyMaxDistance);
+  return 1.0f - Easing::Saturate(std::sqrt(minDistSq) / kWorleyMaxDistance);
 }
 
 // fbm 用に、層の重みの合計で割って 0〜1 に収める
@@ -168,7 +167,7 @@ float WorleyFbm(float u, float v, float w, int32_t basePeriod, uint32_t octaves)
 // 値を [newLow, newHigh] へ写す(入力は 0〜1)。Perlin を Worley の値から 1 の間へ押し上げるのに使う
 float Remap01(float v, float newLow, float newHigh) { return newLow + v * (newHigh - newLow); }
 
-uint8_t ToByte(float v) { return static_cast<uint8_t>(Saturate(v) * kByteMax + 0.5f); }
+uint8_t ToByte(float v) { return static_cast<uint8_t>(Easing::Saturate(v) * kByteMax + 0.5f); }
 
 // z 方向のスライスを複数のスレッドで分担して処理する(CPU の全コアを使って起動時間を縮める)
 template <class Fn> void ParallelForSlices(uint32_t sliceCount, Fn &&fn) {

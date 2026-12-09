@@ -1,4 +1,5 @@
 #include "BossLightBeams.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,10 +23,6 @@ constexpr float kMinBeamLength = 0.01f;
 constexpr float kMinShrinkSpan = 1.0e-4f;
 // 根元が体の中心に一致して、向きが決まらないときの向き(真上)
 const Vector3 kFallbackDirection{0.0f, 1.0f, 0.0f};
-
-float Saturate(float v) {
-  return std::clamp(v, 0.0f, 1.0f);
-}
 
 Vector3 PlusV(const Vector3 &a, const Vector3 &b) {
   return {a.x + b.x, a.y + b.y, a.z + b.z};
@@ -91,7 +88,7 @@ float BossLightBeams::ToTimeline_(ClearPhase phase, float progress) const {
   case ClearPhase::HitStop:
     return 0.0f;
   case ClearPhase::Crack:
-    return Saturate(progress); // Crack の間に、光線が 1 本ずつ増えて、出そろう
+    return Easing::Saturate(progress); // Crack の間に、光線が 1 本ずつ増えて、出そろう
   default:
     return 1.0f; // Peel 以降(出そろっている)
   }
@@ -104,7 +101,7 @@ float BossLightBeams::ToBreakAmount_(ClearPhase phase, float progress) const {
   case ClearPhase::Crack:
     return 0.0f;
   case ClearPhase::Peel:
-    return Saturate(progress);
+    return Easing::Saturate(progress);
   default:
     return 1.0f; // Burst 以降(セルは、すべて消えている)
   }
@@ -273,12 +270,12 @@ void BossLightBeams::UpdateBeam_(Beam &beam, float timeline, float breakAmount) 
   beam.visible = false;
 
   // 伸び具合: 勢いよく伸びて、伸び切る手前でゆるやかに止まる(1 - (1 - g)^3)
-  const float grown = Saturate((timeline - beam.startAt) / settings_.growSpan);
+  const float grown = Easing::Saturate((timeline - beam.startAt) / settings_.growSpan);
   const float eased = 1.0f - std::pow(1.0f - grown, 3.0f);
   // 縮み具合: 通る点のセルが光り始める時刻(heatStart)から、消える時刻(vanishAt)にかけて、1 から 0 へ縮む(先端から根元へ)。
   // セルが消えた瞬間に、光線も消える。Crack までは、breakAmount が 0 なので、縮まない。Burst 以降は 1 で、縮み切っている
   const float shrinkSpan = (std::max)(beam.vanishAt - beam.heatStart, kMinShrinkSpan);
-  const float remain = 1.0f - Saturate((breakAmount - beam.heatStart) / shrinkSpan);
+  const float remain = 1.0f - Easing::Saturate((breakAmount - beam.heatStart) / shrinkSpan);
   const float length = beam.length * eased * remain;
   if (length < kMinBeamLength) return;
 

@@ -1,4 +1,5 @@
 #include "StageCard.h"
+#include "Easing.h"
 #include "UiColor.h"
 #include "BitmapFont.h"
 #include "../stage/StageDefinition.h"
@@ -49,8 +50,6 @@ const Vector4 kDescriptionColor{0.78f, 0.86f, 0.94f, 1.00f}; // 説明文
 const Vector4 kLockedColor{0.55f, 0.62f, 0.70f, 1.00f};      // ロック中の文字
 const Vector4 kUnlockFlashColor{1.00f, 0.95f, 0.75f, 1.00f}; // 鍵が外れたときの、カードの光(白に近い金)
 
-/// 色のアルファに倍率を掛けた色を返す
-float Saturate(float v) { return std::clamp(v, 0.0f, 1.0f); }
 } // namespace
 
 StageCard::StageCard() = default;
@@ -112,7 +111,7 @@ void StageCard::DrawContent_(float alpha) {
   // 名前と説明文が現れた割合(0 = まだ「???」、1 = 現れ切った)。演出が無いときは、解放済みなら 1、ロック中なら 0
   float revealRatio = unlocked ? 1.0f : 0.0f;
   if (animating) {
-    revealRatio = unlockState_ == UnlockState::Playing ? Saturate((t - kUnlockRevealStartSeconds) / kUnlockRevealFadeSeconds) : 0.0f;
+    revealRatio = unlockState_ == UnlockState::Playing ? Easing::Saturate((t - kUnlockRevealStartSeconds) / kUnlockRevealFadeSeconds) : 0.0f;
   }
   const bool showLocked = revealRatio <= 0.0f; // 名前と説明文を、ロック中の文言にするか
 
@@ -135,11 +134,11 @@ void StageCard::DrawContent_(float alpha) {
     float iconY = y;
     float iconAlpha = alpha;
     if (t < kUnlockFallStartSeconds) {
-      const float shakeT = Saturate(t / kUnlockShakeSeconds);
+      const float shakeT = Easing::Saturate(t / kUnlockShakeSeconds);
       const float amplitude = kUnlockShakeAmplitude * (kUnlockShakeStartRatio + (1.0f - kUnlockShakeStartRatio) * shakeT);
       iconX += std::sin(t * kUnlockShakeSpeed) * amplitude;
     } else {
-      const float fallT = Saturate((t - kUnlockFallStartSeconds) / kUnlockFallSeconds);
+      const float fallT = Easing::Saturate((t - kUnlockFallStartSeconds) / kUnlockFallSeconds);
       iconY += kUnlockFallDistance * fallT * fallT; // 加速しながら落ちる
       iconAlpha *= 1.0f - fallT;
     }
@@ -164,7 +163,7 @@ void StageCard::DrawContent_(float alpha) {
 
   // 5. 鍵が外れた瞬間の、カードの光(現れ始めから、すぐ収まる)
   if (animating && unlockState_ == UnlockState::Playing) {
-    const float flashT = Saturate((t - kUnlockRevealStartSeconds) / kUnlockFlashSeconds);
+    const float flashT = Easing::Saturate((t - kUnlockRevealStartSeconds) / kUnlockFlashSeconds);
     const float flashAlpha = kUnlockFlashAlpha * (1.0f - flashT) * (t >= kUnlockRevealStartSeconds ? 1.0f : 0.0f);
     if (flashAlpha > 0.0f) {
       rects_.Fill(UiRect{origin.x, origin.y, body.x, body.y}, UiColor::WithAlphaScale(kUnlockFlashColor, flashAlpha * alpha));

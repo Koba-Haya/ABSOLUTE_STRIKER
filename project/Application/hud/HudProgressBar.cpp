@@ -36,7 +36,6 @@ int ToPercent(float ratio) {
   return percent;
 }
 
-/// 色のアルファに倍率を掛けた色を返す
 } // namespace
 
 void HudProgressBar::Initialize(BitmapFont *font) {

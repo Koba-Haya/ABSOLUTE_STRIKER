@@ -1,4 +1,5 @@
 #include "UpgradeToast.h"
+#include "Easing.h"
 #include "../ui/UiColor.h"
 
 #include <algorithm>
@@ -29,8 +30,6 @@ constexpr size_t kMaxToasts = 4;         // 同時に出す知らせの最大数
 // --- 色(RGBA) ---
 const Vector4 kTextColor{1.00f, 0.92f, 0.62f, 1.00f}; // 文字(金色)
 const Vector4 kPlateColor{0.05f, 0.10f, 0.18f, 0.55f}; // 板(半透明の濃い青)
-
-float Saturate(float v) { return std::clamp(v, 0.0f, 1.0f); }
 
 // 知らせの全寿命(現れる + 留まる + 薄れる)
 constexpr float kLifeSeconds = kFadeInSeconds + kHoldSeconds + kFadeOutSeconds;
@@ -66,17 +65,17 @@ void UpgradeToast::Draw() {
   for (size_t i = 0; i < toasts_.size(); ++i) {
     const Toast &toast = toasts_[i];
     // 濃さ: 現れる -> 留まる -> 薄れる。同時の最大数を超えた古いものは、すぐ薄れる
-    float alpha = Saturate(toast.age / kFadeInSeconds);
+    float alpha = Easing::Saturate(toast.age / kFadeInSeconds);
     if (toast.age > kFadeInSeconds + kHoldSeconds) {
-      alpha *= 1.0f - Saturate((toast.age - kFadeInSeconds - kHoldSeconds) / kFadeOutSeconds);
+      alpha *= 1.0f - Easing::Saturate((toast.age - kFadeInSeconds - kHoldSeconds) / kFadeOutSeconds);
     }
     if (i >= kMaxToasts) {
-      alpha *= 1.0f - Saturate(toast.age / kOverflowFadeSeconds); // あふれた分は、描かないに近い(すぐ消える)
+      alpha *= 1.0f - Easing::Saturate(toast.age / kOverflowFadeSeconds); // あふれた分は、描かないに近い(すぐ消える)
     }
     if (alpha <= 0.0f) continue;
 
     // 少し下から上がって現れる
-    const float rise = (1.0f - Saturate(toast.age / kFadeInSeconds)) * kRiseDistance;
+    const float rise = (1.0f - Easing::Saturate(toast.age / kFadeInSeconds)) * kRiseDistance;
     const float y = kBaseY + static_cast<float>(i) * kLineStep + rise;
     const float textWidth = font_.Measure(toast.text, kFontSize).x;
     rects_.Fill(UiRect{centerX - textWidth * kHalf - kPlatePaddingX, y - kPlatePaddingY, textWidth + kPlatePaddingX * 2.0f,

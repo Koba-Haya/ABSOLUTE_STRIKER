@@ -1,6 +1,7 @@
 #define NOMINMAX
 
 #include "ParticleEmitter.h"
+#include "Easing.h"
 #include "ParticleManager.h"
 #include "Method.h"
 
@@ -13,10 +14,6 @@ namespace {
     std::mt19937& GetRNG() {
         static std::mt19937 rng{ std::random_device{}() };
         return rng;
-    }
-
-    float Clamp01(float v) {
-        return std::clamp(v, 0.0f, 1.0f);
     }
 
     Vector3 HSVtoRGB(const Vector3& hsv) {
@@ -180,7 +177,7 @@ Vector4 ParticleEmitter::SampleColor_() const {
         float r = params_.baseColor.x + RandRange_(-params_.rgbRange.x, params_.rgbRange.x);
         float g = params_.baseColor.y + RandRange_(-params_.rgbRange.y, params_.rgbRange.y);
         float b = params_.baseColor.z + RandRange_(-params_.rgbRange.z, params_.rgbRange.z);
-        return { Clamp01(r), Clamp01(g), Clamp01(b), params_.baseColor.w };
+        return { Easing::Saturate(r), Easing::Saturate(g), Easing::Saturate(b), params_.baseColor.w };
     }
 
     case ParticleColorMode::RangeHSV:
@@ -193,11 +190,11 @@ Vector4 ParticleEmitter::SampleColor_() const {
         hsv.x = std::fmod(hsv.x, 1.0f);
         if (hsv.x < 0.0f) hsv.x += 1.0f;
 
-        hsv.y = Clamp01(hsv.y);
-        hsv.z = Clamp01(hsv.z);
+        hsv.y = Easing::Saturate(hsv.y);
+        hsv.z = Easing::Saturate(hsv.z);
 
         Vector3 rgb = HSVtoRGB(hsv);
-        return { Clamp01(rgb.x), Clamp01(rgb.y), Clamp01(rgb.z), params_.baseColor.w };
+        return { Easing::Saturate(rgb.x), Easing::Saturate(rgb.y), Easing::Saturate(rgb.z), params_.baseColor.w };
     }
 
     case ParticleColorMode::Fixed:

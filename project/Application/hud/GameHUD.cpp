@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "GameHUD.h"
+#include "Easing.h"
 #include "AimPalette.h"
 #include "Application/ScreenSize.h"
 #include "Camera.h"
@@ -41,7 +42,6 @@ constexpr float kShotKickSeconds = 0.12f; // 撃った反動が戻るまでの�
 constexpr float kShotKickScale = 0.18f;   // 反動で広がる割合
 constexpr float kRotationSpeed = 0.6f;    // 輪が回る速さ(ラジアン / 秒)。奥の輪は逆に回る
 
-float Mix(float a, float b, float t) { return a + (b - a) * t; }
 } // namespace
 
 void GameHUD::Initialize() { arcs_.Initialize(kLineName); }
@@ -84,8 +84,8 @@ void GameHUD::Draw() {
 
   // 手前の輪: ふだんは弾道の途中の点。敵に重なると照準点へ寄り、敵の外側まで開く
   const Vector2 guide = guideVisible_ ? guideScreen_ : aimScreen_;
-  const Vector2 nearCenter{Mix(guide.x, aimScreen_.x, targetBlend_), Mix(guide.y, aimScreen_.y, targetBlend_)};
-  const float nearRadius = Mix(kNearRadius, openRadius_, targetBlend_) * (1.0f + kShotKickScale * shotKick_);
+  const Vector2 nearCenter{Easing::Lerp(guide.x, aimScreen_.x, targetBlend_), Easing::Lerp(guide.y, aimScreen_.y, targetBlend_)};
+  const float nearRadius = Easing::Lerp(kNearRadius, openRadius_, targetBlend_) * (1.0f + kShotKickScale * shotKick_);
   for (int i = 0; i < kArcCount; ++i) {
     arcs_.AddArc(nearCenter, nearRadius, kNearWidth, kNearStart + rotation_ + kArcStep * i, kNearSweep);
   }

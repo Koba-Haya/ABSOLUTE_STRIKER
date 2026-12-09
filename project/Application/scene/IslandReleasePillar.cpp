@@ -1,4 +1,5 @@
 #include "IslandReleasePillar.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,23 +13,15 @@
 namespace {
 constexpr float kTwoPi = 6.28318530717959f;
 
-float Saturate(float v) {
-  return std::clamp(v, 0.0f, 1.0f);
-}
-
-float Lerp(float a, float b, float t) {
-  return a + (b - a) * t;
-}
-
 // 始めは速く、終わりへ向けてゆるやかに止まる(1 - (1 - t)^3)
 float EaseOutCubic(float t) {
-  const float inv = 1.0f - Saturate(t);
+  const float inv = 1.0f - Easing::Saturate(t);
   return 1.0f - inv * inv * inv;
 }
 
 // 0 〜 1 のなめらかな補間(始まりと終わりがゆるやか)
 float Smooth01(float t) {
-  t = Saturate(t);
+  t = Easing::Saturate(t);
   return t * t * (3.0f - 2.0f * t);
 }
 } // namespace
@@ -67,7 +60,7 @@ void IslandReleasePillar::Update(ClearPhase phase, float phaseProgress) {
   pillarVisible_ = false;
   ringVisible_ = false;
   if (!ready_ || phase != ClearPhase::Release) return;
-  const float p = Saturate(phaseProgress);
+  const float p = Easing::Saturate(phaseProgress);
 
   // 柱: 立ち上がり(伸びる)-> 脈打つ -> 終わりに薄れる。球を縦に引き伸ばし、中心を根元に置く(下半分は、島に埋まる)
   const float rise = kRiseShare > 0.0f ? EaseOutCubic(p / kRiseShare) : 1.0f;
@@ -81,10 +74,10 @@ void IslandReleasePillar::Update(ClearPhase phase, float phaseProgress) {
   }
 
   // 光の輪: 根元から広がりながら薄れる。球を縦に潰した、平たい形の縁
-  const float ringT = kRingShare > 0.0f ? Saturate(p / kRingShare) : 1.0f;
+  const float ringT = kRingShare > 0.0f ? Easing::Saturate(p / kRingShare) : 1.0f;
   const float ringAlpha = kRingPeakAlpha * (1.0f - ringT) * (1.0f - ringT);
   if (ringT < 1.0f && ringAlpha > 0.0f) {
-    const float radius = Lerp(kRingStartRadius, kRingEndRadius, EaseOutCubic(ringT));
+    const float radius = Easing::Lerp(kRingStartRadius, kRingEndRadius, EaseOutCubic(ringT));
     ring_.SetWorld(MakeAffineMatrix(Vector3{radius, kRingThickness, radius}, Vector3{0.0f, 0.0f, 0.0f}, base_));
     ring_.SetColor({kRingColor.x, kRingColor.y, kRingColor.z, ringAlpha});
     ringVisible_ = true;

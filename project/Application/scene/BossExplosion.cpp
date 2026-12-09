@@ -1,4 +1,5 @@
 #include "BossExplosion.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,18 +13,11 @@
 #include "StageImpactEffects.h"
 
 namespace {
-float Saturate(float v) {
-  return std::clamp(v, 0.0f, 1.0f);
-}
 
 // 始めは速く、終わりへ向けてゆるやかに止まる(1 - (1 - t)^3)
 float EaseOutCubic(float t) {
-  const float inv = 1.0f - Saturate(t);
+  const float inv = 1.0f - Easing::Saturate(t);
   return 1.0f - inv * inv * inv;
-}
-
-float Lerp(float a, float b, float t) {
-  return a + (b - a) * t;
 }
 
 // 衝撃波のリングの、広がる時間の割合の下限(リングの数が多すぎて、0 以下になるのを防ぐ)
@@ -103,7 +97,7 @@ void BossExplosion::Update(ClearPhase phase, float phaseProgress, float deltaTim
   if (!modelComponent) return;
 
   phase_ += deltaTime;
-  const float p = Saturate(phaseProgress);
+  const float p = Easing::Saturate(phaseProgress);
   float radius = 0.0f;
   float coreAlpha = 0.0f;
   float haloAlpha = 0.0f;
@@ -111,17 +105,17 @@ void BossExplosion::Update(ClearPhase phase, float phaseProgress, float deltaTim
   float haloGrow = 1.0f; // ハロの半径の、さらなる広がり(Burst で、外へ広がって消える)
   if (phase == ClearPhase::Peel) {
     // 崩壊と同時に、中心から広がる。濃さは、始めに立ち上がる(いきなり出ない)。斑は、薄れて、純白になる
-    radius = Lerp(settings_.startRadius, settings_.maxRadius, EaseOutCubic(p));
-    coreAlpha = settings_.rampShare > 0.0f ? Saturate(p / settings_.rampShare) : 1.0f;
+    radius = Easing::Lerp(settings_.startRadius, settings_.maxRadius, EaseOutCubic(p));
+    coreAlpha = settings_.rampShare > 0.0f ? Easing::Saturate(p / settings_.rampShare) : 1.0f;
     patch = settings_.patchStart * (1.0f - p);
-    haloAlpha = settings_.haloAlpha * coreAlpha * Lerp(kHaloStartShare, 1.0f, p);
+    haloAlpha = settings_.haloAlpha * coreAlpha * Easing::Lerp(kHaloStartShare, 1.0f, p);
   } else if (phase == ClearPhase::Burst) {
     // さらに少し広がりながら、核は、すばやく薄れる。ハロは、外へ広がりながら消える
-    radius = settings_.maxRadius * Lerp(1.0f, settings_.burstGrow, EaseOutCubic(p));
+    radius = settings_.maxRadius * Easing::Lerp(1.0f, settings_.burstGrow, EaseOutCubic(p));
     const float remain = 1.0f - p;
     coreAlpha = remain * remain;
     haloAlpha = settings_.haloAlpha * remain;
-    haloGrow = Lerp(1.0f, settings_.burstGrow, p);
+    haloGrow = Easing::Lerp(1.0f, settings_.burstGrow, p);
     // 爆散の瞬間(Burst の最初)に、白いフラッシュを 1 回だけ出す
     if (!flashFired_) {
       flash_.Trigger(settings_.flash);
@@ -151,9 +145,9 @@ void BossExplosion::Update(ClearPhase phase, float phaseProgress, float deltaTim
     // 最後のリングも、Burst の終わりまでに、広がり切る長さにする
     const float span = (std::max)(1.0f - settings_.shockwaveStagger * static_cast<float>(count - 1), kMinShockwaveSpan);
     for (int i = 0; i < count; ++i) {
-      const float t = Saturate((p - settings_.shockwaveStagger * static_cast<float>(i)) / span);
+      const float t = Easing::Saturate((p - settings_.shockwaveStagger * static_cast<float>(i)) / span);
       if (t <= 0.0f) continue;
-      const float ringRadius = settings_.maxRadius * Lerp(1.0f, settings_.shockwaveGrow, EaseOutCubic(t));
+      const float ringRadius = settings_.maxRadius * Easing::Lerp(1.0f, settings_.shockwaveGrow, EaseOutCubic(t));
       const float remainRing = 1.0f - t;
       const float ringAlpha = settings_.shockwaveAlpha * remainRing * remainRing;
       if (ringAlpha <= 0.0f) continue;

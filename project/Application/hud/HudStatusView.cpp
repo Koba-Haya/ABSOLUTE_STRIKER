@@ -52,7 +52,6 @@ const Vector4 kHpColorNormal{0.35f, 0.90f, 0.45f, 0.95f};      // 自機の HP: 
 const Vector4 kHpColorLow{1.00f, 0.70f, 0.20f, 0.95f};         // 自機の HP が少ないとき: 橙
 constexpr float kHpLowRatio = 0.3f;                            // この割合以下を「少ない」とする(最大 HP がいくつでも割合で判断する)
 
-/// 色のアルファに倍率を掛けた色を返す
 } // namespace
 
 const char *HudStatusView::GetObjectiveText_(HudObjective objective) {

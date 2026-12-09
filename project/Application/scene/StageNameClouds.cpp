@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "StageNameClouds.h"
+#include "Easing.h"
 
 #include "AbsoluteEngine/base/AssetPath.h"
 #include "ModelResource.h"
@@ -50,13 +51,12 @@ constexpr float kBackOvershoot = 1.70158f;
 constexpr uint32_t kRandomSeed = 12345u;
 constexpr float kTwoPi = 6.2831853f;
 
-float Clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
 float EaseOut(float t) {
-  const float c = Clamp01(t);
+  const float c = Easing::Saturate(t);
   return 1.0f - (1.0f - c) * (1.0f - c) * (1.0f - c);
 }
 float EaseOutBack(float t) {
-  const float c = Clamp01(t);
+  const float c = Easing::Saturate(t);
   const float c3 = kBackOvershoot + 1.0f;
   const float u = c - 1.0f;
   return 1.0f + c3 * u * u * u + kBackOvershoot * u * u;
@@ -312,7 +312,7 @@ void StageNameClouds::Draw(Renderer *renderer, const Matrix4x4 &frame) {
   const Vector3 camForward{view.m[0][2], view.m[1][2], view.m[2][2]};
 
   // 壊れの進行度(0 〜 1。パフ本体が、膨らんで消える間)と、出現の進行度から、光の筋の位置(文字の左端 = 0、右端 = 1 を超えて進む)
-  const float burst = broken_ ? Clamp01(breakElapsed_ / settings_.burstSeconds) : 0.0f;
+  const float burst = broken_ ? Easing::Saturate(breakElapsed_ / settings_.burstSeconds) : 0.0f;
   const float sweep = reveal_ * (1.0f + settings_.bandWidth);
   const bool finished = reveal_ >= 1.0f;
 
@@ -333,7 +333,7 @@ void StageNameClouds::Draw(Renderer *renderer, const Matrix4x4 &frame) {
     const Puff &puff = puffs_[i];
 
     // 光の筋が通ってからの育ち具合(0 = まだ、1 = 育ち切った)。筋が通る前は、パフは見えない
-    const float k = finished ? 1.0f : Clamp01((sweep - puff.xNorm) / settings_.growSpan);
+    const float k = finished ? 1.0f : Easing::Saturate((sweep - puff.xNorm) / settings_.growSpan);
     float size = EaseOutBack(k);
 
     // 文字の中の位置: 育つにつれて、ずれた位置から、本来の位置へ集まる。組み上がったあとは、ごくわずかに揺れる
@@ -352,7 +352,7 @@ void StageNameClouds::Draw(Renderer *renderer, const Matrix4x4 &frame) {
     float glow = 0.0f;
     if (!finished && !broken_ && k > 0.0f && settings_.bandWidth > 0.0f) {
       const float half = settings_.bandWidth * 0.5f;
-      glow = Clamp01(1.0f - std::abs(sweep - half - puff.xNorm) / half);
+      glow = Easing::Saturate(1.0f - std::abs(sweep - half - puff.xNorm) / half);
     }
 
     const Vector3 center = TransformPoint(local, frame);

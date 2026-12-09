@@ -1,4 +1,5 @@
 #include "BossOrbVisualComponent.h"
+#include "Easing.h"
 #include "BossOrbComponent.h"
 #include "BossOrbEffects.h"
 #include "BossOrbTags.h"
@@ -28,8 +29,6 @@ float EaseOut(float t) {
     const float c = std::clamp(t, 0.0f, 1.0f);
     return 1.0f - (1.0f - c) * (1.0f - c);
 }
-
-float Mix(float a, float b, float t) { return a + (b - a) * t; }
 
 // ビュー行列から、カメラの右と上と、視線の軸と、カメラの位置(ワールド)を取り出す。
 // 回転だけを逆にして、行を読む(ArcRing のビルボードと同じ作り方)。視線の軸の向き(前か後ろか)は、使わない側で決める
@@ -199,7 +198,7 @@ void BossOrbVisualComponent::BuildRibbons_(const Vector3& center, const Vector3&
         // --- 帯の位置: 先端(k = 0)から尾(k = 最後)へ、軌道を逆向きにたどる。先端の角度は、時間で進む(速さは、ゆれる) ---
         const float ratio = (kRibbonCount > 1) ? static_cast<float>(i) / static_cast<float>(kRibbonCount - 1) : 0.0f;
         const float direction = (i % 2 == 0) ? 1.0f : -1.0f; // 軌道ごとに、回る向きを変える
-        const float speed = Mix(kRibbonSpeedMin, kRibbonSpeedMax, ratio) * (1.0f + kRibbonChargeSpeedBoost * charge);
+        const float speed = Easing::Lerp(kRibbonSpeedMin, kRibbonSpeedMax, ratio) * (1.0f + kRibbonChargeSpeedBoost * charge);
         const float phase = static_cast<float>(i) * 1.7f;
         const float headAngle = direction * (speed * age + kRibbonSpeedWobble * std::sin(kRibbonSpeedWobbleRate * age + phase)) + phase;
 
@@ -289,7 +288,7 @@ void BossOrbVisualComponent::DrawAfterClouds() {
 
     // --- 現れるときの輪: 玉の位置で、切れ目のある輪が広がりながら薄れる(現れきったら、消える) ---
     if (look.appear < 1.0f) {
-        const float radius = Mix(kFlashRadiusStart, kFlashRadiusEnd, EaseOut(look.appear));
+        const float radius = Easing::Lerp(kFlashRadiusStart, kFlashRadiusEnd, EaseOut(look.appear));
         ArcRing::Params ring;
         ring.innerRadius = radius - kFlashThickness * 0.5f;
         ring.outerRadius = radius + kFlashThickness * 0.5f;
@@ -313,7 +312,7 @@ void BossOrbVisualComponent::DrawAfterClouds() {
     GetCameraFrame(renderer->GetViewMatrix(), right, up, axis, cameraPosition);
     const float appearEased = EaseOut(look.appear);
     // まとうリボン: 構えの間は、軌道が縮み、速く回る(力を溜めている)。飛行中は、軌道が締まって、玉に付いてくる(漂って見えないように)
-    const float orbit = appearEased * Mix(1.0f, kAimOrbitScale, look.aim) * Mix(1.0f, kFlightOrbitScale, look.flightBlend);
+    const float orbit = appearEased * Easing::Lerp(1.0f, kAimOrbitScale, look.aim) * Easing::Lerp(1.0f, kFlightOrbitScale, look.flightBlend);
     BuildRibbons_(position, right, up, axis, cameraPosition, orbit, look.age, look.charge + kAimSpeedBoost * look.aim);
 
     // --- 飛んでいる間の尾: いちばん後ろに描く(玉と、まとうリボンが、尾の先端の上に重なる) ---
@@ -323,7 +322,7 @@ void BossOrbVisualComponent::DrawAfterClouds() {
     }
 
     // --- 奥側のリボン -> 火の玉 -> 手前側のリボン、の順に描く(玉の後ろへ回った帯は、玉に隠れる) ---
-    const float ribbonAlpha = appearEased * fade * Mix(1.0f, kFlightRibbonAlpha, look.flightBlend);
+    const float ribbonAlpha = appearEased * fade * Easing::Lerp(1.0f, kFlightRibbonAlpha, look.flightBlend);
     DrawRuns_(true, ribbonAlpha, look.age, look.charge);
 
     EnergyOrb::Params params;

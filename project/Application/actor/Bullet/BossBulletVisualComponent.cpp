@@ -1,4 +1,5 @@
 #include "BossBulletVisualComponent.h"
+#include "Easing.h"
 #include "../Enemy/BossEffectParticles.h"
 #include "AbsoluteEngine/graphics/Renderer.h"
 #include "AbsoluteEngine/graphics/particle/ParticleManager.h"
@@ -37,7 +38,6 @@ float ScreenAngle(const Vector3& v, const Vector3& right, const Vector3& up) {
     return std::atan2(Dot(v, up), Dot(v, right));
 }
 
-float Mix(float a, float b, float t) { return a + (b - a) * t; }
 }
 
 BossBulletVisualComponent::BossBulletVisualComponent()
@@ -126,8 +126,8 @@ void BossBulletVisualComponent::EmitParticles_(float deltaTime, const Vector3& p
         // 板の向きは、その火花自身の飛ぶ向き(画面の上での)に合わせる
         const float streakAngle = ScreenAngle(velocity, cameraRight, cameraUp);
         const float hot = Random_(0.0f, 1.0f);
-        const Vector4 color = { Mix(kStreakColorRed.x, kStreakColorHot.x, hot), Mix(kStreakColorRed.y, kStreakColorHot.y, hot),
-                                Mix(kStreakColorRed.z, kStreakColorHot.z, hot), 1.0f };
+        const Vector4 color = { Easing::Lerp(kStreakColorRed.x, kStreakColorHot.x, hot), Easing::Lerp(kStreakColorRed.y, kStreakColorHot.y, hot),
+                                Easing::Lerp(kStreakColorRed.z, kStreakColorHot.z, hot), 1.0f };
         particles->Emit(BossEffectParticles::kStreakGroupName, start, velocity, scale, { 0.0f, 0.0f, streakAngle }, life, color, &endScale);
     }
 

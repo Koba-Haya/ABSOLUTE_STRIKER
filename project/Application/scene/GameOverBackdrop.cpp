@@ -1,4 +1,5 @@
 #include "GameOverBackdrop.h"
+#include "Easing.h"
 
 #include "GameCamera.h"
 #include "Method.h"
@@ -44,8 +45,6 @@ float Smooth(float t) {
   t = std::clamp(t, 0.0f, 1.0f);
   return t * t * (3.0f - 2.0f * t);
 }
-
-float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 #ifdef USE_IMGUI
 // 調整窓の位置(左上の Title / Retry の窓と重ならないよう、その下)と、スライダーの範囲
@@ -110,13 +109,13 @@ void GameOverBackdrop::ApplyLook_(float ease) {
   // 雲: 濃さと光を、落下の最後の状態(ゲームの雲海と同じ)から、落ち着いた状態へ移す
   cloudLayer_ = baseCloud_;
   // 降下が進むほど薄くする(終点で endDensityScale_ 倍)。近い島の色を立たせる
-  cloudLayer_.density = Lerp(baseCloud_.density, settledDensity_, ease) * Lerp(1.0f, endDensityScale_, descent_);
-  cloudLayer_.sunIntensity = baseCloud_.sunIntensity * Lerp(1.0f, settledSunScale_, ease);
-  cloudLayer_.ambientIntensity = baseCloud_.ambientIntensity * Lerp(1.0f, settledAmbientScale_, ease);
+  cloudLayer_.density = Easing::Lerp(baseCloud_.density, settledDensity_, ease) * Easing::Lerp(1.0f, endDensityScale_, descent_);
+  cloudLayer_.sunIntensity = baseCloud_.sunIntensity * Easing::Lerp(1.0f, settledSunScale_, ease);
+  cloudLayer_.ambientIntensity = baseCloud_.ambientIntensity * Easing::Lerp(1.0f, settledAmbientScale_, ease);
   // 復活の飛び立ち: 雲が画面を満たす(濃さと光を、落下の最後 = ゲームの雲海の値へ戻す)
-  cloudLayer_.density = Lerp(cloudLayer_.density, baseCloud_.density, cloudFill_);
-  cloudLayer_.sunIntensity = Lerp(cloudLayer_.sunIntensity, baseCloud_.sunIntensity, cloudFill_);
-  cloudLayer_.ambientIntensity = Lerp(cloudLayer_.ambientIntensity, baseCloud_.ambientIntensity, cloudFill_);
+  cloudLayer_.density = Easing::Lerp(cloudLayer_.density, baseCloud_.density, cloudFill_);
+  cloudLayer_.sunIntensity = Easing::Lerp(cloudLayer_.sunIntensity, baseCloud_.sunIntensity, cloudFill_);
+  cloudLayer_.ambientIntensity = Easing::Lerp(cloudLayer_.ambientIntensity, baseCloud_.ambientIntensity, cloudFill_);
 
   // カメラ: 雲の層の中(下面から上面までの割合)に置き、層の浅い所から深い所へ沈めながら、真下を見下ろす向きから水平に近い向きへ戻す
   ApplyCamera_(ease, descent_);
@@ -125,15 +124,15 @@ void GameOverBackdrop::ApplyLook_(float ease) {
   skyVeil_->SetColor({skyVeilColor_[0], skyVeilColor_[1], skyVeilColor_[2], skyVeilAlpha_});
   // 満たしが進むと、色かぶりが白へ寄り、不透明度も上がる(雲の中が白く飛ぶ)
   const float tintAlpha = settledTintAlpha_ * ease * (1.0f - endTintRelief_ * descent_);
-  tint_->SetColor({Lerp(tintColor_[0], 1.0f, cloudFill_), Lerp(tintColor_[1], 1.0f, cloudFill_), Lerp(tintColor_[2], 1.0f, cloudFill_),
-                   Lerp(tintAlpha, GameOverCloudDefaults::kFillWhiteAlpha, cloudFill_)});
+  tint_->SetColor({Easing::Lerp(tintColor_[0], 1.0f, cloudFill_), Easing::Lerp(tintColor_[1], 1.0f, cloudFill_), Easing::Lerp(tintColor_[2], 1.0f, cloudFill_),
+                   Easing::Lerp(tintAlpha, GameOverCloudDefaults::kFillWhiteAlpha, cloudFill_)});
 }
 
 void GameOverBackdrop::ApplyCamera_(float ease, float descent) {
   // 遷移が晴れる間の姿勢: 層の浅い所から深い所へ沈み、真下を見る向きから水平に近い向きへ戻る(方位は +z)
-  const float layerRatio = Lerp(startCameraLayerRatio_, cameraLayerRatio_, ease);
+  const float layerRatio = Easing::Lerp(startCameraLayerRatio_, cameraLayerRatio_, ease);
   const float eyeY = baseCloud_.layerBottom + (baseCloud_.layerTop - baseCloud_.layerBottom) * layerRatio;
-  const float pitch = Lerp(startPitchDeg_, settledPitchDeg_, ease) * kDegToRad;
+  const float pitch = Easing::Lerp(startPitchDeg_, settledPitchDeg_, ease) * kDegToRad;
   Vector3 eye{0.0f, eyeY, 0.0f};
   Vector3 direction{0.0f, std::sin(pitch), std::cos(pitch)};
 
@@ -155,9 +154,9 @@ void GameOverBackdrop::ApplyCamera_(float ease, float descent) {
     const Vector3 endDirection = Normalize(Vector3{nest.x - endEye.x, nest.y - endEye.y, nest.z - endEye.z});
 
     // 位置と向きを、降下の進み(始まりと終わりがなめらか)で混ぜる。向きは混ぜたあとに正規化する(方位の差が小さいので十分)
-    eye = {Lerp(eye.x, endEye.x, descent), Lerp(eye.y, endEye.y, descent), Lerp(eye.z, endEye.z, descent)};
-    direction = Normalize(Vector3{Lerp(direction.x, endDirection.x, descent), Lerp(direction.y, endDirection.y, descent),
-                                  Lerp(direction.z, endDirection.z, descent)});
+    eye = {Easing::Lerp(eye.x, endEye.x, descent), Easing::Lerp(eye.y, endEye.y, descent), Easing::Lerp(eye.z, endEye.z, descent)};
+    direction = Normalize(Vector3{Easing::Lerp(direction.x, endDirection.x, descent), Easing::Lerp(direction.y, endDirection.y, descent),
+                                  Easing::Lerp(direction.z, endDirection.z, descent)});
   }
 
   cameraEye_ = eye;

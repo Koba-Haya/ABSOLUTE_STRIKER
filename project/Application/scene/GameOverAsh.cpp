@@ -1,5 +1,6 @@
 #define NOMINMAX // Windows の min / max マクロが std::min / std::max と衝突するのを防ぐ
 #include "GameOverAsh.h"
+#include "Easing.h"
 
 #include "Method.h"
 #include "ash/AshGatheringState.h"
@@ -18,8 +19,6 @@ float Smooth(float t) {
   t = std::clamp(t, 0.0f, 1.0f);
   return t * t * (3.0f - 2.0f * t);
 }
-
-float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 // 初期化の直後、粒の全消去をもう一度要求するフレーム数(前の演出の粒が、最初の数フレームに残らないための念押し)
 constexpr uint32_t kRepeatClearFrames = 2;
@@ -160,7 +159,7 @@ void GameOverAsh::Update(float deltaTime, float settledSeconds) {
 
   // 2. 灰の設定(調整 UI が書き換えた値を反映)。集まるにつれて、空気抵抗を、振動せずに収束する値へ寄せる
   ScaleDustSettings look = settings_.dust;
-  look.dragPerSecond = Lerp(settings_.dust.dragPerSecond, settings_.gatherDrag, gather);
+  look.dragPerSecond = Easing::Lerp(settings_.dust.dragPerSecond, settings_.gatherDrag, gather);
   dust_.SetSettings(look);
 
   // 3. 発生: カメラの前方の球から、続けて出す(近景から遠景まで)。灯りの間は量を減らす
@@ -189,8 +188,8 @@ void GameOverAsh::Update(float deltaTime, float settledSeconds) {
   // 核の中心: 巣から、外から指示された位置(蝶の胴体)へ。核の光は中心から lift だけ上に出るので、その分を引いておく
   const float follow = std::clamp(followBlend_, 0.0f, 1.0f);
   const Vector3 followCenter{followPosition_.x, followPosition_.y - settings_.core.lift, followPosition_.z};
-  const Vector3 coreCenter{Lerp(nestCenter_.x, followCenter.x, follow), Lerp(nestCenter_.y, followCenter.y, follow),
-                           Lerp(nestCenter_.z, followCenter.z, follow)};
+  const Vector3 coreCenter{Easing::Lerp(nestCenter_.x, followCenter.x, follow), Easing::Lerp(nestCenter_.y, followCenter.y, follow),
+                           Easing::Lerp(nestCenter_.z, followCenter.z, follow)};
   core_.SetState(coreCenter, intensity, glowing ? 1.0f : coreProgress);
   core_.Update(deltaTime);
 

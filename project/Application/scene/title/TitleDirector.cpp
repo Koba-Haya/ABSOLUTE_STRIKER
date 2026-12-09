@@ -1,4 +1,5 @@
 #include "TitleDirector.h"
+#include "Easing.h"
 #include <algorithm>
 #include <cmath>
 
@@ -84,7 +85,6 @@ Vector3 Plus(const Vector3 &a, const Vector3 &b) { return {a.x + b.x, a.y + b.y,
 Vector3 Minus(const Vector3 &a, const Vector3 &b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 Vector3 Times(const Vector3 &v, float s) { return {v.x * s, v.y * s, v.z * s}; }
 float Smooth01(float u) { return u * u * (3.0f - 2.0f * u); }
-float Clamp01(float v) { return (std::min)((std::max)(v, 0.0f), 1.0f); }
 
 // 位相(0〜1)。時間が大きくなっても精度が落ちないよう、double のまま周期で割った余りを取る
 float PhaseOf(double time, float periodSec) {
@@ -150,14 +150,14 @@ void FillStreaks(TitleState &state, const Vector3 &playerPos, float launchU, flo
     float alpha = Lerp1(kStreakMinAlpha, kStreakMaxAlpha, Hash01(id, 6)) * boost * gain;
 
     // 周期の端(出現・消滅)と、カメラに近すぎる所で消す
-    const float edgeZ = (std::min)(Smooth01(Clamp01(zInPeriod / kStreakEdgeFade)),
-                                   Smooth01(Clamp01((kStreakPeriodZ - zInPeriod) / kStreakEdgeFade)));
-    const float edgeX = (std::min)(Smooth01(Clamp01(xInPeriod / kStreakEdgeFadeX)),
-                                   Smooth01(Clamp01((kStreakPeriodX - xInPeriod) / kStreakEdgeFadeX)));
+    const float edgeZ = (std::min)(Smooth01(Easing::Saturate(zInPeriod / kStreakEdgeFade)),
+                                   Smooth01(Easing::Saturate((kStreakPeriodZ - zInPeriod) / kStreakEdgeFade)));
+    const float edgeX = (std::min)(Smooth01(Easing::Saturate(xInPeriod / kStreakEdgeFadeX)),
+                                   Smooth01(Easing::Saturate((kStreakPeriodX - xInPeriod) / kStreakEdgeFadeX)));
     const float edge = edgeZ * edgeX;
     const Vector3 toCamera = Minus(eye, pos);
     const float distance = Length(toCamera);
-    const float nearFade = Smooth01(Clamp01((distance - kStreakNearFadeStart) / (kStreakNearFadeEnd - kStreakNearFadeStart)));
+    const float nearFade = Smooth01(Easing::Saturate((distance - kStreakNearFadeStart) / (kStreakNearFadeEnd - kStreakNearFadeStart)));
     alpha *= edge * nearFade;
 
     // 筋の板は、長さ方向(Z)を保ったままカメラへ向ける(軸まわりのビルボード)
@@ -165,7 +165,7 @@ void FillStreaks(TitleState &state, const Vector3 &playerPos, float launchU, flo
     right = Length(right) > 1e-4f ? Normalize(right) : Vector3{1.0f, 0.0f, 0.0f};
     const Vector3 normal = Cross(right, flowAxis);
     state.streakWorld[i] = MakeBasisMatrix(Times(right, halfWidth), Times(flowAxis, halfLength), normal, pos);
-    state.streakAlpha[i] = Clamp01(alpha);
+    state.streakAlpha[i] = Easing::Saturate(alpha);
   }
 }
 
@@ -185,12 +185,12 @@ CameraShot EvaluateShot(int shot, const Vector3 &playerNow, const Vector3 &playe
   }
   case 1: {
     // ②後方追従: 自機の後ろから、少し近づきながら追う
-    const Vector3 offset = Lerp(Vector3{0.0f, 1.2f, -9.0f}, Vector3{0.0f, 0.8f, -6.0f}, e);
+    const Vector3 offset = Easing::Lerp(Vector3{0.0f, 1.2f, -9.0f}, Vector3{0.0f, 0.8f, -6.0f}, e);
     return {Plus(playerNow, offset), Plus(playerNow, Vector3{0.0f, 0.3f, 6.0f})};
   }
   case 2: {
     // ③横トラッキング: 自機の右横から並走
-    const Vector3 offset = Lerp(Vector3{9.0f, 0.6f, -2.0f}, Vector3{7.0f, 0.5f, 3.0f}, e);
+    const Vector3 offset = Easing::Lerp(Vector3{9.0f, 0.6f, -2.0f}, Vector3{7.0f, 0.5f, 3.0f}, e);
     return {Plus(playerNow, offset), playerNow};
   }
   default: {
@@ -207,7 +207,7 @@ CameraShot EvaluateShot(int shot, const Vector3 &playerNow, const Vector3 &playe
 
 TitleState TitleDirector::Evaluate(double time, float launchProgress) const {
   const bool launching = launchProgress >= 0.0f;
-  const float launchU = Clamp01(launchProgress);
+  const float launchU = Easing::Saturate(launchProgress);
   // 加速: 進行度の 2 乗で距離が伸びる(はじめはゆっくり、だんだん速くなる)
   const float launchBoost = launching ? launchU * launchU * kLaunchDistance : 0.0f;
 
@@ -244,7 +244,7 @@ TitleState TitleDirector::Evaluate(double time, float launchProgress) const {
   const float bank = -kBankGain * vx;                 // 進行方向側の翼を下げる(Z 回転は正で右翼が上がる)
   float roll = 0.0f;
   if (!launching && shot == kRollShotIndex) {
-    roll = kTwoPi * Smooth01(Clamp01((u - kRollStartRatio) / (kRollEndRatio - kRollStartRatio)));
+    roll = kTwoPi * Smooth01(Easing::Saturate((u - kRollStartRatio) / (kRollEndRatio - kRollStartRatio)));
   }
   // 行ベクトル規約なので左から順に適用: 機首軸(Z)まわりのロール → 機首上げ(X。負の回転で機首が上を向く) → 進行方向(Y)
   const Matrix4x4 rotation = Multiply(Multiply(MakeRotateZMatrix(bank + roll), MakeRotateXMatrix(-pitchUp)), MakeRotateYMatrix(heading));
@@ -261,7 +261,7 @@ TitleState TitleDirector::Evaluate(double time, float launchProgress) const {
     Vector3 follow = PlayerPosition(time, zOrigin);
     follow.z += launchBoost * kLaunchCameraFollow;
     follow.y += climb * kLaunchCameraClimbFollow;
-    cam = {Plus(follow, Lerp(kLaunchCameraOffsetStart, kLaunchCameraOffsetEnd, e)), playerPos};
+    cam = {Plus(follow, Easing::Lerp(kLaunchCameraOffsetStart, kLaunchCameraOffsetEnd, e)), playerPos};
     state.fovY += kLaunchFovGain * e;
   } else {
     cam = EvaluateShot(shot, playerPos, PlayerPosition(shotStartTime, zOrigin), u);
@@ -278,7 +278,7 @@ TitleState TitleDirector::Evaluate(double time, float launchProgress) const {
   const float fovScale = std::tan(state.fovY * 0.5f) / std::tan(kBaseFovY * 0.5f);
   const float overlayScale = kOverlayDistance / kOverlayReferenceDistance * fovScale;
   // スタート演出の序盤: ロゴは上へ、PRESS START は下へ画面の外までスライドして消える
-  const float slide = launching ? Smooth01(Clamp01(launchU / kLaunchSlideRatio)) : 0.0f;
+  const float slide = launching ? Smooth01(Easing::Saturate(launchU / kLaunchSlideRatio)) : 0.0f;
   const float logoOffsetY = kLogoOffsetY + kLogoSlideOut * slide;
   const float startOffsetY = kStartOffsetY - kStartSlideOut * slide;
   const Vector3 overlayCenter = Plus(state.cameraEye, Times(forward, kOverlayDistance));

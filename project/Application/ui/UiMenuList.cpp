@@ -1,4 +1,5 @@
 #include "UiMenuList.h"
+#include "Easing.h"
 #include "UiColor.h"
 #include "BitmapFont.h"
 #include <algorithm>
@@ -34,12 +35,6 @@ const Vector4 kSelectedTextColor{1.00f, 1.00f, 1.00f, 1.00f};
 const Vector4 kNormalTextColor{0.66f, 0.76f, 0.86f, 1.00f};
 const Vector4 kLockedTextColor{0.45f, 0.52f, 0.60f, 1.00f};
 const Vector4 kMarkerColor{0.62f, 0.86f, 1.00f, 1.00f};
-
-/// 色のアルファに倍率を掛けた色を返す
-/// 2 色を t(0 から 1)で混ぜる
-Vector4 Lerp(const Vector4 &a, const Vector4 &b, float t) {
-  return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
-}
 
 /// 2 つの時刻の差(秒)
 float SecondsBetween(std::chrono::steady_clock::time_point from, std::chrono::steady_clock::time_point to) {
@@ -209,7 +204,7 @@ void UiMenuList::Draw(const Vector2 &origin, float width, float alpha) {
     // 選択中の帯: 点滅する。ロック中の項目は青くせず灰色にし、拒んだ直後は赤く光らせる
     if (selected) {
       Vector4 bar = UiColor::WithAlphaScale(item.locked ? kBarLockedColor : kBarColor, GetBlinkRatio_());
-      bar = Lerp(bar, kRejectColor, GetRejectFlash_());
+      bar = Easing::Lerp(bar, kRejectColor, GetRejectFlash_());
       rects_.Fill(UiRect{origin.x, rowTop, width, rowHeight}, UiColor::WithAlphaScale(bar, alpha));
     }
 
