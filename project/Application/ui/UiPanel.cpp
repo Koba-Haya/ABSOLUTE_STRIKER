@@ -1,4 +1,5 @@
 #include "UiPanel.h"
+#include "UiColor.h"
 #include "BitmapFont.h"
 #include <algorithm>
 #include <iterator>
@@ -42,10 +43,6 @@ constexpr float kMinLineThickness = 1.0f;
 /// 線の太さに倍率を掛け、下限で止める
 float ScaledThickness(float thickness, float scale) { return (std::max)(thickness * scale, kMinLineThickness); }
 
-/// 色のアルファに倍率を掛けた色を返す
-Vector4 WithAlphaScale(const Vector4 &color, float scale) {
-  return {color.x, color.y, color.z, color.w * scale};
-}
 } // namespace
 
 UiPanel::UiPanel() = default;
@@ -117,7 +114,7 @@ void UiPanel::DrawFrame_(float openness) {
   const float fade = openness * opacityScale_; // 開き始めは薄く、開くほど濃く。全体の倍率も掛ける
   const float borderThickness = ScaledThickness(kBorderThickness, scale_);
 
-  rects_.Fill(UiRect{position_.x, top, size_.x, height}, WithAlphaScale(kBackgroundColor, fade));
+  rects_.Fill(UiRect{position_.x, top, size_.x, height}, UiColor::WithAlphaScale(kBackgroundColor, fade));
 
   // 枠: 上、下、左、右の 4 本を 1 回の描画命令で
   const UiRect border[] = {
@@ -126,7 +123,7 @@ void UiPanel::DrawFrame_(float openness) {
       {position_.x, top, borderThickness, height},
       {position_.x + size_.x - borderThickness, top, borderThickness, height},
   };
-  rects_.Fill(border, std::size(border), WithAlphaScale(kBorderColor, fade));
+  rects_.Fill(border, std::size(border), UiColor::WithAlphaScale(kBorderColor, fade));
 }
 
 void UiPanel::DrawDecoration_(float contentAlpha) {
@@ -140,10 +137,10 @@ void UiPanel::DrawDecoration_(float contentAlpha) {
   // タイトルバーと、その下の明るい線
   const UiRect titleBar{position_.x + borderThickness, position_.y + borderThickness,
                         size_.x - borderThickness * 2.0f, titleBarHeight - borderThickness};
-  rects_.Fill(titleBar, WithAlphaScale(kTitleBarColor, contentAlpha));
+  rects_.Fill(titleBar, UiColor::WithAlphaScale(kTitleBarColor, contentAlpha));
   const UiRect accent{position_.x + borderThickness, position_.y + titleBarHeight,
                       size_.x - borderThickness * 2.0f, accentThickness};
-  rects_.Fill(accent, WithAlphaScale(kAccentColor, contentAlpha));
+  rects_.Fill(accent, UiColor::WithAlphaScale(kAccentColor, contentAlpha));
 
   // 四隅の飾り(L 字を 8 本の長方形で。1 回の描画命令)
   const float right = position_.x + size_.x;
@@ -158,7 +155,7 @@ void UiPanel::DrawDecoration_(float contentAlpha) {
       {right - cornerLength, bottom - cornerThickness, cornerLength, cornerThickness},
       {right - cornerThickness, bottom - cornerLength, cornerThickness, cornerLength},
   };
-  rects_.Fill(corners, std::size(corners), WithAlphaScale(kAccentColor, contentAlpha));
+  rects_.Fill(corners, std::size(corners), UiColor::WithAlphaScale(kAccentColor, contentAlpha));
 
   // タイトル文字(タイトルバーの縦の中央に置く)
   if (font_ && !title_.empty()) {
@@ -166,6 +163,6 @@ void UiPanel::DrawDecoration_(float contentAlpha) {
     const float textHeight = font_->GetLineHeight(titleFontSize);
     const Vector2 textPos{position_.x + kTitlePaddingX * scale_,
                           position_.y + (titleBarHeight - textHeight) * kHalf};
-    font_->Draw(title_, textPos, titleFontSize, WithAlphaScale(kTitleTextColor, contentAlpha));
+    font_->Draw(title_, textPos, titleFontSize, UiColor::WithAlphaScale(kTitleTextColor, contentAlpha));
   }
 }

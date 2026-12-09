@@ -1,4 +1,5 @@
 #include "UiPipBar.h"
+#include "UiColor.h"
 
 #include <algorithm>
 #include <vector>
@@ -47,8 +48,8 @@ void UiPipBar::Draw(const Vector2 &topLeft, int count, float baseValue, float ga
       gains.push_back({x + inset + innerWidth * baseFrac, y + inset, innerWidth * (gainFrac - baseFrac), innerHeight});
     }
   }
-  rects_.Fill(backs.data(), backs.size(), HudStyle::WithAlphaScale(HudStyle::kBackColor, style.alpha));
-  rects_.Fill(lines.data(), lines.size(), HudStyle::WithAlphaScale(HudStyle::kBorderColor, style.alpha));
-  if (!bases.empty()) rects_.Fill(bases.data(), bases.size(), HudStyle::WithAlphaScale(style.baseColor, style.alpha));
-  if (!gains.empty()) rects_.Fill(gains.data(), gains.size(), HudStyle::WithAlphaScale(style.gainColor, style.alpha * style.gainBlink));
+  rects_.Fill(backs.data(), backs.size(), UiColor::WithAlphaScale(HudStyle::kBackColor, style.alpha));
+  rects_.Fill(lines.data(), lines.size(), UiColor::WithAlphaScale(HudStyle::kBorderColor, style.alpha));
+  if (!bases.empty()) rects_.Fill(bases.data(), bases.size(), UiColor::WithAlphaScale(style.baseColor, style.alpha));
+  if (!gains.empty()) rects_.Fill(gains.data(), gains.size(), UiColor::WithAlphaScale(style.gainColor, style.alpha * style.gainBlink));
 }

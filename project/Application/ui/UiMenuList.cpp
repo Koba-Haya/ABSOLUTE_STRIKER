@@ -1,4 +1,5 @@
 #include "UiMenuList.h"
+#include "UiColor.h"
 #include "BitmapFont.h"
 #include <algorithm>
 #include <cmath>
@@ -35,8 +36,6 @@ const Vector4 kLockedTextColor{0.45f, 0.52f, 0.60f, 1.00f};
 const Vector4 kMarkerColor{0.62f, 0.86f, 1.00f, 1.00f};
 
 /// 色のアルファに倍率を掛けた色を返す
-Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
-
 /// 2 色を t(0 から 1)で混ぜる
 Vector4 Lerp(const Vector4 &a, const Vector4 &b, float t) {
   return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
@@ -209,28 +208,28 @@ void UiMenuList::Draw(const Vector2 &origin, float width, float alpha) {
 
     // 選択中の帯: 点滅する。ロック中の項目は青くせず灰色にし、拒んだ直後は赤く光らせる
     if (selected) {
-      Vector4 bar = WithAlphaScale(item.locked ? kBarLockedColor : kBarColor, GetBlinkRatio_());
+      Vector4 bar = UiColor::WithAlphaScale(item.locked ? kBarLockedColor : kBarColor, GetBlinkRatio_());
       bar = Lerp(bar, kRejectColor, GetRejectFlash_());
-      rects_.Fill(UiRect{origin.x, rowTop, width, rowHeight}, WithAlphaScale(bar, alpha));
+      rects_.Fill(UiRect{origin.x, rowTop, width, rowHeight}, UiColor::WithAlphaScale(bar, alpha));
     }
 
     // 選択印と項目の文字
     const Vector4 &textColor = item.locked ? kLockedTextColor : (selected ? kSelectedTextColor : kNormalTextColor);
     if (selected) {
-      font_->Draw(kSelectMarker, {origin.x + textPaddingX, textY}, fontSize, WithAlphaScale(kMarkerColor, alpha));
+      font_->Draw(kSelectMarker, {origin.x + textPaddingX, textY}, fontSize, UiColor::WithAlphaScale(kMarkerColor, alpha));
     }
     font_->Draw(item.label, {origin.x + textPaddingX + markerWidth, textY}, fontSize,
-                WithAlphaScale(textColor, alpha));
+                UiColor::WithAlphaScale(textColor, alpha));
 
     // ロック表示: 右端に「鍵 ロック中」
     if (item.locked) {
       const float rightEdge = origin.x + width - rightPaddingX;
       const float labelWidth = font_->Measure(kLockedLabel, fontSize).x;
       const float iconWidth = font_->Measure(kLockIcon, fontSize).x;
-      font_->Draw(kLockedLabel, {rightEdge, textY}, fontSize, WithAlphaScale(kLockedTextColor, alpha),
+      font_->Draw(kLockedLabel, {rightEdge, textY}, fontSize, UiColor::WithAlphaScale(kLockedTextColor, alpha),
                   BitmapFont::Align::Right);
       font_->Draw(kLockIcon, {rightEdge - labelWidth - lockIconGap - iconWidth, textY}, fontSize,
-                  WithAlphaScale(kLockedTextColor, alpha));
+                  UiColor::WithAlphaScale(kLockedTextColor, alpha));
     }
   }
 }

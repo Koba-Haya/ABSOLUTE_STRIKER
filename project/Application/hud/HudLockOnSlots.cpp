@@ -1,4 +1,5 @@
 #include "HudLockOnSlots.h"
+#include "../ui/UiColor.h"
 #include "../ScreenSize.h"
 #include "BitmapFont.h"
 #include "HudStyle.h"
@@ -42,10 +43,10 @@ void HudLockOnSlots::Draw(int lockedCount, int maxCount, float alpha) {
   const float backingTop = labelY - HudStyle::kBackingPadding;
   rects_.Fill(UiRect{left - HudStyle::kBackingPadding, backingTop, contentWidth + HudStyle::kBackingPadding * 2.0f,
                      slotTop + kSlotHeight + HudStyle::kBackingPadding - backingTop},
-              HudStyle::WithAlphaScale(HudStyle::kBackingColor, alpha));
+              UiColor::WithAlphaScale(HudStyle::kBackingColor, alpha));
 
   // 4. 見出し
-  font_->Draw(kLabelText, {left, labelY}, HudStyle::kLabelFontSize, HudStyle::WithAlphaScale(HudStyle::kLabelColor, alpha));
+  font_->Draw(kLabelText, {left, labelY}, HudStyle::kLabelFontSize, UiColor::WithAlphaScale(HudStyle::kLabelColor, alpha));
 
   // 5. 枠の並び。背景、枠線、埋まった枠の中身を、それぞれ 1 回の描画にまとめる
   const Vector4 &activeColor = isFull ? HudStyle::kWarnColor : HudStyle::kAccentColor;
@@ -67,7 +68,7 @@ void HudLockOnSlots::Draw(int lockedCount, int maxCount, float alpha) {
                        kSlotHeight - HudStyle::kFillInset * 2.0f});
     }
   }
-  rects_.Fill(backs.data(), backs.size(), HudStyle::WithAlphaScale(HudStyle::kBackColor, alpha));
-  rects_.Fill(lines.data(), lines.size(), HudStyle::WithAlphaScale(lineColor, alpha));
-  if (!fills.empty()) rects_.Fill(fills.data(), fills.size(), HudStyle::WithAlphaScale(activeColor, alpha));
+  rects_.Fill(backs.data(), backs.size(), UiColor::WithAlphaScale(HudStyle::kBackColor, alpha));
+  rects_.Fill(lines.data(), lines.size(), UiColor::WithAlphaScale(lineColor, alpha));
+  if (!fills.empty()) rects_.Fill(fills.data(), fills.size(), UiColor::WithAlphaScale(activeColor, alpha));
 }

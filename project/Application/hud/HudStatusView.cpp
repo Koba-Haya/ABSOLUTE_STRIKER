@@ -1,4 +1,5 @@
 #include "HudStatusView.h"
+#include "../ui/UiColor.h"
 #include "../ScreenSize.h"
 #include "HudStyle.h"
 #include <cstdio>
@@ -52,7 +53,6 @@ const Vector4 kHpColorLow{1.00f, 0.70f, 0.20f, 0.95f};         // 自機の HP �
 constexpr float kHpLowRatio = 0.3f;                            // この割合以下を「少ない」とする(最大 HP がいくつでも割合で判断する)
 
 /// 色のアルファに倍率を掛けた色を返す
-Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
 } // namespace
 
 const char *HudStatusView::GetObjectiveText_(HudObjective objective) {
@@ -126,7 +126,7 @@ void HudStatusView::DrawObjective_() {
   const float alpha = objectivePanel_.GetContentAlpha();
   if (alpha <= 0.0f) return;
   font_.Draw(GetObjectiveText_(status_.objective), objectivePanel_.GetBodyOrigin(), kObjectiveFontSize,
-             WithAlphaScale(kObjectiveColor, alpha));
+             UiColor::WithAlphaScale(kObjectiveColor, alpha));
 }
 
 void HudStatusView::DrawGauge_() {
@@ -156,10 +156,10 @@ void HudStatusView::DrawScore_() {
 
   // 1 行目: スコア(0 埋めの固定桁)
   std::snprintf(text, sizeof(text), kScoreFormat, kScoreDigits, status_.score);
-  font_.Draw(text, origin, kScoreFontSize, WithAlphaScale(kScoreColor, alpha));
+  font_.Draw(text, origin, kScoreFontSize, UiColor::WithAlphaScale(kScoreColor, alpha));
 
   // 2 行目: 撃破数
   std::snprintf(text, sizeof(text), kKillsFormat, status_.kills);
   font_.Draw(text, {origin.x, origin.y + font_.GetLineHeight(kScoreFontSize) + kScoreLineGap}, kKillsFontSize,
-             WithAlphaScale(kKillsColor, alpha));
+             UiColor::WithAlphaScale(kKillsColor, alpha));
 }

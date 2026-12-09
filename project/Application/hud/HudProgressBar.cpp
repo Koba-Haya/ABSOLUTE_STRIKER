@@ -1,4 +1,5 @@
 #include "HudProgressBar.h"
+#include "../ui/UiColor.h"
 #include "BitmapFont.h"
 #include "HudStyle.h"
 #include <algorithm>
@@ -36,7 +37,6 @@ int ToPercent(float ratio) {
 }
 
 /// 色のアルファに倍率を掛けた色を返す
-Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
 } // namespace
 
 void HudProgressBar::Initialize(BitmapFont *font) {
@@ -59,30 +59,30 @@ void HudProgressBar::Draw(float ratioValue, float alpha, const char *label, cons
   const float backingTop = labelY - kBackingPadding;
   rects_.Fill(UiRect{position_.x - kBackingPadding, backingTop, size_.x + kBackingPadding * 2.0f,
                      position_.y + size_.y + kBackingPadding - backingTop},
-              WithAlphaScale(kBackingColor, alpha));
+              UiColor::WithAlphaScale(kBackingColor, alpha));
 
   // 2. 文字: バーの上に、左へ見出し、右へパーセント
-  font_->Draw(label, {position_.x, labelY}, kLabelFontSize, WithAlphaScale(kLabelColor, alpha));
+  font_->Draw(label, {position_.x, labelY}, kLabelFontSize, UiColor::WithAlphaScale(kLabelColor, alpha));
   char percent[kPercentBufferSize];
   std::snprintf(percent, sizeof(percent), kPercentFormat, ToPercent(ratio));
-  font_->Draw(percent, {position_.x + size_.x, labelY}, kLabelFontSize, WithAlphaScale(kLabelColor, alpha),
+  font_->Draw(percent, {position_.x + size_.x, labelY}, kLabelFontSize, UiColor::WithAlphaScale(kLabelColor, alpha),
               BitmapFont::Align::Right);
 
   // 3. バーの背景と、枠(上下左右の 4 本の線。同じ色なので 1 回の描画にまとまる)
-  rects_.Fill(UiRect{position_.x, position_.y, size_.x, size_.y}, WithAlphaScale(kBackColor, alpha));
+  rects_.Fill(UiRect{position_.x, position_.y, size_.x, size_.y}, UiColor::WithAlphaScale(kBackColor, alpha));
   const UiRect border[] = {
       {position_.x, position_.y, size_.x, kBorderThickness},                                  // 上
       {position_.x, position_.y + size_.y - kBorderThickness, size_.x, kBorderThickness},     // 下
       {position_.x, position_.y, kBorderThickness, size_.y},                                  // 左
       {position_.x + size_.x - kBorderThickness, position_.y, kBorderThickness, size_.y},     // 右
   };
-  rects_.Fill(border, sizeof(border) / sizeof(border[0]), WithAlphaScale(kBorderColor, alpha));
+  rects_.Fill(border, sizeof(border) / sizeof(border[0]), UiColor::WithAlphaScale(kBorderColor, alpha));
 
   // 4. 中身(進行度に応じた長さ。枠の内側に収める)
   const float innerWidth = size_.x - kFillInset * 2.0f;
   const float innerHeight = size_.y - kFillInset * 2.0f;
   if (ratio > 0.0f && innerWidth > 0.0f && innerHeight > 0.0f) {
     rects_.Fill(UiRect{position_.x + kFillInset, position_.y + kFillInset, innerWidth * ratio, innerHeight},
-                WithAlphaScale(fillColor, alpha));
+                UiColor::WithAlphaScale(fillColor, alpha));
   }
 }

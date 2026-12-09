@@ -1,4 +1,5 @@
 #include "UpgradeToast.h"
+#include "../ui/UiColor.h"
 
 #include <algorithm>
 
@@ -30,8 +31,6 @@ const Vector4 kTextColor{1.00f, 0.92f, 0.62f, 1.00f}; // 文字(金色)
 const Vector4 kPlateColor{0.05f, 0.10f, 0.18f, 0.55f}; // 板(半透明の濃い青)
 
 float Saturate(float v) { return std::clamp(v, 0.0f, 1.0f); }
-
-Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
 
 // 知らせの全寿命(現れる + 留まる + 薄れる)
 constexpr float kLifeSeconds = kFadeInSeconds + kHoldSeconds + kFadeOutSeconds;
@@ -82,7 +81,7 @@ void UpgradeToast::Draw() {
     const float textWidth = font_.Measure(toast.text, kFontSize).x;
     rects_.Fill(UiRect{centerX - textWidth * kHalf - kPlatePaddingX, y - kPlatePaddingY, textWidth + kPlatePaddingX * 2.0f,
                        lineHeight + kPlatePaddingY * 2.0f},
-                WithAlphaScale(kPlateColor, alpha));
-    font_.Draw(toast.text, {centerX, y}, kFontSize, WithAlphaScale(kTextColor, alpha), BitmapFont::Align::Center);
+                UiColor::WithAlphaScale(kPlateColor, alpha));
+    font_.Draw(toast.text, {centerX, y}, kFontSize, UiColor::WithAlphaScale(kTextColor, alpha), BitmapFont::Align::Center);
   }
 }

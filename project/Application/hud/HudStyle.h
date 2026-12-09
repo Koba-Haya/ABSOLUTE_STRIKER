@@ -22,7 +22,4 @@ inline constexpr Vector4 kBackColor{0.02f, 0.06f, 0.12f, 0.60f};    // バーの
 inline constexpr Vector4 kBorderColor{0.62f, 0.86f, 1.00f, 0.70f};  // 枠
 inline constexpr Vector4 kAccentColor{0.62f, 0.86f, 1.00f, 0.95f};  // 通常の中身(明るい青)
 inline constexpr Vector4 kWarnColor{1.00f, 0.70f, 0.20f, 0.95f};    // 注意の色(橙。HP が少ない、ロックオンが上限、など)
-
-/// 色のアルファに倍率を掛けた色を返す
-inline Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
 } // namespace HudStyle

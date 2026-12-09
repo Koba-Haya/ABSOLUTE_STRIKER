@@ -1,4 +1,5 @@
 #include "InheritancePicker.h"
+#include "UiColor.h"
 
 #include <algorithm>
 #include <cmath>
@@ -75,8 +76,6 @@ const Vector4 kGoldColor{1.00f, 0.84f, 0.30f, 1.00f};
 const Vector4 kGainColor{1.00f, 0.95f, 0.65f, 1.00f}; // これから増える分(明るい金。継承済みの色と見分ける)
 const Vector4 kWarnColor{1.00f, 0.45f, 0.40f, 1.00f};
 const Vector4 kRowHighlightColor{1.00f, 1.00f, 1.00f, 1.00f};
-
-Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
 
 } // namespace
 
@@ -354,8 +353,8 @@ void InheritancePicker::DrawList_(float alpha) {
   const float headerTextY = origin.y + (rowHeight - font_.GetLineHeight(kHeaderFontSize)) * kHalf;
 
   // 列の見出し
-  font_.Draw(kStageHeader, {origin.x + kStageColumnX, headerTextY}, kHeaderFontSize, WithAlphaScale(kInfoLabelColor, alpha));
-  font_.Draw(kPickHeader, {origin.x + kPickColumnX, headerTextY}, kHeaderFontSize, WithAlphaScale(kInfoLabelColor, alpha));
+  font_.Draw(kStageHeader, {origin.x + kStageColumnX, headerTextY}, kHeaderFontSize, UiColor::WithAlphaScale(kInfoLabelColor, alpha));
+  font_.Draw(kPickHeader, {origin.x + kPickColumnX, headerTextY}, kHeaderFontSize, UiColor::WithAlphaScale(kInfoLabelColor, alpha));
 
   // 枠の並びの見た目(強化の段階と、取った数で、枠の幅だけ変える)
   UiPipBar::Style stageStyle;
@@ -379,15 +378,15 @@ void InheritancePicker::DrawList_(float alpha) {
     // 選択中の行: 背景を点滅させ、左端に印を付ける
     if (isCursor) {
       const float highlight = kRowHighlightBase + kRowHighlightRange * blink;
-      rects_.Fill(UiRect{origin.x, rowTop + kRowInset, body.x, rowHeight - kRowInset * 2.0f}, WithAlphaScale(kRowHighlightColor, highlight * alpha));
-      rects_.Fill(UiRect{origin.x, rowTop + kRowInset, kCursorBarWidth, rowHeight - kRowInset * 2.0f}, WithAlphaScale(kGoldColor, alpha));
+      rects_.Fill(UiRect{origin.x, rowTop + kRowInset, body.x, rowHeight - kRowInset * 2.0f}, UiColor::WithAlphaScale(kRowHighlightColor, highlight * alpha));
+      rects_.Fill(UiRect{origin.x, rowTop + kRowInset, kCursorBarWidth, rowHeight - kRowInset * 2.0f}, UiColor::WithAlphaScale(kGoldColor, alpha));
     }
 
     // 強化の色の印と、名前
     const float swatchY = rowTop + (rowHeight - kSwatchSize) * kHalf;
-    rects_.Fill(UiRect{origin.x + kRowPadX, swatchY, kSwatchSize, kSwatchSize}, WithAlphaScale(candidate.color, alpha));
+    rects_.Fill(UiRect{origin.x + kRowPadX, swatchY, kSwatchSize, kSwatchSize}, UiColor::WithAlphaScale(candidate.color, alpha));
     const float textY = rowTop + (rowHeight - font_.GetLineHeight(fontSize)) * kHalf;
-    font_.Draw(candidate.name, {origin.x + kRowPadX + kSwatchSize + kSwatchGap, textY}, fontSize, WithAlphaScale(kInfoColor, alpha));
+    font_.Draw(candidate.name, {origin.x + kRowPadX + kSwatchSize + kSwatchGap, textY}, fontSize, UiColor::WithAlphaScale(kInfoColor, alpha));
 
     // 強化の段階: 継承済みの分(強化の色)と、選んだ分で増える分(点滅)。上限は枠の数
     const float pipY = rowTop + (rowHeight - kPipHeight) * kHalf;
@@ -399,7 +398,7 @@ void InheritancePicker::DrawList_(float alpha) {
     const float pickWidth = UiPipBar::GetWidth(candidate.earned, pickStyle);
     pips_.Draw({origin.x + kPickColumnX, pipY}, candidate.earned, static_cast<float>(candidate.picked), 0.0f, pickStyle);
     if (isCursor) {
-      const Vector4 arrowColor = WithAlphaScale(kGoldColor, alpha);
+      const Vector4 arrowColor = UiColor::WithAlphaScale(kGoldColor, alpha);
       const float arrowWidth = font_.Measure(kArrowLeft, fontSize).x;
       font_.Draw(kArrowLeft, {origin.x + kPickColumnX - kArrowGap - arrowWidth, textY}, fontSize, arrowColor);
       font_.Draw(kArrowRight, {origin.x + kPickColumnX + pickWidth + kArrowGap, textY}, fontSize, arrowColor);
@@ -412,11 +411,11 @@ void InheritancePicker::DrawList_(float alpha) {
   const bool confirmCursor = cursor_ == static_cast<int>(confirmIndex);
   if (confirmCursor) {
     const float highlight = kRowHighlightBase + kRowHighlightRange * blink;
-    rects_.Fill(UiRect{origin.x, confirmTop + kRowInset, body.x, rowHeight - kRowInset * 2.0f}, WithAlphaScale(kRowHighlightColor, highlight * alpha));
+    rects_.Fill(UiRect{origin.x, confirmTop + kRowInset, body.x, rowHeight - kRowInset * 2.0f}, UiColor::WithAlphaScale(kRowHighlightColor, highlight * alpha));
   }
   const char *confirmLabel = UsedSlots_() > 0 ? kConfirmLabel : kConfirmNoneLabel;
   const float confirmTextY = confirmTop + (rowHeight - font_.GetLineHeight(fontSize)) * kHalf;
-  font_.Draw(confirmLabel, {origin.x + body.x * kHalf, confirmTextY}, fontSize, WithAlphaScale(confirmCursor ? kGoldColor : kInfoColor, alpha),
+  font_.Draw(confirmLabel, {origin.x + body.x * kHalf, confirmTextY}, fontSize, UiColor::WithAlphaScale(confirmCursor ? kGoldColor : kInfoColor, alpha),
              BitmapFont::Align::Center);
 }
 
@@ -430,11 +429,11 @@ void InheritancePicker::DrawInfo_(float alpha) {
 
   // ランク
   std::snprintf(text, sizeof(text), "ランク  %s", RankToString(rank_));
-  font_.Draw(text, {centerX, y}, kRankFontSize, WithAlphaScale(RankColor(rank_), alpha), BitmapFont::Align::Center);
+  font_.Draw(text, {centerX, y}, kRankFontSize, UiColor::WithAlphaScale(RankColor(rank_), alpha), BitmapFont::Align::Center);
   y += font_.GetLineHeight(kRankFontSize) + kInfoLineGap;
 
   // 継承の枠: 枠の並び(使った分が埋まる)。数字は出さない
-  font_.Draw(kSlotsCaption, {centerX, y}, kInfoFontSize, WithAlphaScale(kInfoLabelColor, alpha), BitmapFont::Align::Center);
+  font_.Draw(kSlotsCaption, {centerX, y}, kInfoFontSize, UiColor::WithAlphaScale(kInfoLabelColor, alpha), BitmapFont::Align::Center);
   y += lineStep;
   UiPipBar::Style slotStyle;
   slotStyle.pipSize = {kSlotPipWidth, kPipHeight};
@@ -447,22 +446,22 @@ void InheritancePicker::DrawInfo_(float alpha) {
 
   // 強化の倍率(レアリティ)
   std::snprintf(text, sizeof(text), "強化の倍率  x%.1f", rarity_);
-  font_.Draw(text, {centerX, y}, kInfoFontSize, WithAlphaScale(rarity_ > 1.0f ? kGoldColor : kInfoLabelColor, alpha), BitmapFont::Align::Center);
+  font_.Draw(text, {centerX, y}, kInfoFontSize, UiColor::WithAlphaScale(rarity_ > 1.0f ? kGoldColor : kInfoLabelColor, alpha), BitmapFont::Align::Center);
   y += lineStep;
 
   // 世代(0 世代が、第 1 世代。確定すると、次の世代へ進む)
   const int generation = inheritance_->GetGeneration();
   std::snprintf(text, sizeof(text), "第 %d 世代 -> 第 %d 世代", generation + 1, generation + 2);
-  font_.Draw(text, {centerX, y}, kInfoFontSize, WithAlphaScale(kInfoLabelColor, alpha), BitmapFont::Align::Center);
+  font_.Draw(text, {centerX, y}, kInfoFontSize, UiColor::WithAlphaScale(kInfoLabelColor, alpha), BitmapFont::Align::Center);
   y += lineStep;
 
   // 知らせ: 枠がいっぱいのとき(短い間)、確定したあと
   if (done_) {
-    font_.Draw(kDoneMessage, {centerX, y}, kInfoFontSize, WithAlphaScale(kGoldColor, alpha), BitmapFont::Align::Center);
+    font_.Draw(kDoneMessage, {centerX, y}, kInfoFontSize, UiColor::WithAlphaScale(kGoldColor, alpha), BitmapFont::Align::Center);
   } else if (hasMessage_) {
     const float elapsed = std::chrono::duration<float>(std::chrono::steady_clock::now() - messageTime_).count();
     if (elapsed < kMessageSeconds) {
-      font_.Draw(kFullMessage, {centerX, y}, kInfoFontSize, WithAlphaScale(kWarnColor, alpha), BitmapFont::Align::Center);
+      font_.Draw(kFullMessage, {centerX, y}, kInfoFontSize, UiColor::WithAlphaScale(kWarnColor, alpha), BitmapFont::Align::Center);
     }
   }
 }

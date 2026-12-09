@@ -1,4 +1,5 @@
 #include "ResultTally.h"
+#include "UiColor.h"
 #include "../ScreenSize.h"
 #include "../result/RatingCatalog.h"
 #include <algorithm>
@@ -79,8 +80,6 @@ float EaseOutCubic(float t) {
   const float inv = 1.0f - Saturate(t);
   return 1.0f - inv * inv * inv;
 }
-
-Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
 
 // 整数を、3 桁ごとに区切った文字にする(5100 -> "5,100")
 std::string FormatWithCommas(int value) {
@@ -237,16 +236,16 @@ void ResultTally::DrawRows_(float alpha) {
     // 項目名(左)、数字の説明(中)、点数(右)。文字の高さが違うので、行の中央にそろえて置く
     const float labelLineHeight = font_.GetLineHeight(labelFontSize);
     const float detailY = y + (labelLineHeight - font_.GetLineHeight(detailFontSize)) * kHalf;
-    font_.Draw(row.label, {origin.x, y}, labelFontSize, WithAlphaScale(kLabelColor, rowAlpha));
-    font_.Draw(row.detail, {origin.x + kDetailX, detailY}, detailFontSize, WithAlphaScale(kDetailColor, rowAlpha));
+    font_.Draw(row.label, {origin.x, y}, labelFontSize, UiColor::WithAlphaScale(kLabelColor, rowAlpha));
+    font_.Draw(row.detail, {origin.x + kDetailX, detailY}, detailFontSize, UiColor::WithAlphaScale(kDetailColor, rowAlpha));
     char points[kTextBufferSize];
     std::snprintf(points, sizeof(points), "+%.1f / %.0f", row.entry->points * count, row.maxPoints);
-    font_.Draw(points, {origin.x + body.x, y}, pointsFontSize, WithAlphaScale(kPointsColor, rowAlpha), BitmapFont::Align::Right);
+    font_.Draw(points, {origin.x + body.x, y}, pointsFontSize, UiColor::WithAlphaScale(kPointsColor, rowAlpha), BitmapFont::Align::Right);
 
     // 割合の棒: 文字の行の、すぐ下。背景の上に、割合まで水色が伸びる(文字には重ならない)
     const float barY = y + labelLineHeight + kBarGap;
-    rects_.Fill(UiRect{origin.x, barY, body.x, kBarHeight}, WithAlphaScale(kBarBackColor, rowAlpha));
-    rects_.Fill(UiRect{origin.x, barY, body.x * row.entry->ratio * count, kBarHeight}, WithAlphaScale(kBarFillColor, rowAlpha));
+    rects_.Fill(UiRect{origin.x, barY, body.x, kBarHeight}, UiColor::WithAlphaScale(kBarBackColor, rowAlpha));
+    rects_.Fill(UiRect{origin.x, barY, body.x * row.entry->ratio * count, kBarHeight}, UiColor::WithAlphaScale(kBarFillColor, rowAlpha));
   }
 }
 
@@ -260,7 +259,7 @@ void ResultTally::DrawRank_(float alpha) {
     const float count = EaseOutCubic((time_ - totalStart_) / kTotalCountSeconds);
     char total[kTextBufferSize];
     std::snprintf(total, sizeof(total), "%s %.1f / %.0f", kTotalLabel, result_.totalPoints * count, totalMaxPoints_);
-    font_.Draw(total, {centerX, origin.y}, kTotalFontSize, WithAlphaScale(kTotalColor, alpha), BitmapFont::Align::Center);
+    font_.Draw(total, {centerX, origin.y}, kTotalFontSize, UiColor::WithAlphaScale(kTotalColor, alpha), BitmapFont::Align::Center);
   }
 
   // ランク(中央): 押される(大きい -> 元の大きさ。同時に、濃くなる)
@@ -269,7 +268,7 @@ void ResultTally::DrawRank_(float alpha) {
     const float eased = EaseOutCubic(t);
     const float scale = kRankStampStartScale + (1.0f - kRankStampStartScale) * eased;
     const float fontSize = kRankFontSize * scale;
-    const Vector4 color = WithAlphaScale(RankColor(result_.rank), alpha * Saturate(t * 3.0f));
+    const Vector4 color = UiColor::WithAlphaScale(RankColor(result_.rank), alpha * Saturate(t * 3.0f));
     // 行ボックスの中心を、合計(上)と、ベスト更新の表示(下)の間の、中央へ合わせる
     const float topBlock = font_.GetLineHeight(kTotalFontSize);
     const float bottomBlock = font_.GetLineHeight(kRecordFontSize) + font_.GetLineHeight(kBestFontSize);
@@ -283,24 +282,24 @@ void ResultTally::DrawRank_(float alpha) {
       const float recordAlpha = alpha * recordT;
       float lineY = origin.y + body.y - bottomBlock;
       if (best_.pointsImproved || best_.scoreImproved) {
-        font_.Draw(kNewRecordText, {centerX, lineY}, kRecordFontSize, WithAlphaScale(kRecordColor, recordAlpha), BitmapFont::Align::Center);
+        font_.Draw(kNewRecordText, {centerX, lineY}, kRecordFontSize, UiColor::WithAlphaScale(kRecordColor, recordAlpha), BitmapFont::Align::Center);
       }
       lineY += font_.GetLineHeight(kRecordFontSize);
       char text[kTextBufferSize];
       if (best_.rankImproved) {
         std::snprintf(text, sizeof(text), kRankUpFormat, RankToString(best_.previous.rank), RankToString(result_.rank));
-        font_.Draw(text, {centerX, lineY}, kBestFontSize, WithAlphaScale(kRecordColor, recordAlpha), BitmapFont::Align::Center);
+        font_.Draw(text, {centerX, lineY}, kBestFontSize, UiColor::WithAlphaScale(kRecordColor, recordAlpha), BitmapFont::Align::Center);
       } else if (best_.previous.exists) {
         // 前のベスト(今回が、それ以下のとき、ベストは、前のまま。更新したときは、前のベストを見せる)
         std::snprintf(text, sizeof(text), kBestFormat, best_.previous.points, RankToString(best_.previous.rank));
-        font_.Draw(text, {centerX, lineY}, kBestFontSize, WithAlphaScale(kBestColor, recordAlpha), BitmapFont::Align::Center);
+        font_.Draw(text, {centerX, lineY}, kBestFontSize, UiColor::WithAlphaScale(kBestColor, recordAlpha), BitmapFont::Align::Center);
       }
     }
 
     // 押された瞬間の光(すぐ収まる)
     const float flashT = Saturate((time_ - stampStart_ - kStampSeconds * kHalf) / kFlashSeconds);
     if (flashT > 0.0f && flashT < 1.0f) {
-      rects_.Fill(UiRect{origin.x, origin.y, body.x, body.y}, WithAlphaScale(kFlashColor, kFlashAlpha * (1.0f - flashT) * alpha));
+      rects_.Fill(UiRect{origin.x, origin.y, body.x, body.y}, UiColor::WithAlphaScale(kFlashColor, kFlashAlpha * (1.0f - flashT) * alpha));
     }
   }
 }

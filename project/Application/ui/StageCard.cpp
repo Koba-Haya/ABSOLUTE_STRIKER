@@ -1,4 +1,5 @@
 #include "StageCard.h"
+#include "UiColor.h"
 #include "BitmapFont.h"
 #include "../stage/StageDefinition.h"
 #include "../stage/StageProgress.h"
@@ -49,8 +50,6 @@ const Vector4 kLockedColor{0.55f, 0.62f, 0.70f, 1.00f};      // ロック中の�
 const Vector4 kUnlockFlashColor{1.00f, 0.95f, 0.75f, 1.00f}; // 鍵が外れたときの、カードの光(白に近い金)
 
 /// 色のアルファに倍率を掛けた色を返す
-Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
-
 float Saturate(float v) { return std::clamp(v, 0.0f, 1.0f); }
 } // namespace
 
@@ -125,11 +124,11 @@ void StageCard::DrawContent_(float alpha) {
   char tag[kTagBufferSize];
   std::snprintf(tag, sizeof(tag), kTagFormat, number_);
   const Vector4 tagColor = showLocked ? kLockedColor : kTagColor;
-  font_->Draw(tag, {origin.x, y}, kTagFontSize, WithAlphaScale(tagColor, alpha));
+  font_->Draw(tag, {origin.x, y}, kTagFontSize, UiColor::WithAlphaScale(tagColor, alpha));
   const float tagWidth = font_->Measure(tag, kTagFontSize).x;
   if (!unlocked || (animating && unlockState_ == UnlockState::Waiting)) {
     // ロック中、または、演出の始まりを待っている間: 鍵を、そのまま出す
-    font_->Draw(kLockIcon, {origin.x + tagWidth + kLockIconGap, y}, kTagFontSize, WithAlphaScale(kLockedColor, alpha));
+    font_->Draw(kLockIcon, {origin.x + tagWidth + kLockIconGap, y}, kTagFontSize, UiColor::WithAlphaScale(kLockedColor, alpha));
   } else if (animating) {
     // 演出の最中: 震えて、外れて、落ちて、消える
     float iconX = origin.x + tagWidth + kLockIconGap;
@@ -145,30 +144,30 @@ void StageCard::DrawContent_(float alpha) {
       iconAlpha *= 1.0f - fallT;
     }
     if (iconAlpha > 0.0f) {
-      font_->Draw(kLockIcon, {iconX, iconY}, kTagFontSize, WithAlphaScale(kLockedColor, iconAlpha));
+      font_->Draw(kLockIcon, {iconX, iconY}, kTagFontSize, UiColor::WithAlphaScale(kLockedColor, iconAlpha));
     }
   }
   y += font_->GetLineHeight(kTagFontSize) + kTagGap;
 
   // 2. 名前(ロック中は「???」。現れ始めたら、名前が、だんだん濃くなる)
   font_->Draw(showLocked ? kLockedName : stage_->displayName, {origin.x, y}, kNameFontSize,
-              WithAlphaScale(showLocked ? kLockedColor : kNameColor, alpha * (showLocked ? 1.0f : revealRatio)));
+              UiColor::WithAlphaScale(showLocked ? kLockedColor : kNameColor, alpha * (showLocked ? 1.0f : revealRatio)));
   y += font_->GetLineHeight(kNameFontSize) + kRuleGapTop;
 
   // 3. 区切り線
-  rects_.Fill(UiRect{origin.x, y, body.x, kRuleThickness}, WithAlphaScale(kRuleColor, alpha));
+  rects_.Fill(UiRect{origin.x, y, body.x, kRuleThickness}, UiColor::WithAlphaScale(kRuleColor, alpha));
   y += kRuleThickness + kRuleGapBottom;
 
   // 4. 説明文(ロック中は、遊べないことだけを伝える)
   font_->Draw(showLocked ? kLockedDescription : stage_->description, {origin.x, y}, kDescriptionFontSize,
-              WithAlphaScale(showLocked ? kLockedColor : kDescriptionColor, alpha * (showLocked ? 1.0f : revealRatio)));
+              UiColor::WithAlphaScale(showLocked ? kLockedColor : kDescriptionColor, alpha * (showLocked ? 1.0f : revealRatio)));
 
   // 5. 鍵が外れた瞬間の、カードの光(現れ始めから、すぐ収まる)
   if (animating && unlockState_ == UnlockState::Playing) {
     const float flashT = Saturate((t - kUnlockRevealStartSeconds) / kUnlockFlashSeconds);
     const float flashAlpha = kUnlockFlashAlpha * (1.0f - flashT) * (t >= kUnlockRevealStartSeconds ? 1.0f : 0.0f);
     if (flashAlpha > 0.0f) {
-      rects_.Fill(UiRect{origin.x, origin.y, body.x, body.y}, WithAlphaScale(kUnlockFlashColor, flashAlpha * alpha));
+      rects_.Fill(UiRect{origin.x, origin.y, body.x, body.y}, UiColor::WithAlphaScale(kUnlockFlashColor, flashAlpha * alpha));
     }
   }
 }
