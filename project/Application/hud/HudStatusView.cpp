@@ -56,13 +56,14 @@ Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c
 } // namespace
 
 const char *HudStatusView::GetObjectiveText_(HudObjective objective) {
-  switch (objective) {
-  case HudObjective::Advance:
-    return kObjectiveAdvance;
-  case HudObjective::DefeatBoss:
-    return kObjectiveDefeatBoss;
-  }
-  return kObjectiveAdvance; // 到達しない(列挙の追加忘れがあっても、文字は出し続ける)
+  // 目的ごとの文字の表。添え字は HudObjective の値(Advance, DefeatBoss の順)
+  static constexpr const char *kObjectiveTexts[] = {kObjectiveAdvance, kObjectiveDefeatBoss};
+  static_assert(sizeof(kObjectiveTexts) / sizeof(kObjectiveTexts[0]) == static_cast<size_t>(HudObjective::DefeatBoss) + 1,
+                "kObjectiveTexts must have one entry per HudObjective");
+
+  const size_t index = static_cast<size_t>(objective);
+  // 範囲外の値のときは(列挙の追加忘れがあっても)、先頭の文字を出し続ける
+  return kObjectiveTexts[index < sizeof(kObjectiveTexts) / sizeof(kObjectiveTexts[0]) ? index : 0];
 }
 
 void HudStatusView::Initialize() {

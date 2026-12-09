@@ -1,6 +1,7 @@
 #pragma once
 #include "BossPhase.h"
 #include <cstddef>
+#include <iterator>
 
 // ボスの攻撃の「表」(データ)。フェーズごとに、どの攻撃をどの順番で、どんな間隔で行うかを決める。
 //
@@ -95,20 +96,22 @@ inline constexpr BossAttackSpec kPhase3[] = {
     // { BossAttackKind::Spread, 0.3f, kTelegraphSecPhase3, kChargeSecPhase3, kRecoverSec, kSpreadSpeed, kSpreadCountPhase3, kSpreadAngleDeg },
     { BossAttackKind::HomingOrbs, 0.4f, kOrbTelegraphSecPhase3, kOrbChargeSecPhase3, kRecoverSec, 0.0f, kOrbCountPhase3, 0.0f, kOrbLaunchIntervalSec, kOrbFlightSecPhase3 },
 };
+
+// フェーズごとの攻撃の並びの表。添え字は BossPhase の値(Phase1, Phase2, Phase3 の順)
+inline constexpr BossAttackSequence kSequences[] = {
+    { kPhase1, std::size(kPhase1) },
+    { kPhase2, std::size(kPhase2) },
+    { kPhase3, std::size(kPhase3) },
+};
+// フェーズの数と表の行数が合っているか(フェーズの追加と、表の追加の食い違いを、ビルドの時点で止める)
+static_assert(std::size(kSequences) == kBossPhaseCount, "kSequences must have one row per BossPhase");
 } // namespace BossAttackPlanTable
 
-// フェーズの攻撃の並びを返す
+// フェーズの攻撃の並びを返す。範囲外のフェーズ(キャストで作った不正な値)のときは、Phase1 の並びを返す
 inline BossAttackSequence GetBossAttackSequence(BossPhase phase) {
     using namespace BossAttackPlanTable;
-    switch (phase) {
-    case BossPhase::Phase2:
-        return { kPhase2, sizeof(kPhase2) / sizeof(kPhase2[0]) };
-    case BossPhase::Phase3:
-        return { kPhase3, sizeof(kPhase3) / sizeof(kPhase3[0]) };
-    case BossPhase::Phase1:
-    default:
-        return { kPhase1, sizeof(kPhase1) / sizeof(kPhase1[0]) };
-    }
+    const std::size_t index = static_cast<std::size_t>(phase);
+    return kSequences[index < kBossPhaseCount ? index : static_cast<std::size_t>(BossPhase::Phase1)];
 }
 
 // フェーズの表から、index 番目の攻撃を取り出す。index が表の長さを超えたら、先頭へ戻る(剰余)

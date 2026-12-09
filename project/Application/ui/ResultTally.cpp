@@ -56,11 +56,6 @@ const Vector4 kTotalColor{1.00f, 1.00f, 1.00f, 1.00f};        // 合計
 const Vector4 kFlashColor{1.00f, 0.95f, 0.75f, 1.00f};        // ランクが押された瞬間の光
 const Vector4 kRecordColor{1.00f, 0.84f, 0.30f, 1.00f};       // 「NEW RECORD」(金)
 const Vector4 kBestColor{0.78f, 0.86f, 0.94f, 1.00f};         // 「ベスト」
-// ランクごとの色
-const Vector4 kRankColorS{1.00f, 0.84f, 0.30f, 1.00f}; // 金
-const Vector4 kRankColorA{1.00f, 0.55f, 0.25f, 1.00f}; // 橙
-const Vector4 kRankColorB{0.45f, 0.78f, 1.00f, 1.00f}; // 水色
-const Vector4 kRankColorC{0.70f, 0.74f, 0.80f, 1.00f}; // 灰
 
 // --- 文字列(画面に出す日本語) ---
 constexpr const char *kRowsPanelTitle = "結果";
@@ -86,16 +81,6 @@ float EaseOutCubic(float t) {
 }
 
 Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
-
-const Vector4 &RankColor(RunRank rank) {
-  switch (rank) {
-  case RunRank::S: return kRankColorS;
-  case RunRank::A: return kRankColorA;
-  case RunRank::B: return kRankColorB;
-  case RunRank::C: return kRankColorC;
-  }
-  return kRankColorC;
-}
 
 // 整数を、3 桁ごとに区切った文字にする(5100 -> "5,100")
 std::string FormatWithCommas(int value) {

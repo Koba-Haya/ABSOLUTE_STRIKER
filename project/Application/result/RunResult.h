@@ -1,24 +1,6 @@
 #pragma once
+#include "RunRank.h"
 #include "RunStats.h"
-
-// 評価のランク(低い順。数値の大小が、ランクの高低と対応する)
-enum class RunRank {
-  C,
-  B,
-  A,
-  S,
-};
-
-// ランクを、画面やログに出す文字("S" など)にする
-inline const char *RankToString(RunRank rank) {
-  switch (rank) {
-  case RunRank::S: return "S";
-  case RunRank::A: return "A";
-  case RunRank::B: return "B";
-  case RunRank::C: return "C";
-  }
-  return "C"; // 到達しない(列挙の追加忘れがあっても、最低のランクで続ける)
-}
 
 // 評価の内訳 1 項目(結果画面で、1 つずつ見せる)
 struct RatingEntry {

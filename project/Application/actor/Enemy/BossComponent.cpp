@@ -37,6 +37,22 @@ constexpr float kAttackBlendSeconds = 0.15f; // 攻撃の予告へ入る
 constexpr float kChargeBlendSeconds = 0.10f; // 溜めへ入る(予告の終わりと姿勢がつながっているので、短く)
 constexpr float kFireBlendSeconds = 0.05f;   // 発射へ入る(突き出しを、すぐに始める)
 constexpr float kHitBlendSeconds = 0.05f;    // 被弾のよろめきへ入る(すぐに反応して見えるよう短く)
+
+// 攻撃の段ごとの、アニメーションの再生のしかた(表の 1 行)。クリップの名前は、モデルごとに違うので、ここには入れない(BossAttackClips が持つ)
+struct AttackStageAnimStyle {
+    bool loop;           // クリップを繰り返すか
+    float blendSeconds;  // 前のクリップから混ぜ合わせる秒数
+};
+
+// 攻撃の段ごとの再生のしかたの表。添え字は BossAttackStage の値(None, 予告, 溜め, 発射の順)
+constexpr AttackStageAnimStyle kAttackStageAnimStyles[] = {
+    {false, 0.0f},                  // None: 攻撃の最中ではない(クリップは再生しない)
+    {false, kAttackBlendSeconds},   // 予告
+    {true,  kChargeBlendSeconds},   // 溜め: 段の長さが決まっていないので、ループさせる
+    {false, kFireBlendSeconds},     // 発射
+};
+static_assert(sizeof(kAttackStageAnimStyles) / sizeof(kAttackStageAnimStyles[0]) == static_cast<std::size_t>(BossAttackStage::Fire) + 1,
+              "kAttackStageAnimStyles must have one row per BossAttackStage");
 }
 
 void BossComponent::Update(float deltaTime) {
@@ -151,29 +167,18 @@ void BossComponent::UpdateAnimation() {
 }
 
 bool BossComponent::PlayAttackStageClip(AbsoluteEngine::ModelComponent& model) {
-    const char* clip = nullptr;
-    bool loop = false;
-    float blendSeconds = 0.0f;
-    switch (attackStage_) {
-    case BossAttackStage::Telegraph:
-        clip = attackClips_.telegraph;
-        blendSeconds = kAttackBlendSeconds;
-        break;
-    case BossAttackStage::Charge:
-        clip = attackClips_.charge;
-        loop = true; // 溜めは、段の長さが決まっていないので、ループさせる
-        blendSeconds = kChargeBlendSeconds;
-        break;
-    case BossAttackStage::Fire:
-        clip = attackClips_.fire;
-        blendSeconds = kFireBlendSeconds;
-        break;
-    case BossAttackStage::None:
-        break;
-    }
-    if (!clip) return false;
+    // 段ごとのクリップ名の表(モデルごとに違う名前)。並びは BossAttackStage の順。None と、名前が nullptr の段は、切り替えない
+    const char* const clips[] = {nullptr, attackClips_.telegraph, attackClips_.charge, attackClips_.fire};
+    static_assert(sizeof(clips) / sizeof(clips[0]) == sizeof(kAttackStageAnimStyles) / sizeof(kAttackStageAnimStyles[0]),
+                  "clips and kAttackStageAnimStyles must have the same length");
 
-    model.PlayAnimation(clip, loop, blendSeconds, false);
+    // 段の番号で、クリップ名と、再生のしかたを引く(段ごとの分岐は書かない)
+    const std::size_t stageIndex = static_cast<std::size_t>(attackStage_);
+    const char* clip = clips[stageIndex];
+    if (!clip) return false;
+    const AttackStageAnimStyle& style = kAttackStageAnimStyles[stageIndex];
+
+    model.PlayAnimation(clip, style.loop, style.blendSeconds, false);
     animState_ = AnimState::Attack;
     return true;
 }
@@ -209,36 +214,36 @@ void BossComponent::UpdateMovement(float deltaTime) {
 }
 
 namespace {
-// フェーズの境目(最大 HP に対する、残りの割合。この割合以下で、次のフェーズへ進む)
-constexpr float kPhase2HpRatio = 2.0f / 3.0f;
-constexpr float kPhase3HpRatio = 1.0f / 3.0f;
+// フェーズの境目(最大 HP に対する、残りの割合。この割合以下で、そのフェーズへ進む)。
+// 添え字は BossPhase の値(Phase1, Phase2, Phase3 の順)。Phase1 には「入る」境目がないので 0
+constexpr float kPhaseEnterHpRatios[] = {0.0f, 2.0f / 3.0f, 1.0f / 3.0f};
+static_assert(sizeof(kPhaseEnterHpRatios) / sizeof(kPhaseEnterHpRatios[0]) == kBossPhaseCount,
+              "kPhaseEnterHpRatios must have one entry per BossPhase");
 // 割合から HP の値を求めるときの、浮動小数点の誤差(30 x 2/3 = 20 が、19.9999 になって切り捨てられないようにする)
 constexpr float kHpBoundaryEpsilon = 0.0001f;
 
 // 次のフェーズ(nextPhase)に入る HP の境目。この値以下になると、そのフェーズへ進む。Phase1 には「入る」境目がないので 0
 int BoundaryHpOf(BossPhase nextPhase, int maxHp) {
-    float ratio = 0.0f;
-    if (nextPhase == BossPhase::Phase2) ratio = kPhase2HpRatio;
-    if (nextPhase == BossPhase::Phase3) ratio = kPhase3HpRatio;
+    const float ratio = kPhaseEnterHpRatios[static_cast<std::size_t>(nextPhase)];
     return static_cast<int>(std::floor(static_cast<float>(maxHp) * ratio + kHpBoundaryEpsilon));
 }
 
 // HP の残りから、いるべきフェーズ
 BossPhase PhaseFromHp(int hp, int maxHp) {
     const float hpRatio = static_cast<float>(hp) / static_cast<float>(maxHp);
-    if (hpRatio <= kPhase3HpRatio) return BossPhase::Phase3;
-    if (hpRatio <= kPhase2HpRatio) return BossPhase::Phase2;
+    // 後ろのフェーズ(境目が低い)から順に、境目を切っているかを調べる。どこも切っていなければ Phase1(添え字 0 は、境目がないので調べない)
+    for (std::size_t phase = kBossPhaseCount - 1; phase >= 1; --phase) {
+        if (hpRatio <= kPhaseEnterHpRatios[phase]) return static_cast<BossPhase>(phase);
+    }
     return BossPhase::Phase1;
 }
 } // namespace
 
 int BossComponent::GetNextPhaseBoundaryHp() const {
-    switch (phase_) {
-    case BossPhase::Phase1: return BoundaryHpOf(BossPhase::Phase2, maxHp_);
-    case BossPhase::Phase2: return BoundaryHpOf(BossPhase::Phase3, maxHp_);
-    case BossPhase::Phase3: return 0;
-    }
-    return 0;
+    // 次のフェーズの番号(いまの番号 + 1)。最後のフェーズなら、次の境目は無いので 0
+    const std::size_t next = static_cast<std::size_t>(phase_) + 1;
+    if (next >= kBossPhaseCount) return 0;
+    return BoundaryHpOf(static_cast<BossPhase>(next), maxHp_);
 }
 
 void BossComponent::UpdatePhase() {

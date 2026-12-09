@@ -37,15 +37,14 @@ constexpr uint32_t kReleaseCount = 60;
 constexpr float kReleaseSpeed = 3.0f;
 
 const char *PhaseName(GameOverAshPhase phase) {
-  switch (phase) {
-  case GameOverAshPhase::Drifting:
-    return "Drifting";
-  case GameOverAshPhase::Gathering:
-    return "Gathering";
-  case GameOverAshPhase::Glowing:
-    return "Glowing";
-  }
-  return "?";
+  // フェーズごとの名札の表。添え字は GameOverAshPhase の値(Drifting, Gathering, Glowing の順)
+  static constexpr const char *kPhaseNames[] = {"Drifting", "Gathering", "Glowing"};
+  constexpr size_t kPhaseNameCount = sizeof(kPhaseNames) / sizeof(kPhaseNames[0]);
+  static_assert(kPhaseNameCount == static_cast<size_t>(GameOverAshPhase::Glowing) + 1,
+                "kPhaseNames must have one entry per GameOverAshPhase");
+
+  const size_t index = static_cast<size_t>(phase);
+  return index < kPhaseNameCount ? kPhaseNames[index] : "?"; // 範囲外のときは "?"
 }
 } // namespace
 #endif

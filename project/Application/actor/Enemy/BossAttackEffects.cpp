@@ -69,12 +69,11 @@ void BossAttackEffects::OnStageChanged(BossAttackStage stage, const BossAttackCu
     cue_ = cue;
     stageElapsed_ = 0.0f;
     emitCarry_ = 0.0f;
-    switch (stage) {
-    case BossAttackStage::Telegraph: stageSeconds_ = cue.telegraphSec; break;
-    case BossAttackStage::Charge:    stageSeconds_ = cue.chargeSec; break;
-    case BossAttackStage::Fire:      stageSeconds_ = kFireSeconds; break;
-    case BossAttackStage::None:      stageSeconds_ = 0.0f; break;
-    }
+    // 段ごとの長さの表。並びは BossAttackStage の定義の順(None, 予告, 溜め, 発射)。段の番号で引く
+    const float stageSecs[] = {0.0f, cue.telegraphSec, cue.chargeSec, kFireSeconds};
+    static_assert(sizeof(stageSecs) / sizeof(stageSecs[0]) == static_cast<std::size_t>(BossAttackStage::Fire) + 1,
+                  "stageSecs must have one entry per BossAttackStage");
+    stageSeconds_ = stageSecs[static_cast<std::size_t>(stage)];
     if (stage == BossAttackStage::Fire) fireBurstPending_ = true;
     if (stage == BossAttackStage::None) visible_ = false;
 }

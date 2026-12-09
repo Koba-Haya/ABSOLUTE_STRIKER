@@ -75,22 +75,8 @@ const Vector4 kGoldColor{1.00f, 0.84f, 0.30f, 1.00f};
 const Vector4 kGainColor{1.00f, 0.95f, 0.65f, 1.00f}; // これから増える分(明るい金。継承済みの色と見分ける)
 const Vector4 kWarnColor{1.00f, 0.45f, 0.40f, 1.00f};
 const Vector4 kRowHighlightColor{1.00f, 1.00f, 1.00f, 1.00f};
-const Vector4 kRankColorS{1.00f, 0.84f, 0.30f, 1.00f};
-const Vector4 kRankColorA{1.00f, 0.55f, 0.25f, 1.00f};
-const Vector4 kRankColorB{0.45f, 0.78f, 1.00f, 1.00f};
-const Vector4 kRankColorC{0.70f, 0.74f, 0.80f, 1.00f};
 
 Vector4 WithAlphaScale(const Vector4 &c, float scale) { return {c.x, c.y, c.z, c.w * scale}; }
-
-const Vector4 &RankColor(RunRank rank) {
-  switch (rank) {
-  case RunRank::S: return kRankColorS;
-  case RunRank::A: return kRankColorA;
-  case RunRank::B: return kRankColorB;
-  case RunRank::C: return kRankColorC;
-  }
-  return kRankColorC;
-}
 
 } // namespace
 

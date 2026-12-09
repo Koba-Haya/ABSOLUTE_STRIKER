@@ -6,6 +6,8 @@
 
 BossAttackState::BossAttackState(const BossAttackSpec& spec, std::size_t attackIndex)
     : spec_(spec), pattern_(BossAttackPatternFactory::Create(spec)), attackIndex_(attackIndex) {
+    // 段ごとの秒数の表を作る。並びは Stage の定義の順(予告, 溜め, 隙)。段を足したときは、ここへ秒数を足す(足りない分は 0 秒になる)
+    stageSecs_ = {spec_.telegraphSec, spec_.chargeSec, spec_.recoverSec};
     // 演出へ渡す情報: 段の長さは表から、輪の見せ方はパターンから決める
     cue_.telegraphSec = spec_.telegraphSec;
     cue_.chargeSec = spec_.chargeSec;
@@ -29,12 +31,8 @@ void BossAttackState::Exit(IBossActions& actions) {
 }
 
 float BossAttackState::GetStageSec() const {
-    switch (stage_) {
-    case Stage::Telegraph: return spec_.telegraphSec;
-    case Stage::Charge:    return spec_.chargeSec;
-    case Stage::Recover:   return spec_.recoverSec;
-    }
-    return 0.0f;
+    // 段の番号で、秒数の表を引く(段ごとの分岐は書かない)
+    return stageSecs_[static_cast<std::size_t>(stage_)];
 }
 
 void BossAttackState::Update(IBossActions& actions, float deltaTime) {
