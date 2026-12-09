@@ -1,4 +1,5 @@
 #include "PullBackState.h"
+#include "Easing.h"
 #include "HoldState.h"
 #include "IOpeningActions.h"
 
@@ -13,5 +14,5 @@ std::unique_ptr<IOpeningState> PullBackState::Update(IOpeningActions &actions, f
 }
 
 StageStartPose PullBackState::GetPose() const {
-  return StageStartMath::MakePose(settings_, StageStartMath::SmoothStep(Progress_()));
+  return StageStartMath::MakePose(settings_, Easing::SmoothStep(Progress_()));
 }

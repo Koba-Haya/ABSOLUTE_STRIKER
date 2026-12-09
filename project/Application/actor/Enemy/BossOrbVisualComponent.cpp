@@ -24,12 +24,6 @@ constexpr float kRibbonLifetime = 1.0f;
 // 切り離した尾の GameObject の名前
 constexpr const char* kTrailFadeObjectName = "BossOrbTrailFade";
 
-// 0 〜 1 の t を、始めが速く、終わりが遅いように返す
-float EaseOut(float t) {
-    const float c = std::clamp(t, 0.0f, 1.0f);
-    return 1.0f - (1.0f - c) * (1.0f - c);
-}
-
 // ビュー行列から、カメラの右と上と、視線の軸と、カメラの位置(ワールド)を取り出す。
 // 回転だけを逆にして、行を読む(ArcRing のビルボードと同じ作り方)。視線の軸の向き(前か後ろか)は、使わない側で決める
 void GetCameraFrame(const Matrix4x4& view, Vector3& right, Vector3& up, Vector3& axis, Vector3& position) {
@@ -288,7 +282,7 @@ void BossOrbVisualComponent::DrawAfterClouds() {
 
     // --- 現れるときの輪: 玉の位置で、切れ目のある輪が広がりながら薄れる(現れきったら、消える) ---
     if (look.appear < 1.0f) {
-        const float radius = Easing::Lerp(kFlashRadiusStart, kFlashRadiusEnd, EaseOut(look.appear));
+        const float radius = Easing::Lerp(kFlashRadiusStart, kFlashRadiusEnd, Easing::EaseOutQuad(look.appear));
         ArcRing::Params ring;
         ring.innerRadius = radius - kFlashThickness * 0.5f;
         ring.outerRadius = radius + kFlashThickness * 0.5f;
@@ -310,7 +304,7 @@ void BossOrbVisualComponent::DrawAfterClouds() {
     Vector3 axis{ 0.0f, 0.0f, 1.0f };
     Vector3 cameraPosition{ 0.0f, 0.0f, 0.0f };
     GetCameraFrame(renderer->GetViewMatrix(), right, up, axis, cameraPosition);
-    const float appearEased = EaseOut(look.appear);
+    const float appearEased = Easing::EaseOutQuad(look.appear);
     // まとうリボン: 構えの間は、軌道が縮み、速く回る(力を溜めている)。飛行中は、軌道が締まって、玉に付いてくる(漂って見えないように)
     const float orbit = appearEased * Easing::Lerp(1.0f, kAimOrbitScale, look.aim) * Easing::Lerp(1.0f, kFlightOrbitScale, look.flightBlend);
     BuildRibbons_(position, right, up, axis, cameraPosition, orbit, look.age, look.charge + kAimSpeedBoost * look.aim);

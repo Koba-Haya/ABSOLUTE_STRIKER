@@ -15,12 +15,6 @@ constexpr float kTwoPi = 6.28318530718f;
 constexpr float kFlashInnerRadius = -2.0f;
 constexpr float kFlashOuterRadius = 2.0f;
 
-// 0 〜 1 の t を、始めが速く、終わりが遅いように返す
-float EaseOut(float t) {
-    const float c = std::clamp(t, 0.0f, 1.0f);
-    return 1.0f - (1.0f - c) * (1.0f - c);
-}
-
 Vector3 Normalized(const Vector3& v) {
     const float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
     constexpr float kMinLength = 0.0001f;
@@ -95,7 +89,7 @@ void BossShieldEffects::Update(float deltaTime, const BossShieldView& view, cons
     switch (view.stage) {
     case BossShieldStage::Deploy:
         appear_ = p;
-        radius_ = kDomeRadius * Easing::Lerp(kDeployStartScale, 1.0f, EaseOut(p));
+        radius_ = kDomeRadius * Easing::Lerp(kDeployStartScale, 1.0f, Easing::EaseOutQuad(p));
         break;
     case BossShieldStage::Hold:
         radius_ = kDomeRadius * (1.0f + kHoldPulseAmount * std::sin(time_ * kHoldPulseSpeed));
@@ -104,14 +98,14 @@ void BossShieldEffects::Update(float deltaTime, const BossShieldView& view, cons
         // 砕ける進み具合は、最後の面が飛び終える(1 + 破片の長さ)まで進める
         const ShieldDome::Params defaults;
         breakProgress_ = p * (1.0f + defaults.shardSpan);
-        radius_ = kDomeRadius * Easing::Lerp(1.0f, kBreakExpandScale, EaseOut(p));
+        radius_ = kDomeRadius * Easing::Lerp(1.0f, kBreakExpandScale, Easing::EaseOutQuad(p));
         // 成功のフラッシュ: 弱く、短い
         const float flashP = std::clamp(p / kBreakFlashShare, 0.0f, 1.0f);
         flashAlpha_ = kBreakFlashAlpha * (1.0f - flashP) * (1.0f - flashP);
         break;
     }
     case BossShieldStage::Burst:
-        radius_ = kDomeRadius * Easing::Lerp(1.0f, kBurstEndScale, EaseOut(p));
+        radius_ = kDomeRadius * Easing::Lerp(1.0f, kBurstEndScale, Easing::EaseOutQuad(p));
         alpha_ = 1.0f - p;
         // 失敗のフラッシュ: 最初に画面全体が真っ白になり、すぐ薄れる
         flashAlpha_ = std::pow(1.0f - p, kBurstFlashPower);

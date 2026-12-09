@@ -45,8 +45,6 @@ float Hash01(uint32_t index, uint32_t salt) {
   return static_cast<float>(h) * (1.0f / 4294967295.0f);
 }
 
-// 0 〜 1 を、始まりと終わりがなめらかな S 字に変える
-float Smooth01(float t) { return t * t * (3.0f - 2.0f * t); }
 float PositiveMod(float a, float period) {
   const float m = std::fmod(a, period);
   return m < 0.0f ? m + period : m;
@@ -103,10 +101,10 @@ void SpeedStreaks::Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &a
                       axisRight.z * right + axisUp.z * up + flowAxis.z * (eyeAhead + ahead)};
 
     // 濃さ: 筋ごとの違い x 強さ。進行方向の端と、カメラに近すぎる所で、薄くする
-    const float edge = (std::min)(Smooth01(Easing::Saturate(ahead / kEdgeFade)), Smooth01(Easing::Saturate((kPeriodAhead - ahead) / kEdgeFade)));
+    const float edge = (std::min)(Easing::SmoothStep(Easing::Saturate(ahead / kEdgeFade)), Easing::SmoothStep(Easing::Saturate((kPeriodAhead - ahead) / kEdgeFade)));
     const Vector3 toCamera{eye.x - pos.x, eye.y - pos.y, eye.z - pos.z};
     const float distance = Length(toCamera);
-    const float nearFade = Smooth01(Easing::Saturate((distance - kNearFadeStart) / (kNearFadeEnd - kNearFadeStart)));
+    const float nearFade = Easing::SmoothStep(Easing::Saturate((distance - kNearFadeStart) / (kNearFadeEnd - kNearFadeStart)));
     const float alpha = settings.maxAlpha * Easing::Lerp(kMinAlphaRatio, 1.0f, Hash01(id, 6)) * strength * edge * nearFade;
     if (alpha <= 0.0f) {
       continue;

@@ -13,17 +13,6 @@
 namespace {
 constexpr float kTwoPi = 6.28318530717959f;
 
-// 始めは速く、終わりへ向けてゆるやかに止まる(1 - (1 - t)^3)
-float EaseOutCubic(float t) {
-  const float inv = 1.0f - Easing::Saturate(t);
-  return 1.0f - inv * inv * inv;
-}
-
-// 0 〜 1 のなめらかな補間(始まりと終わりがゆるやか)
-float Smooth01(float t) {
-  t = Easing::Saturate(t);
-  return t * t * (3.0f - 2.0f * t);
-}
 } // namespace
 
 void IslandReleasePillar::Initialize() {
@@ -63,8 +52,8 @@ void IslandReleasePillar::Update(ClearPhase phase, float phaseProgress) {
   const float p = Easing::Saturate(phaseProgress);
 
   // 柱: 立ち上がり(伸びる)-> 脈打つ -> 終わりに薄れる。球を縦に引き伸ばし、中心を根元に置く(下半分は、島に埋まる)
-  const float rise = kRiseShare > 0.0f ? EaseOutCubic(p / kRiseShare) : 1.0f;
-  const float fade = kFadeShare > 0.0f ? 1.0f - Smooth01((p - (1.0f - kFadeShare)) / kFadeShare) : 1.0f;
+  const float rise = kRiseShare > 0.0f ? Easing::EaseOutCubic(p / kRiseShare) : 1.0f;
+  const float fade = kFadeShare > 0.0f ? 1.0f - Easing::SmoothStep((p - (1.0f - kFadeShare)) / kFadeShare) : 1.0f;
   const float pulse = 1.0f + kPulseAmount * std::sin(p * kPulseCycles * kTwoPi);
   const float alpha = kPeakAlpha * fade * pulse;
   if (rise > kMinRiseRatio && alpha > 0.0f) {
@@ -77,7 +66,7 @@ void IslandReleasePillar::Update(ClearPhase phase, float phaseProgress) {
   const float ringT = kRingShare > 0.0f ? Easing::Saturate(p / kRingShare) : 1.0f;
   const float ringAlpha = kRingPeakAlpha * (1.0f - ringT) * (1.0f - ringT);
   if (ringT < 1.0f && ringAlpha > 0.0f) {
-    const float radius = Easing::Lerp(kRingStartRadius, kRingEndRadius, EaseOutCubic(ringT));
+    const float radius = Easing::Lerp(kRingStartRadius, kRingEndRadius, Easing::EaseOutCubic(ringT));
     ring_.SetWorld(MakeAffineMatrix(Vector3{radius, kRingThickness, radius}, Vector3{0.0f, 0.0f, 0.0f}, base_));
     ring_.SetColor({kRingColor.x, kRingColor.y, kRingColor.z, ringAlpha});
     ringVisible_ = true;

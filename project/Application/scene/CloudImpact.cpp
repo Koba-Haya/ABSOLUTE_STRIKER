@@ -1,18 +1,9 @@
 #include "CloudImpact.h"
+#include "Easing.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
-// 0 -> 1 の滑らかな補間(エルミート)
-float SmoothStep(float edge0, float edge1, float x) {
-  const float t = std::clamp((x - edge0) / (std::max)(edge1 - edge0, 1.0e-4f), 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
-// 最初が速く、だんだん遅くなる動き(膨らみ、立ち上がりに使う)。t: 0 -> 1
-float EaseOutCubic(float t) {
-  const float u = 1.0f - std::clamp(t, 0.0f, 1.0f);
-  return 1.0f - u * u * u;
-}
 } // namespace
 
 void CloudImpact::Trigger(const Vector3 &position, float strength) {
@@ -60,10 +51,10 @@ bool CloudImpact::BuildPuff(VolumeCloudSettings &out) const {
     return false;
   }
   // 経過時間から、大きさ・高さ・濃さを決める
-  const float grow = EaseOutCubic(age_ / (std::max)(puff_.growSeconds, 1.0e-4f));
-  const float appear = SmoothStep(0.0f, puff_.appearSeconds, age_);
+  const float grow = Easing::EaseOutCubic(age_ / (std::max)(puff_.growSeconds, 1.0e-4f));
+  const float appear = Easing::SmoothStep(0.0f, puff_.appearSeconds, age_);
   const float fadeStart = puff_.appearSeconds + puff_.holdSeconds;
-  const float vanish = 1.0f - SmoothStep(fadeStart, fadeStart + puff_.fadeSeconds, age_);
+  const float vanish = 1.0f - Easing::SmoothStep(fadeStart, fadeStart + puff_.fadeSeconds, age_);
   const float amount = appear * vanish;
   if (amount <= 0.0f) {
     return false; // 消えたあとは、描かない(無駄な負荷を避ける)

@@ -74,12 +74,6 @@ constexpr const char *kRankUpFormat = "RANK UP  %s -> %s";
 constexpr const char *kBestFormat = "ベスト %.1f (%s)";
 constexpr size_t kTextBufferSize = 96;
 
-// 始めは速く、終わりへ向けてゆるやかに止まる(1 - (1 - t)^3)
-float EaseOutCubic(float t) {
-  const float inv = 1.0f - Easing::Saturate(t);
-  return 1.0f - inv * inv * inv;
-}
-
 // 整数を、3 桁ごとに区切った文字にする(5100 -> "5,100")
 std::string FormatWithCommas(int value) {
   std::string digits = std::to_string(value < 0 ? -value : value);
@@ -229,7 +223,7 @@ void ResultTally::DrawRows_(float alpha) {
     const float t = time_ - RowStartTime_(static_cast<int>(i));
     if (t <= 0.0f) continue; // まだ現れない
     const float rowAlpha = alpha * Easing::Saturate(t / kRowFadeSeconds);
-    const float count = EaseOutCubic(t / kRowCountSeconds); // 数え上がりの進み具合(0 〜 1)
+    const float count = Easing::EaseOutCubic(t / kRowCountSeconds); // 数え上がりの進み具合(0 〜 1)
 
     const float y = origin.y + static_cast<float>(i) * rowHeight;
     // 項目名(左)、数字の説明(中)、点数(右)。文字の高さが違うので、行の中央にそろえて置く
@@ -255,7 +249,7 @@ void ResultTally::DrawRank_(float alpha) {
 
   // 合計(上): 数え上がる
   if (time_ >= totalStart_) {
-    const float count = EaseOutCubic((time_ - totalStart_) / kTotalCountSeconds);
+    const float count = Easing::EaseOutCubic((time_ - totalStart_) / kTotalCountSeconds);
     char total[kTextBufferSize];
     std::snprintf(total, sizeof(total), "%s %.1f / %.0f", kTotalLabel, result_.totalPoints * count, totalMaxPoints_);
     font_.Draw(total, {centerX, origin.y}, kTotalFontSize, UiColor::WithAlphaScale(kTotalColor, alpha), BitmapFont::Align::Center);
@@ -264,7 +258,7 @@ void ResultTally::DrawRank_(float alpha) {
   // ランク(中央): 押される(大きい -> 元の大きさ。同時に、濃くなる)
   if (time_ >= stampStart_) {
     const float t = Easing::Saturate((time_ - stampStart_) / kStampSeconds);
-    const float eased = EaseOutCubic(t);
+    const float eased = Easing::EaseOutCubic(t);
     const float scale = kRankStampStartScale + (1.0f - kRankStampStartScale) * eased;
     const float fontSize = kRankFontSize * scale;
     const Vector4 color = UiColor::WithAlphaScale(RankColor(result_.rank), alpha * Easing::Saturate(t * 3.0f));

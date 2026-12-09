@@ -1,4 +1,5 @@
 #include "ReturnState.h"
+#include "Easing.h"
 #include "IOpeningActions.h"
 
 std::unique_ptr<IOpeningState> ReturnState::Update(IOpeningActions &actions, float deltaTime) {
@@ -20,5 +21,5 @@ std::unique_ptr<IOpeningState> ReturnState::Update(IOpeningActions &actions, flo
 
 StageStartPose ReturnState::GetPose() const {
   const float progress = StageStartMath::Progress(elapsed_, settings_.returnSeconds);
-  return StageStartMath::MakePose(settings_, 1.0f - StageStartMath::SmoothStep(progress));
+  return StageStartMath::MakePose(settings_, 1.0f - Easing::SmoothStep(progress));
 }

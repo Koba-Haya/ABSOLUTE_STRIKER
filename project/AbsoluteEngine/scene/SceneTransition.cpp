@@ -1,20 +1,16 @@
 #include "SceneTransition.h"
+#include "Easing.h"
 
 #include <algorithm>
 
 namespace {
-// 0〜1 を、始まりと終わりがなめらかな曲線(smoothstep)にする
-float Smooth(float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
 
 // edge0 から edge1 にかけて 0 から 1 へなめらかに変わる曲線(edge1 <= edge0 なら、edge0 で切り替わる段)
 float SmoothBetween(float edge0, float edge1, float t) {
   if (edge1 <= edge0) {
     return t >= edge0 ? 1.0f : 0.0f;
   }
-  return Smooth((t - edge0) / (edge1 - edge0));
+  return Easing::SmoothStep((t - edge0) / (edge1 - edge0));
 }
 } // namespace
 
@@ -131,11 +127,11 @@ float SceneTransition::GetRevealProgress() const {
 float SceneTransition::GetCover() const {
   switch (phase_) {
   case Phase::Out:
-    return Smooth(Progress_(spec_.outSeconds));
+    return Easing::SmoothStep(Progress_(spec_.outSeconds));
   case Phase::Hold:
     return 1.0f;
   case Phase::In:
-    return 1.0f - Smooth(Progress_(spec_.inSeconds));
+    return 1.0f - Easing::SmoothStep(Progress_(spec_.inSeconds));
   case Phase::Idle:
     break;
   }

@@ -1,4 +1,5 @@
 #include "CloudVolume.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <atomic>
@@ -12,11 +13,6 @@ constexpr float kMinEdgeFade = 1.0e-3f;     // シェーダーの kMinEdgeFade �
 constexpr float kMinHalfSize = 1.0e-3f;
 constexpr float kMinSegmentLength = 1.0e-4f;
 constexpr float kStepPerCell = 0.5f;        // 線分の合計を取るときの刻み(いちばん小さいマスの辺に対する割合)
-
-float SmoothStep(float edge0, float edge1, float x) {
-  const float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
 
 size_t CellIndex(int32_t x, int32_t y, int32_t z) {
   return static_cast<size_t>(x) + static_cast<size_t>(kCloudMaskSizeX) * (static_cast<size_t>(y) + static_cast<size_t>(kCloudMaskSizeY) * z);
@@ -96,7 +92,7 @@ bool CloudVolume::Carve(const Vector3 &position, float radius, float amount) {
         if (cell <= 0.0f) {
           continue;
         }
-        const float falloff = 1.0f - SmoothStep(radius * kCarveCoreRatio, radius, distance);
+        const float falloff = 1.0f - Easing::SmoothStep(radius * kCarveCoreRatio, radius, distance);
         cell = (std::max)(cell - amount * falloff, 0.0f);
         changed = true;
       }
@@ -126,7 +122,7 @@ float CloudVolume::RemainingAt(const Vector3 &position, float edgeFade) const {
   const Vector3 n{(position.x - center_.x) / halfSize_.x, (position.y - center_.y) / halfSize_.y,
                   (position.z - center_.z) / halfSize_.z};
   const float radius = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
-  const float fade = 1.0f - SmoothStep(1.0f - (std::max)(edgeFade, kMinEdgeFade), 1.0f, radius);
+  const float fade = 1.0f - Easing::SmoothStep(1.0f - (std::max)(edgeFade, kMinEdgeFade), 1.0f, radius);
   if (fade <= 0.0f) {
     return 0.0f;
   }

@@ -1,4 +1,5 @@
 #include "FlowPhase.h"
+#include "Easing.h"
 #include "ClearPhaseMath.h"
 #include "CoverPhase.h"
 #include "ReleasePhase.h"
@@ -6,7 +7,7 @@
 float FlowPhase::GetWorldTimeScale(const ClearSettings &settings, float totalElapsed) const {
   // Flow に入ってから recoverRampSeconds かけて、スローモーションの速さから、通常の速さへ戻す
   const float slow = ClearPhaseMath::SlowMotionScale(settings, totalElapsed);
-  const float recover = ClearPhaseMath::SmoothStep(ClearPhaseMath::Ratio(GetPhaseElapsed(), settings.recoverRampSeconds));
+  const float recover = Easing::SmoothStep(ClearPhaseMath::Ratio(GetPhaseElapsed(), settings.recoverRampSeconds));
   return slow + (ClearPhaseMath::kNormalTimeScale - slow) * recover;
 }
 

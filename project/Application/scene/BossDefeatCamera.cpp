@@ -17,12 +17,6 @@ constexpr float kShakeZRatio = 0.4f;
 // 追う向き(ボスの中心から島への水平の距離)の下限。これ以下は、向きが決められないので、追わない
 constexpr float kMinChaseLength = 1e-3f;
 
-// 0 〜 1 のなめらかな補間(始まりと終わりがゆるやか)
-float Smooth01(float t) {
-  t = Easing::Saturate(t);
-  return t * t * (3.0f - 2.0f * t);
-}
-
 // 衝撃からの経過 t(秒)での、揺れの強さ(1 から 0 へ。2 乗で、始めに強く、すぐ収まる)。範囲外は 0
 float ShakeEnvelope(float t, float seconds) {
   if (t < 0.0f || seconds <= 0.0f || t >= seconds) return 0.0f;
@@ -59,13 +53,13 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
 
   switch (phase) {
   case ClearPhase::Crack:
-    angleFraction = Smooth01(spanProgress);
-    distanceScale = Easing::Lerp(1.0f, settings.crackDistanceScale, Smooth01(p)); // 寄る
-    aimBlend = Smooth01(p);
+    angleFraction = Easing::SmoothStep(spanProgress);
+    distanceScale = Easing::Lerp(1.0f, settings.crackDistanceScale, Easing::SmoothStep(p)); // 寄る
+    aimBlend = Easing::SmoothStep(p);
     break;
   case ClearPhase::Peel:
-    angleFraction = Smooth01(spanProgress);
-    distanceScale = Easing::Lerp(settings.crackDistanceScale, 1.0f, Smooth01(p)); // 元の距離へ引く
+    angleFraction = Easing::SmoothStep(spanProgress);
+    distanceScale = Easing::Lerp(settings.crackDistanceScale, 1.0f, Easing::SmoothStep(p)); // 元の距離へ引く
     aimBlend = 1.0f;
     break;
   case ClearPhase::Burst:
@@ -74,8 +68,8 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
     break;
   case ClearPhase::Flow:
     // 追わないときは、レールの位置と向きへ戻る。追うときは、周回の終わりの姿勢から始める(下で、島へ向かう動きを重ねる)
-    angleFraction = chase ? 1.0f : 1.0f - Smooth01(p);
-    aimBlend = chase ? 1.0f : 1.0f - Smooth01(p);
+    angleFraction = chase ? 1.0f : 1.0f - Easing::SmoothStep(p);
+    aimBlend = chase ? 1.0f : 1.0f - Easing::SmoothStep(p);
     break;
   case ClearPhase::Release:
     // 追うときだけ存在するサブフェーズ。周回の終わりの姿勢から始める(下で、島を向く動きを重ねる)
@@ -117,12 +111,12 @@ BossDefeatCameraPose BossDefeatCamera::Compute(const ClearDirector &director, co
       stopEye = {chase->viewCenter.x + away.x * stopHorizontal, orbitEye.y, chase->viewCenter.z + away.z * stopHorizontal};
       if (phase == ClearPhase::Release) {
         // 島全体が枠に収まったまま、ほんの少しだけ、島へ寄る
-        const float dolly = stopHorizontal * settings.chaseDollyRatio * Smooth01(p);
+        const float dolly = stopHorizontal * settings.chaseDollyRatio * Easing::SmoothStep(p);
         stopEye = {stopEye.x - away.x * dolly, stopEye.y, stopEye.z - away.z * dolly};
       }
     }
     if (phase == ClearPhase::Flow) {
-      const float f = Smooth01(p);
+      const float f = Easing::SmoothStep(p);
       pose.eye = Easing::Lerp(orbitEye, stopEye, f);
       pose.target = Easing::Lerp(center, chase->viewCenter, f);
     } else {

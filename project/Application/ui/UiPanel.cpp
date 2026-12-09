@@ -1,4 +1,5 @@
 #include "UiPanel.h"
+#include "Easing.h"
 #include "UiColor.h"
 #include "BitmapFont.h"
 #include <algorithm>
@@ -30,12 +31,6 @@ const Vector4 kBorderColor{0.45f, 0.65f, 0.80f, 0.60f};     // 細い枠(控え�
 const Vector4 kTitleBarColor{0.11f, 0.24f, 0.38f, 0.90f};   // 濃い青のタイトルバー
 const Vector4 kAccentColor{0.62f, 0.86f, 1.00f, 0.95f};     // 明るい線と四隅の飾り
 const Vector4 kTitleTextColor{0.93f, 0.97f, 1.00f, 1.00f};  // タイトルの文字
-
-/// 0 から 1 の値 t を、最初が速く終わりがゆっくりな動きにする(ease-out cubic)
-float EaseOutCubic(float t) {
-  const float inv = 1.0f - t;
-  return 1.0f - inv * inv * inv;
-}
 
 // 線の太さの下限(px)。倍率で細くしても、これより細くしない(1 px 未満だと線が消えたり、ちらついたりする)
 constexpr float kMinLineThickness = 1.0f;
@@ -101,7 +96,7 @@ void UiPanel::Draw() {
   // 待ち時間の間は何も描かない(進み具合が 0 のときに最小の線だけが見えてしまうのを防ぐ)
   if (std::chrono::steady_clock::now() < startTime_) return;
 
-  const float openness = (std::max)(EaseOutCubic(GetProgress_()), kMinOpenness);
+  const float openness = (std::max)(Easing::EaseOutCubic(GetProgress_()), kMinOpenness);
   DrawFrame_(openness);
   const float contentAlpha = GetContentAlpha();
   if (contentAlpha > 0.0f) DrawDecoration_(contentAlpha);

@@ -10,11 +10,6 @@
 
 namespace {
 
-// 0 〜 1 のなめらかな補間(始まりと終わりがゆるやか)
-float Smooth01(float t) {
-  t = Easing::Saturate(t);
-  return t * t * (3.0f - 2.0f * t);
-}
 } // namespace
 
 void NextIslandView::Initialize(const char *modelPath) {
@@ -61,7 +56,7 @@ void NextIslandView::Update(ClearPhase phase, float phaseProgress) {
   // Peel の間に育つ。Peel より前は 0(描かない)、Burst 以降は 1
   switch (phase) {
   case ClearPhase::Peel:
-    scaleRatio_ = Smooth01(phaseProgress);
+    scaleRatio_ = Easing::SmoothStep(phaseProgress);
     break;
   case ClearPhase::Burst:
   case ClearPhase::Flow:
@@ -77,7 +72,7 @@ void NextIslandView::Update(ClearPhase phase, float phaseProgress) {
   // 蘇り: Release で、柱が立ち上がったあと(kRiseShare)、波面が島の表面を広がる。Cover(スキップを含む)では、蘇りきっている。それ以前は、くすんだまま
   if (phase == ClearPhase::Release) {
     const float riseShare = IslandReleasePillarDefaults::kRiseShare;
-    reviveRatio_ = Smooth01((phaseProgress - riseShare) / (1.0f - riseShare));
+    reviveRatio_ = Easing::SmoothStep((phaseProgress - riseShare) / (1.0f - riseShare));
   } else if (phase == ClearPhase::Cover) {
     reviveRatio_ = 1.0f;
   } else {

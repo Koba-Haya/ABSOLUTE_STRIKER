@@ -12,12 +12,6 @@ namespace {
 constexpr float kTwoPi = 6.2831853f;
 constexpr float kMinSeconds = 0.001f;
 
-// 0〜1 の値を、始まりと終わりがなめらかな曲線にする
-float Smooth(float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
-
 // 長さが 0 の段階で 0 割りにならないよう、段階の進み(0〜1)を求める
 float Progress(float elapsed, float start, float length) {
   return length > 0.0f ? std::clamp((elapsed - start) / length, 0.0f, 1.0f) : (elapsed >= start ? 1.0f : 0.0f);
@@ -103,11 +97,11 @@ void RebirthDirector::Evaluate_() {
   st.gatherSpeedScale = st.phase == RebirthPhase::Gather ? s.gatherSpeedScale : 1.0f;
   switch (st.phase) {
   case RebirthPhase::Gather:
-    st.coreBoost = s.boostPeak * Smooth(gatherP); // 核が強く光る
+    st.coreBoost = s.boostPeak * Easing::SmoothStep(gatherP); // 核が強く光る
     break;
   case RebirthPhase::Appear:
     // 蝶が現れ始めたら素早く弱め(光に覆われないように)、残りの間は保つ
-    st.coreBoost = Easing::Lerp(s.boostPeak, s.boostAfterAppear, Smooth(appearP / (std::max)(s.coreFadeRatio, kMinSeconds)));
+    st.coreBoost = Easing::Lerp(s.boostPeak, s.boostAfterAppear, Easing::SmoothStep(appearP / (std::max)(s.coreFadeRatio, kMinSeconds)));
     break;
   case RebirthPhase::Charge: {
     // 溜め: 核が小さく強くなり(圧縮)、灰が胴体へ強く吸い込まれる。蝶の震えに合わせて脈打ち、最後の chargeStillSeconds は静止する
@@ -115,18 +109,18 @@ void RebirthDirector::Evaluate_() {
     const float chargeAnimLength = (std::max)(s.reviveChargeEndSec - s.reviveAppearEndSec, kMinSeconds);
     const float stillRatio = std::clamp((s.reviveChargeEndSec - s.reviveStillStartSec) / chargeAnimLength, 0.0f, 1.0f);
     const float stillSeconds = s.chargeSeconds * stillRatio;
-    const float still = 1.0f - Smooth(Progress(elapsed_, chargeEnd - stillSeconds, stillSeconds)); // 静止の間は 0
+    const float still = 1.0f - Easing::SmoothStep(Progress(elapsed_, chargeEnd - stillSeconds, stillSeconds)); // 静止の間は 0
     const float pulse = 1.0f + s.chargePulseDepth * still * std::sin(elapsed_ * kTwoPi * s.chargePulseHz);
-    st.coreBoost = Easing::Lerp(s.boostAfterAppear, s.chargeBoost, Smooth(chargeP)) * pulse;
-    st.coreSizeScale = Easing::Lerp(1.0f, s.chargeCoreSizeScale, Smooth(chargeP));
-    st.convergeScale = Easing::Lerp(1.0f, s.chargeConvergeScale, Smooth(chargeP));
+    st.coreBoost = Easing::Lerp(s.boostAfterAppear, s.chargeBoost, Easing::SmoothStep(chargeP)) * pulse;
+    st.coreSizeScale = Easing::Lerp(1.0f, s.chargeCoreSizeScale, Easing::SmoothStep(chargeP));
+    st.convergeScale = Easing::Lerp(1.0f, s.chargeConvergeScale, Easing::SmoothStep(chargeP));
     break;
   }
   case RebirthPhase::Burst:
     // バースト: 溜めた光を使い切って消える。圧縮された大きさと収束の強さも、元へ戻す
-    st.coreBoost = Easing::Lerp(s.chargeBoost, s.boostExtinguished, Smooth(burstP * 2.0f));
-    st.coreSizeScale = Easing::Lerp(s.chargeCoreSizeScale, 1.0f, Smooth(burstP));
-    st.convergeScale = Easing::Lerp(s.chargeConvergeScale, 1.0f, Smooth(burstP));
+    st.coreBoost = Easing::Lerp(s.chargeBoost, s.boostExtinguished, Easing::SmoothStep(burstP * 2.0f));
+    st.coreSizeScale = Easing::Lerp(s.chargeCoreSizeScale, 1.0f, Easing::SmoothStep(burstP));
+    st.convergeScale = Easing::Lerp(s.chargeConvergeScale, 1.0f, Easing::SmoothStep(burstP));
     break;
   default:
     st.coreBoost = s.boostExtinguished;
@@ -134,11 +128,11 @@ void RebirthDirector::Evaluate_() {
   }
 
   // 核の追従: Appear の始まりから coreMoveSeconds で、巣から胴体へ移る。灰の発生は、Charge の間に絞って止める
-  st.coreFollowBlend = st.phase == RebirthPhase::Gather ? 0.0f : Smooth(Progress(elapsed_, gatherEnd, s.coreMoveSeconds));
-  st.ashSpawnScale = 1.0f - Smooth(Progress(elapsed_, appearEnd, s.chargeSeconds));
+  st.coreFollowBlend = st.phase == RebirthPhase::Gather ? 0.0f : Easing::SmoothStep(Progress(elapsed_, gatherEnd, s.coreMoveSeconds));
+  st.ashSpawnScale = 1.0f - Easing::SmoothStep(Progress(elapsed_, appearEnd, s.chargeSeconds));
 
   // --- 見出しと案内: Gather の前半で消える ---
-  st.uiOpacity = 1.0f - Smooth(Progress(elapsed_, 0.0f, s.gatherSeconds * s.uiFadeRatio));
+  st.uiOpacity = 1.0f - Easing::SmoothStep(Progress(elapsed_, 0.0f, s.gatherSeconds * s.uiFadeRatio));
 
   // --- アニメ revive の時刻: Appear = 現れ、Charge = 溜め、Burst = バースト、Settle = 落ち着き。各段階の進みで、区間の中を進める ---
   switch (st.phase) {
@@ -169,8 +163,8 @@ void RebirthDirector::Evaluate_() {
   }
   if (sinceBurst >= 0.0f) {
     // 寄り: zoomInSeconds で画角を狭め、zoomOutSeconds で戻す(どちらも ease)
-    const float in = Smooth(Progress(sinceBurst, 0.0f, s.zoomInSeconds));
-    const float out = Smooth(Progress(sinceBurst, s.zoomInSeconds, s.zoomOutSeconds));
+    const float in = Easing::SmoothStep(Progress(sinceBurst, 0.0f, s.zoomInSeconds));
+    const float out = Easing::SmoothStep(Progress(sinceBurst, s.zoomInSeconds, s.zoomOutSeconds));
     st.fovScale = 1.0f - s.zoomAmount * in * (1.0f - out);
   }
 
@@ -187,10 +181,10 @@ void RebirthDirector::Evaluate_() {
     // 翅は遅れて(wingDelayRatio のあと)、外側ほど遅れて現れる。縁は熾火で光る
     st.dissolveEnabled = true;
     const float delay = std::clamp(s.wingDelayRatio, 0.01f, 0.99f);
-    st.dissolveThreshold = appearP < delay ? Easing::Lerp(1.0f, s.bodyThreshold, Smooth(appearP / delay))
-                                           : Easing::Lerp(s.bodyThreshold, 0.0f, Smooth((appearP - delay) / (1.0f - delay)));
+    st.dissolveThreshold = appearP < delay ? Easing::Lerp(1.0f, s.bodyThreshold, Easing::SmoothStep(appearP / delay))
+                                           : Easing::Lerp(s.bodyThreshold, 0.0f, Easing::SmoothStep((appearP - delay) / (1.0f - delay)));
     st.dissolveEdgeRange = s.dissolveEdgeRange;
-    st.butterflyScale = Easing::Lerp(s.startScale, s.appearEndScale, Smooth(appearP));
+    st.butterflyScale = Easing::Lerp(s.startScale, s.appearEndScale, Easing::SmoothStep(appearP));
     break;
   }
   case RebirthPhase::Charge:
@@ -198,13 +192,13 @@ void RebirthDirector::Evaluate_() {
     break;
   case RebirthPhase::Burst:
     // バースト: 一気に広がりきる大きさと、浮かぶ高さへ
-    st.butterflyScale = Easing::Lerp(s.appearEndScale, s.fullScale, Smooth(burstP));
-    basePosition = {core.x, core.y + Easing::Lerp(s.appearLift, s.hoverHeight, Smooth(burstP)), core.z};
+    st.butterflyScale = Easing::Lerp(s.appearEndScale, s.fullScale, Easing::SmoothStep(burstP));
+    basePosition = {core.x, core.y + Easing::Lerp(s.appearLift, s.hoverHeight, Easing::SmoothStep(burstP)), core.z};
     break;
   case RebirthPhase::Settle:
     // 落ち着き: 少し浮かぶ
     st.butterflyScale = s.fullScale;
-    basePosition = {core.x, core.y + s.hoverHeight + s.settleRise * Smooth(settleP), core.z};
+    basePosition = {core.x, core.y + s.hoverHeight + s.settleRise * Easing::SmoothStep(settleP), core.z};
     break;
   case RebirthPhase::Fly:
   case RebirthPhase::Done: {
@@ -214,7 +208,7 @@ void RebirthDirector::Evaluate_() {
     const float accel = std::pow(flyP, s.flyEasePower);
     const Vector3 settledPosition{hoverPosition.x, hoverPosition.y + s.settleRise, hoverPosition.z};
     basePosition = {settledPosition.x, settledPosition.y + s.flyUp * accel, settledPosition.z + s.flyForward * accel};
-    st.butterflyRotate = {-s.noseUpRadians * Smooth(flyP), 0.0f, 0.0f};
+    st.butterflyRotate = {-s.noseUpRadians * Easing::SmoothStep(flyP), 0.0f, 0.0f};
     break;
   }
   default:
@@ -227,8 +221,8 @@ void RebirthDirector::Evaluate_() {
   const float burstAnimLength = (std::max)(s.reviveBurstEndSec - s.reviveChargeEndSec, kMinSeconds);
   const float overshootDelay = s.burstSeconds * std::clamp((s.reviveOvershootSec - s.reviveChargeEndSec) / burstAnimLength, 0.0f, 1.0f);
   if (sinceBurst >= 0.0f) {
-    const float rise = Smooth(Progress(sinceBurst, 0.0f, overshootDelay));
-    const float fall = 1.0f - Smooth(Progress(sinceBurst, overshootDelay, s.flashSeconds));
+    const float rise = Easing::SmoothStep(Progress(sinceBurst, 0.0f, overshootDelay));
+    const float fall = 1.0f - Easing::SmoothStep(Progress(sinceBurst, overshootDelay, s.flashSeconds));
     st.flashAmount = (sinceBurst < overshootDelay ? rise : fall) * s.flashGain;
     st.flashColor = s.flashColor;
   }
@@ -241,7 +235,7 @@ void RebirthDirector::Evaluate_() {
 
   // --- カメラ: Appear から Charge にかけて、巣の近くへ寄りながら、注視点を巣から蝶へ移す(それ以後は動かさない)。Fly で蝶を追って上を向く ---
   st.cameraOverride = st.phase != RebirthPhase::Gather;
-  const float pull = Smooth(Progress(elapsed_, gatherEnd, s.appearSeconds + s.chargeSeconds));
+  const float pull = Easing::SmoothStep(Progress(elapsed_, gatherEnd, s.appearSeconds + s.chargeSeconds));
   // 降下の終点から、巣の近く(巣の中心の上 approachHeight、後ろ approachBack)へ寄る。蝶の誕生を近くで見せる
   const Vector3 approachEye{start_.nestCenter.x, start_.nestCenter.y + s.approachHeight, start_.nestCenter.z - s.approachBack};
   const Vector3 pulledEye = Easing::Lerp(start_.cameraEye, approachEye, pull);
@@ -258,7 +252,7 @@ void RebirthDirector::Evaluate_() {
 
   // --- 雲が画面を満たす ---
   if (flying) {
-    st.cloudFill = Smooth(Progress(flyP, s.fillStart, s.fillEnd - s.fillStart));
+    st.cloudFill = Easing::SmoothStep(Progress(flyP, s.fillStart, s.fillEnd - s.fillStart));
   }
 
   // --- ゲームへの切り替えの要求(1 回) ---

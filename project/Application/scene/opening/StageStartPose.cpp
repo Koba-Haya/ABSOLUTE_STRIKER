@@ -1,4 +1,5 @@
 #include "StageStartPose.h"
+#include "Easing.h"
 
 #include "Method.h"
 
@@ -11,10 +12,6 @@ float Progress(float elapsed, float duration) {
     return 1.0f;
   }
   return std::clamp(elapsed / duration, 0.0f, 1.0f);
-}
-
-float SmoothStep(float t) {
-  return t * t * (3.0f - 2.0f * t);
 }
 
 StageStartPose MakePose(const StageStartSettings &settings, float blend) {
@@ -49,7 +46,7 @@ float BoostAt(const StageStartSettings &settings, float returnElapsedSeconds) {
   if (decaySeconds <= 0.0f) {
     return 0.0f;
   }
-  return 1.0f - SmoothStep(Progress(returnElapsedSeconds - breakSeconds, decaySeconds));
+  return 1.0f - Easing::SmoothStep(Progress(returnElapsedSeconds - breakSeconds, decaySeconds));
 }
 
 } // namespace StageStartMath

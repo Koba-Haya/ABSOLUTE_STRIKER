@@ -16,12 +16,6 @@ namespace {
 // ディゾルブのしきい値の上限。マスクの最大値(1)以上にして、外殻のすべての画素を消す
 constexpr float kThresholdAllGone = 1.0f;
 
-// 0 〜 1 のなめらかな補間(始まりと終わりがゆるやか)
-float Smooth01(float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
-
 } // namespace
 
 void BossDefeatVisual::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, std::shared_ptr<AbsoluteEngine::GameObject> shards,
@@ -117,10 +111,10 @@ void BossDefeatVisual::Update(ClearPhase phase, float phaseProgress, float delta
     if (UsesVoronoiCrack_()) {
       // ひびの段階(ボロノイ): 外殻は消さずに、表面のひびが、広がり始める位置から外へ広がる
       ApplyShell_(false, 0.0f);
-      ApplyCrack_(Smooth01(p));
+      ApplyCrack_(Easing::SmoothStep(p));
     } else {
       // ひびの段階(マスク画像): 溝が開く。ひびの段階のないボス(crackEnd_ == 0)は、ここでは変化しない
-      ApplyShell_(true, crackEnd_ * Smooth01(p));
+      ApplyShell_(true, crackEnd_ * Easing::SmoothStep(p));
     }
     break;
   case ClearPhase::Peel:

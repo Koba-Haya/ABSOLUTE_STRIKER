@@ -7,9 +7,6 @@ namespace DeathPhaseMath {
 // 世界の時間の速さ: 止まる(ヒットストップ)
 constexpr float kStoppedTimeScale = 0.0f;
 
-// 0 〜 1 の値を、なめらかに(両端でゆっくり)変える。範囲の外は 0 〜 1 に収める
-float SmoothStep(float t);
-
 // ヒットストップのあとの、スローモーションの世界の時間の速さ。ヒットストップが終わってから、settings.slowMotionScale へなめらかに移る。
 // totalElapsed: 演出の始まりからの実時間(秒)
 float SlowMotionScale(const PlayerDeathSettings &settings, float totalElapsed);

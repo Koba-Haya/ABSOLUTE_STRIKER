@@ -51,10 +51,6 @@ constexpr float kBackOvershoot = 1.70158f;
 constexpr uint32_t kRandomSeed = 12345u;
 constexpr float kTwoPi = 6.2831853f;
 
-float EaseOut(float t) {
-  const float c = Easing::Saturate(t);
-  return 1.0f - (1.0f - c) * (1.0f - c) * (1.0f - c);
-}
 float EaseOutBack(float t) {
   const float c = Easing::Saturate(t);
   const float c3 = kBackOvershoot + 1.0f;
@@ -337,7 +333,7 @@ void StageNameClouds::Draw(Renderer *renderer, const Matrix4x4 &frame) {
     float size = EaseOutBack(k);
 
     // 文字の中の位置: 育つにつれて、ずれた位置から、本来の位置へ集まる。組み上がったあとは、ごくわずかに揺れる
-    const float settle = 1.0f - EaseOut(k);
+    const float settle = 1.0f - Easing::EaseOutCubic(k);
     const float wobble = k >= 1.0f ? kWobbleAmplitude : 0.0f;
     Vector3 local{puff.target.x + puff.startOffset.x * settle + std::sin(time_ * kWobbleSpeed + puff.phase) * wobble,
                   puff.target.y + puff.startOffset.y * settle + std::cos(time_ * kWobbleSpeed + puff.phase) * wobble,

@@ -30,10 +30,6 @@ struct Hit {
   float tFar;
 };
 
-float SmoothStep(float edge0, float edge1, float x) {
-  const float t = Easing::Saturate((x - edge0) / (edge1 - edge0));
-  return t * t * (3.0f - 2.0f * t);
-}
 float Remap(float v, float oldMin, float oldMax) { return (v - oldMin) / (std::max)(oldMax - oldMin, kMinRange); }
 float Fbm(const std::array<float, 4> &value, int first) {
   return value[first] * kFbmWeightA + value[first + 1] * kFbmWeightB + value[first + 2] * kFbmWeightC;
@@ -70,13 +66,13 @@ float Density(const CloudVolume &volume, const VolumeCloudSettings &look, float 
   const float ny = local.y / half.y;
   const float nz = local.z / half.z;
   const float radius = std::sqrt(nx * nx + ny * ny + nz * nz);
-  const float fade = 1.0f - SmoothStep(1.0f - (std::max)(look.edgeFade, kMinEdgeFade), 1.0f, radius);
+  const float fade = 1.0f - Easing::SmoothStep(1.0f - (std::max)(look.edgeFade, kMinEdgeFade), 1.0f, radius);
   if (fade <= 0.0f) {
     return 0.0f;
   }
   const float hardness = look.edge.style == CloudEdgeStyle::SharpLightRim ? look.edge.hardness : 0.0f;
   float remaining = volume.MaskValueAt(p);
-  remaining = Easing::Lerp(remaining, SmoothStep(kHardRemainingLow, kHardRemainingHigh, remaining), hardness);
+  remaining = Easing::Lerp(remaining, Easing::SmoothStep(kHardRemainingLow, kHardRemainingHigh, remaining), hardness);
   if (remaining <= 0.0f) {
     return 0.0f;
   }
@@ -91,7 +87,7 @@ float Density(const CloudVolume &volume, const VolumeCloudSettings &look, float 
         {position.x * look.detailScale, position.y * look.detailScale, position.z * look.detailScale});
     density = Easing::Saturate(Remap(density, Fbm(detail, 0) * look.erosion, 1.0f));
   }
-  density = Easing::Lerp(density, SmoothStep(0.0f, kHardShapeHigh, density), hardness);
+  density = Easing::Lerp(density, Easing::SmoothStep(0.0f, kHardShapeHigh, density), hardness);
   return density * remaining * volume.GetDensityScale();
 }
 

@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "HudLockMarkEffect.h"
+#include "Easing.h"
 #include "AimPalette.h"
 #include <algorithm>
 #include <cmath>
@@ -68,11 +69,6 @@ constexpr int kBurstSpreadKinds = 3;
 constexpr float kBurstFall = 18.0f; // 落ちる距離
 constexpr float kBurstSpin = 5.0f;
 constexpr float kBurstFlakeSize = 17.0f;
-
-float EaseOut(float t) {
-  const float u = 1.0f - std::clamp(t, 0.0f, 1.0f);
-  return 1.0f - u * u * u;
-}
 
 float Unit(float radius) { return std::clamp(radius, kMinUnit, kMaxUnit); }
 } // namespace
@@ -157,7 +153,7 @@ void HudLockMarkEffect::DrawActive_(const Mark &mark) {
     const float t = mark.age / kGatherEnd;
     const float endRadius = unit * kSnapRingStart;
     for (int i = 0; i < kGatherCount; ++i) {
-      const float u = EaseOut(t * (1.0f + kGatherDelay) - kGatherDelay * static_cast<float>(i) / kGatherCount);
+      const float u = Easing::EaseOutCubic(t * (1.0f + kGatherDelay) - kGatherDelay * static_cast<float>(i) / kGatherCount);
       const float angle = kTwoPi * static_cast<float>(i) / kGatherCount + u * kGatherSwirl;
       const float radius = endRadius + std::max(0.0f, kGatherRadius - endRadius) * (1.0f - u);
       flakes_.Add({p.x + std::cos(angle) * radius, p.y + std::sin(angle) * radius},
@@ -168,7 +164,7 @@ void HudLockMarkEffect::DrawActive_(const Mark &mark) {
   }
 
   if (mark.age < kSnapEnd) {
-    const float u = EaseOut((mark.age - kGatherEnd) / (kSnapEnd - kGatherEnd));
+    const float u = Easing::EaseOutCubic((mark.age - kGatherEnd) / (kSnapEnd - kGatherEnd));
     DrawWings_(mark, 1.0f, kSnapStartSpread + (1.0f - kSnapStartSpread) * u, u);
     ring_.AddRing(p, unit * (kSnapRingStart + (kSnapRingEnd - kSnapRingStart) * u), kSnapRingWidth);
     ring_.Draw(style, 1.0f - u);
@@ -196,7 +192,7 @@ void HudLockMarkEffect::DrawLeaving_(const Mark &mark) {
     return;
   }
   const float t = mark.lost / kBurstSeconds;
-  const float spread = EaseOut(t);
+  const float spread = Easing::EaseOutCubic(t);
   for (int i = 0; i < kBurstCount; ++i) {
     const float angle = kTwoPi * static_cast<float>(i) / kBurstCount;
     const float radius =

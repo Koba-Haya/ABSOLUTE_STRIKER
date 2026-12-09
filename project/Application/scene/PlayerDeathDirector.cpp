@@ -1,4 +1,5 @@
 #include "PlayerDeathDirector.h"
+#include "Easing.h"
 #include "death/DeathCoverPhase.h"
 #include "death/DeathHitStopPhase.h"
 #include "death/DeathPhaseMath.h"
@@ -96,7 +97,7 @@ PlayerDeathPose PlayerDeathDirector::GetPlayerPose() const {
                    start_.position.z + start_.forward.z * forwardDistance};
 
   // 機首が、だんだん下を向く(Transform の x まわりの正の回転が、機首を下げる向き)
-  const float nose = settings_.noseDropSeconds > 0.0f ? DeathPhaseMath::SmoothStep(t / settings_.noseDropSeconds) : 1.0f;
+  const float nose = settings_.noseDropSeconds > 0.0f ? Easing::SmoothStep(t / settings_.noseDropSeconds) : 1.0f;
   pose.rotate.x += settings_.noseDropRadians * nose;
   return pose;
 }

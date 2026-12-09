@@ -1,4 +1,5 @@
 #include "BossShatter.h"
+#include "Easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,11 +19,6 @@ constexpr float kTwoPi = 2.0f * kPi;
 constexpr float kMinDirectionLength = 1e-4f;
 // 体積の下限(体積が 0 の欠片が、重心の計算で無視されすぎないように)
 constexpr float kMinVolume = 1e-4f;
-
-float Smooth01(float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
 
 Vector3 Plus(const Vector3 &a, const Vector3 &b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 Vector3 Minus(const Vector3 &a, const Vector3 &b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
@@ -217,7 +213,7 @@ Vector3 BossShatter::HeldOffset_(const Shard &shard, ClearPhase phase, float pro
   if (phase == ClearPhase::Crack) {
     // コアに近い欠片から順に開く。外側の欠片は、遅れて開き始める
     const float delay = shard.rank * settings_.crackDelaySpread;
-    open = Smooth01((progress - delay) / (std::max)(1.0f - delay, kMinDirectionLength));
+    open = Easing::SmoothStep((progress - delay) / (std::max)(1.0f - delay, kMinDirectionLength));
     shakeEnvelope = progress;
   } else if (phase == ClearPhase::Peel) {
     // 解放されるまで、開いたまま震え続ける

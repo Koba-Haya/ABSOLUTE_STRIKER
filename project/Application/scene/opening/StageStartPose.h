@@ -57,10 +57,6 @@ namespace StageStartMath {
 // elapsed 秒のときの、duration 秒かけて進む区間の、0 〜 1 の進み具合。duration が 0 以下なら、すぐ 1 にする
 float Progress(float elapsed, float duration);
 
-// 0 〜 1 を、始まりと終わりがなめらかな S 字(smoothstep)に変える。
-// 傾きが始まりと終わりで 0 になるので、カメラが急に動き出したり、急に止まったりしない
-float SmoothStep(float t);
-
 // 俯瞰の度合い(blend: 0 = 通常の視点、1 = 俯瞰)から、カメラのずれを求める
 StageStartPose MakePose(const StageStartSettings &settings, float blend);
 

@@ -84,7 +84,6 @@ constexpr float kFlashHalfWidth = 1.6f;
 Vector3 Plus(const Vector3 &a, const Vector3 &b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 Vector3 Minus(const Vector3 &a, const Vector3 &b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 Vector3 Times(const Vector3 &v, float s) { return {v.x * s, v.y * s, v.z * s}; }
-float Smooth01(float u) { return u * u * (3.0f - 2.0f * u); }
 
 // 位相(0〜1)。時間が大きくなっても精度が落ちないよう、double のまま周期で割った余りを取る
 float PhaseOf(double time, float periodSec) {
@@ -150,14 +149,14 @@ void FillStreaks(TitleState &state, const Vector3 &playerPos, float launchU, flo
     float alpha = Lerp1(kStreakMinAlpha, kStreakMaxAlpha, Hash01(id, 6)) * boost * gain;
 
     // 周期の端(出現・消滅)と、カメラに近すぎる所で消す
-    const float edgeZ = (std::min)(Smooth01(Easing::Saturate(zInPeriod / kStreakEdgeFade)),
-                                   Smooth01(Easing::Saturate((kStreakPeriodZ - zInPeriod) / kStreakEdgeFade)));
-    const float edgeX = (std::min)(Smooth01(Easing::Saturate(xInPeriod / kStreakEdgeFadeX)),
-                                   Smooth01(Easing::Saturate((kStreakPeriodX - xInPeriod) / kStreakEdgeFadeX)));
+    const float edgeZ = (std::min)(Easing::SmoothStep(Easing::Saturate(zInPeriod / kStreakEdgeFade)),
+                                   Easing::SmoothStep(Easing::Saturate((kStreakPeriodZ - zInPeriod) / kStreakEdgeFade)));
+    const float edgeX = (std::min)(Easing::SmoothStep(Easing::Saturate(xInPeriod / kStreakEdgeFadeX)),
+                                   Easing::SmoothStep(Easing::Saturate((kStreakPeriodX - xInPeriod) / kStreakEdgeFadeX)));
     const float edge = edgeZ * edgeX;
     const Vector3 toCamera = Minus(eye, pos);
     const float distance = Length(toCamera);
-    const float nearFade = Smooth01(Easing::Saturate((distance - kStreakNearFadeStart) / (kStreakNearFadeEnd - kStreakNearFadeStart)));
+    const float nearFade = Easing::SmoothStep(Easing::Saturate((distance - kStreakNearFadeStart) / (kStreakNearFadeEnd - kStreakNearFadeStart)));
     alpha *= edge * nearFade;
 
     // 筋の板は、長さ方向(Z)を保ったままカメラへ向ける(軸まわりのビルボード)
@@ -176,7 +175,7 @@ struct CameraShot {
 
 // カット別のカメラ。playerNow: 現在の自機位置, playerAtShotStart: カット開始時の自機位置, u: カット内の進行(0〜1)
 CameraShot EvaluateShot(int shot, const Vector3 &playerNow, const Vector3 &playerAtShotStart, float u) {
-  const float e = Smooth01(u);
+  const float e = Easing::SmoothStep(u);
   switch (shot) {
   case 0: {
     // ①ローアングル: 自機の進路の脇・前方に置いた固定カメラ。自機が奥から手前へ通過する
@@ -244,7 +243,7 @@ TitleState TitleDirector::Evaluate(double time, float launchProgress) const {
   const float bank = -kBankGain * vx;                 // 進行方向側の翼を下げる(Z 回転は正で右翼が上がる)
   float roll = 0.0f;
   if (!launching && shot == kRollShotIndex) {
-    roll = kTwoPi * Smooth01(Easing::Saturate((u - kRollStartRatio) / (kRollEndRatio - kRollStartRatio)));
+    roll = kTwoPi * Easing::SmoothStep(Easing::Saturate((u - kRollStartRatio) / (kRollEndRatio - kRollStartRatio)));
   }
   // 行ベクトル規約なので左から順に適用: 機首軸(Z)まわりのロール → 機首上げ(X。負の回転で機首が上を向く) → 進行方向(Y)
   const Matrix4x4 rotation = Multiply(Multiply(MakeRotateZMatrix(bank + roll), MakeRotateXMatrix(-pitchUp)), MakeRotateYMatrix(heading));
@@ -257,7 +256,7 @@ TitleState TitleDirector::Evaluate(double time, float launchProgress) const {
   state.fovY = kBaseFovY;
   if (launching) {
     // スタート演出のカメラ: 自機の余分な移動の一部しか追わないので、自機が離れていく。後ろへ引いて少し上がる
-    const float e = Smooth01(launchU);
+    const float e = Easing::SmoothStep(launchU);
     Vector3 follow = PlayerPosition(time, zOrigin);
     follow.z += launchBoost * kLaunchCameraFollow;
     follow.y += climb * kLaunchCameraClimbFollow;
@@ -278,7 +277,7 @@ TitleState TitleDirector::Evaluate(double time, float launchProgress) const {
   const float fovScale = std::tan(state.fovY * 0.5f) / std::tan(kBaseFovY * 0.5f);
   const float overlayScale = kOverlayDistance / kOverlayReferenceDistance * fovScale;
   // スタート演出の序盤: ロゴは上へ、PRESS START は下へ画面の外までスライドして消える
-  const float slide = launching ? Smooth01(Easing::Saturate(launchU / kLaunchSlideRatio)) : 0.0f;
+  const float slide = launching ? Easing::SmoothStep(Easing::Saturate(launchU / kLaunchSlideRatio)) : 0.0f;
   const float logoOffsetY = kLogoOffsetY + kLogoSlideOut * slide;
   const float startOffsetY = kStartOffsetY - kStartSlideOut * slide;
   const Vector3 overlayCenter = Plus(state.cameraEye, Times(forward, kOverlayDistance));

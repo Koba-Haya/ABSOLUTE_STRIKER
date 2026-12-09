@@ -40,12 +40,6 @@ constexpr const char *kWhiteTexturePath = "resources/app/cube/white100x100.png";
 constexpr float kScreenWidth = 1280.0f;
 constexpr float kScreenHeight = 720.0f;
 
-// 0〜1 の値を、始まりと終わりがなめらかな曲線にする
-float Smooth(float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
-
 #ifdef USE_IMGUI
 // 調整窓の位置(左上の Title / Retry の窓と重ならないよう、その下)と、スライダーの範囲
 constexpr float kDebugWindowX = 10.0f;
@@ -93,7 +87,7 @@ void GameOverBackdrop::Update(float deltaTime, float revealProgress) {
   time_ += deltaTime;
   islands_.Update(deltaTime);
   const float progress = debugRevealOverride_ ? debugReveal_ : revealProgress;
-  const float ease = Smooth(progress);
+  const float ease = Easing::SmoothStep(progress);
   // 降下は、遷移が晴れきってから進める(それまでは、落下の最後から落ち着いた姿勢への移りだけ)
   if (ease >= kSettledEase) {
     settledTime_ += deltaTime;
@@ -101,7 +95,7 @@ void GameOverBackdrop::Update(float deltaTime, float revealProgress) {
     settledTime_ = 0.0f;
   }
   const float descentRatio = debugDescentOverride_ ? debugDescent_ : (descentSeconds_ > 0.0f ? settledTime_ / descentSeconds_ : 1.0f);
-  descent_ = Smooth(descentRatio);
+  descent_ = Easing::SmoothStep(descentRatio);
   ApplyLook_(ease);
 }
 

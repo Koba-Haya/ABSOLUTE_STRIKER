@@ -15,11 +15,6 @@ namespace {
 // 渦の軸(真上。巣のまわりを水平に回す)
 const Vector3 kSwirlAxis{0.0f, 1.0f, 0.0f};
 
-float Smooth(float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
-
 // 初期化の直後、粒の全消去をもう一度要求するフレーム数(前の演出の粒が、最初の数フレームに残らないための念押し)
 constexpr uint32_t kRepeatClearFrames = 2;
 constexpr uint32_t kGroundSegments = 4;           // 地面の吹き飛びの方向の数(バーストのプールの大きさに合わせる)
@@ -152,7 +147,7 @@ void GameOverAsh::Update(float deltaTime, float settledSeconds) {
 
   // 1. 段階の進行。次の段階は、段階のクラスが決める(降下の時間で漂いから集まりへ、集まりきったら灯りへ)
   UpdateState_(deltaTime, settledSeconds);
-  const float gather = state_->IsConverging() ? Smooth(GetGatherProgress()) : 0.0f;
+  const float gather = state_->IsConverging() ? Easing::SmoothStep(GetGatherProgress()) : 0.0f;
   const bool glowing = state_->IsGlowing();
   gatherEase_ = gather;
   glowTime_ += deltaTime;
@@ -180,7 +175,7 @@ void GameOverAsh::Update(float deltaTime, float settledSeconds) {
   }
 
   // 5. 核: 集まった量(集まりの進み)に応じて強くなり、灯りの間は脈打つ。外からの boost を足す
-  const float coreProgress = Smooth((GetGatherProgress() - settings_.coreEaseStart) / std::max(1.0f - settings_.coreEaseStart, GameOverAshDefaults::kMinGatherSeconds));
+  const float coreProgress = Easing::SmoothStep((GetGatherProgress() - settings_.coreEaseStart) / std::max(1.0f - settings_.coreEaseStart, GameOverAshDefaults::kMinGatherSeconds));
   const float intensity = (state_->IsConverging() ? settings_.coreIntensity * coreProgress : 0.0f) + coreBoost_;
   EmberCoreSettings coreLook = settings_.core;
   coreLook.size *= std::max(coreSizeScale_, 0.0f); // 溜めで光を圧縮する

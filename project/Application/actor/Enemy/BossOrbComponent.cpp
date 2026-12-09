@@ -1,4 +1,5 @@
 #include "BossOrbComponent.h"
+#include "Easing.h"
 #include "../Bullet/GustComponent.h"
 #include "AbsoluteEngine/scene/GameObject.h"
 #include "../Bullet/HomingBulletComponent.h"
@@ -19,18 +20,6 @@ constexpr float kParallelLimit = 0.9f;
 // 自機と、自機の弾のタグ(GameObject::GetTag の値)
 constexpr const char* kPlayerTag = "Player";
 constexpr const char* kPlayerBulletTag = "PlayerBullet";
-
-// 0 〜 1 の t を、始めが速く、終わりが遅いように返す(広がって、周りの位置へ着く動き用)
-float EaseOut(float t) {
-    const float c = std::clamp(t, 0.0f, 1.0f);
-    return 1.0f - (1.0f - c) * (1.0f - c);
-}
-
-// 0 〜 1 の t を、始めと終わりをなめらかにして返す
-float SmoothStep(float edge0, float edge1, float x) {
-    const float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
 
 Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
 
@@ -74,7 +63,7 @@ Vector3 BossOrbComponent::ComputeHoldPosition_() const {
     // 玉は、円周に等間隔で並ぶ(画面に平行な面の上)
     const float angle = kFirstSlotAngle + kTwoPi * static_cast<float>(slot_) / static_cast<float>(slotCount_);
     // 現れるときは、ボスの中心の近くから、周りの位置へ広がる
-    const float radius = kSlotRadius * (kAppearStartRadiusRatio + (1.0f - kAppearStartRadiusRatio) * EaseOut(look_.appear));
+    const float radius = kSlotRadius * (kAppearStartRadiusRatio + (1.0f - kAppearStartRadiusRatio) * Easing::EaseOutQuad(look_.appear));
     const float bob = kBobAmplitude * std::sin(look_.age * kBobSpeed + static_cast<float>(slot_) * kBobPhasePerSlot) * look_.appear;
     const float c = std::cos(angle) * radius;
     const float s = std::sin(angle) * radius + bob;
@@ -127,7 +116,7 @@ void BossOrbComponent::UpdateSpiral_(const Vector3& direction) {
 
     // 半径: 飛び出しから少しずつ広がり、着弾へ向けて 0 へ収束する(最後は、曲線の真上に重なる)
     const float ramp = std::clamp(flightAge_ / kSpiralRampInSec, 0.0f, 1.0f);
-    const float converge = 1.0f - SmoothStep(kSpiralConvergeStart, 1.0f, progress_);
+    const float converge = 1.0f - Easing::SmoothStep(kSpiralConvergeStart, 1.0f, progress_);
     const float radius = kSpiralRadius * ramp * converge;
     const float angle = flightAge_ * kSpiralTurnsPerSec * kTwoPi + look_.seed;
     const float a = std::cos(angle) * radius;
@@ -240,7 +229,7 @@ void BossOrbComponent::Update(float deltaTime) {
                     Vector3 toTarget = Sub(target->GetTransform().translate, position);
                     if (Length(toTarget) > kMinDirectionLength) {
                         toTarget = Normalize(toTarget);
-                        const float pull = kAimPullBackDistance * EaseOut(look_.aim);
+                        const float pull = kAimPullBackDistance * Easing::EaseOutQuad(look_.aim);
                         position = { position.x - toTarget.x * pull, position.y - toTarget.y * pull, position.z - toTarget.z * pull };
                     }
                 }
