@@ -53,6 +53,22 @@ unsigned int TimelineEditorWindow::GetTrackColor(size_t trackIndex) {
     return kPalette[trackIndex % kPaletteSize];
 }
 
+void TimelineEditorWindow::ApplyWithUndo_(const std::function<void()>& mutate) {
+    // Undo用に変更前のスナップショットを保存する
+    const std::string beforeSnapshot = manager_->SerializeToString();
+    mutate();
+    // 変更後のスナップショットを保存し、Undo/Redoコマンドを発行する
+    if (commandManager_) {
+        const std::string afterSnapshot = manager_->SerializeToString();
+        auto cmd = std::make_shared<TimelineCommand>(
+            [mgr = manager_, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
+            [mgr = manager_, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
+        );
+        commandManager_->AddCommand(cmd);
+    }
+    if (onModified_) onModified_();
+}
+
 bool TimelineEditorWindow::DrawToolbar(const std::string& timelineFilePath) {
     (void)timelineFilePath; // Save/Loadボタン廃止（オートセーブに統一）によりファイルパスは直接使わない
     bool debugCameraToggled = false; // Debug Camera の切り替えボタンが押されたか
@@ -95,19 +111,11 @@ bool TimelineEditorWindow::DrawToolbar(const std::string& timelineFilePath) {
     if (ImGui::Button("+ Add Event")) {
         if (manager_->GetTracks().empty()) {
             // トラックが無ければデフォルトトラックを自動作成する（Undo対応）
-            const std::string beforeSnapshot = manager_->SerializeToString();
-            auto track = std::make_unique<TimelineTrack>();
-            track->SetName("Main");
-            manager_->AddTrack(std::move(track));
-            if (commandManager_) {
-                const std::string afterSnapshot = manager_->SerializeToString();
-                auto cmd = std::make_shared<TimelineCommand>(
-                    [mgr = manager_, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
-                    [mgr = manager_, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
-                );
-                commandManager_->AddCommand(cmd);
-            }
-            if (onModified_) onModified_();
+            ApplyWithUndo_([this]() {
+                auto track = std::make_unique<TimelineTrack>();
+                track->SetName("Main");
+                manager_->AddTrack(std::move(track));
+            });
         }
         addEventTargetTrackIndex_ = static_cast<int>(manager_->GetTracks().size()) - 1;
         addEventTime_ = manager_->GetCurrentTime();
@@ -185,18 +193,7 @@ void TimelineEditorWindow::DrawTracks() {
             ImGui::TextUnformatted(track->GetName().c_str());
             ImGui::SameLine();
             if (ImGui::SmallButton("x")) {
-                // Undo用に変更前のスナップショットを保存する
-                const std::string beforeSnapshot = manager_->SerializeToString();
-                manager_->RemoveTrack(i);
-                if (commandManager_) {
-                    const std::string afterSnapshot = manager_->SerializeToString();
-                    auto cmd = std::make_shared<TimelineCommand>(
-                        [mgr = manager_, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
-                        [mgr = manager_, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
-                    );
-                    commandManager_->AddCommand(cmd);
-                }
-                if (onModified_) onModified_();
+                ApplyWithUndo_([this, i]() { manager_->RemoveTrack(i); });
                 trackRemoved = true;
             }
             if (!trackRemoved) {
@@ -240,21 +237,11 @@ void TimelineEditorWindow::DrawTracks() {
         ImGui::InputText("トラック名", newTrackName_, sizeof(newTrackName_));
         ImGui::Separator();
         if (ImGui::Button("追加")) {
-            // Undo用に変更前のスナップショットを保存する
-            const std::string beforeSnapshot = manager_->SerializeToString();
-            auto track = std::make_unique<TimelineTrack>();
-            track->SetName(newTrackName_);
-            manager_->AddTrack(std::move(track));
-            // 変更後のスナップショットを保存し、Undo/Redoコマンドを発行する
-            if (commandManager_) {
-                const std::string afterSnapshot = manager_->SerializeToString();
-                auto cmd = std::make_shared<TimelineCommand>(
-                    [mgr = manager_, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
-                    [mgr = manager_, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
-                );
-                commandManager_->AddCommand(cmd);
-            }
-            if (onModified_) onModified_();
+            ApplyWithUndo_([this]() {
+                auto track = std::make_unique<TimelineTrack>();
+                track->SetName(newTrackName_);
+                manager_->AddTrack(std::move(track));
+            });
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
@@ -408,18 +395,7 @@ void TimelineEditorWindow::DrawTrackLane(size_t trackIndex, float laneWidth) {
 
     // 削除が要求されたイベントを処理する（ループ外でイテレータ無効化を防ぐ）
     if (removeIndex != SIZE_MAX) {
-        // Undo用に変更前のスナップショットを保存する（トラック削除等と同じパターン）
-        const std::string beforeSnapshot = manager_->SerializeToString();
-        track->RemoveEvent(removeIndex);
-        if (commandManager_) {
-            const std::string afterSnapshot = manager_->SerializeToString();
-            auto cmd = std::make_shared<TimelineCommand>(
-                [mgr = manager_, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
-                [mgr = manager_, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
-            );
-            commandManager_->AddCommand(cmd);
-        }
-        if (onModified_) onModified_();
+        ApplyWithUndo_([&]() { track->RemoveEvent(removeIndex); });
     }
 
     // InvisibleButton でレーン全体を ImGui のヒット領域にする
@@ -495,19 +471,10 @@ void TimelineEditorWindow::DrawAddEventPopup() {
         if (addEventTargetTrackIndex_ >= 0 &&
             addEventTargetTrackIndex_ < static_cast<int>(manager_->GetTracks().size())) {
 
-            // Undo用に変更前のスナップショットを保存する（トラック追加等と同じパターン）
-            const std::string beforeSnapshot = manager_->SerializeToString();
-            manager_->GetTrack(static_cast<size_t>(addEventTargetTrackIndex_))
-                ->AddEvent(std::move(pendingEvent_), addEventTime_);
-            if (commandManager_) {
-                const std::string afterSnapshot = manager_->SerializeToString();
-                auto cmd = std::make_shared<TimelineCommand>(
-                    [mgr = manager_, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
-                    [mgr = manager_, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
-                );
-                commandManager_->AddCommand(cmd);
-            }
-            if (onModified_) onModified_();
+            ApplyWithUndo_([this]() {
+                manager_->GetTrack(static_cast<size_t>(addEventTargetTrackIndex_))
+                    ->AddEvent(std::move(pendingEvent_), addEventTime_);
+            });
         }
         pendingEvent_.reset();
         ImGui::CloseCurrentPopup();

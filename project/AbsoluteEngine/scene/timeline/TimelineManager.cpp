@@ -227,6 +227,24 @@ bool TimelineManager::SaveToFile(const std::string& filePath) const {
     return true;
 }
 
+void TimelineManager::ReplaceTracksFromJson_(const nlohmann::json& j) {
+    // Durationはレールから動的に算出するため、JSON内の値（旧フォーマット互換）は無視する
+    tracks_.clear();
+
+    if (j.contains("tracks") && j["tracks"].is_array()) {
+        for (const auto& trackJson : j["tracks"]) {
+            auto track = std::make_unique<TimelineTrack>();
+            track->Deserialize(trackJson);
+            tracks_.push_back(std::move(track));
+        }
+    }
+
+    // 読み込み・復元のあとは先頭にリセットする
+    currentTime_ = 0.0f;
+    previousTime_ = 0.0f;
+    playState_ = TimelinePlayState::Stopped;
+}
+
 bool TimelineManager::LoadFromFile(const std::string& filePath) {
     std::ifstream file(filePath);
     if (!file.is_open()) {
@@ -242,22 +260,8 @@ bool TimelineManager::LoadFromFile(const std::string& filePath) {
         return false;
     }
 
-    // Durationはレールから動的に算出するため、ファイル内の値（旧フォーマット互換）は無視する
-    tracks_.clear();
-
-    if (j.contains("tracks") && j["tracks"].is_array()) {
-        for (const auto& trackJson : j["tracks"]) {
-            auto track = std::make_unique<TimelineTrack>();
-            track->Deserialize(trackJson);
-            tracks_.push_back(std::move(track));
-        }
-    }
-
-    // 読み込み後は先頭にリセットする
-    currentTime_ = 0.0f;
-    previousTime_ = 0.0f;
+    ReplaceTracksFromJson_(j);
     reachedEnd_ = false;
-    playState_ = TimelinePlayState::Stopped;
 
     std::cout << "[TimelineManager] タイムラインデータを読み込みました: " << filePath
               << " (トラック数: " << tracks_.size() << ")" << std::endl;
@@ -316,21 +320,7 @@ bool TimelineManager::LoadFromString(const std::string& jsonStr) {
     // 現在のイベントを全てRewindしてから再構築する
     RewindAllEvents();
 
-    // Durationはレールから動的に算出するため、スナップショット内の値（旧フォーマット互換）は無視する
-    tracks_.clear();
-
-    if (j.contains("tracks") && j["tracks"].is_array()) {
-        for (const auto& trackJson : j["tracks"]) {
-            auto track = std::make_unique<TimelineTrack>();
-            track->Deserialize(trackJson);
-            tracks_.push_back(std::move(track));
-        }
-    }
-
-    // 復元後は先頭にリセットする
-    currentTime_ = 0.0f;
-    previousTime_ = 0.0f;
-    playState_ = TimelinePlayState::Stopped;
+    ReplaceTracksFromJson_(j);
 
     // ダングリングポインタ防止: 復元後は選択中イベントをクリアする
     selectedEvent_ = nullptr;

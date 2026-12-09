@@ -68,17 +68,37 @@ int32_t Wrap(int32_t i, int32_t period) { return ((i % period) + period) % perio
 
 float Fade(float t) { return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); }
 
-// 周期 period の Perlin ノイズ。(u, v, w) は 0〜1 の位置。戻り値は 0〜1
-float PerlinTile(float u, float v, float w, int32_t period, uint32_t seed) {
+// 位置が入っているマス(格子の整数の番号)と、マスの中での位置(0〜1 の小数)
+struct TileCell {
+  int32_t ix, iy, iz; // マスの番号
+  float fx, fy, fz;   // マスの中での位置
+};
+
+// (u, v, w)(0〜1 の位置)を、周期 period(1 辺のマスの数)の格子に当てはめて、マスの番号と、マスの中での位置に分ける。
+// PerlinTile と WorleyInvertedTile が共有する
+TileCell SplitTileCoord(float u, float v, float w, int32_t period) {
   const float x = u * static_cast<float>(period);
   const float y = v * static_cast<float>(period);
   const float z = w * static_cast<float>(period);
-  const int32_t ix = static_cast<int32_t>(std::floor(x));
-  const int32_t iy = static_cast<int32_t>(std::floor(y));
-  const int32_t iz = static_cast<int32_t>(std::floor(z));
-  const float fx = x - static_cast<float>(ix);
-  const float fy = y - static_cast<float>(iy);
-  const float fz = z - static_cast<float>(iz);
+  TileCell cell;
+  cell.ix = static_cast<int32_t>(std::floor(x));
+  cell.iy = static_cast<int32_t>(std::floor(y));
+  cell.iz = static_cast<int32_t>(std::floor(z));
+  cell.fx = x - static_cast<float>(cell.ix);
+  cell.fy = y - static_cast<float>(cell.iy);
+  cell.fz = z - static_cast<float>(cell.iz);
+  return cell;
+}
+
+// 周期 period の Perlin ノイズ。(u, v, w) は 0〜1 の位置。戻り値は 0〜1
+float PerlinTile(float u, float v, float w, int32_t period, uint32_t seed) {
+  const TileCell cell = SplitTileCoord(u, v, w, period);
+  const int32_t ix = cell.ix;
+  const int32_t iy = cell.iy;
+  const int32_t iz = cell.iz;
+  const float fx = cell.fx;
+  const float fy = cell.fy;
+  const float fz = cell.fz;
 
   // 立方体の 8 つの角それぞれについて、勾配と「角から点へのベクトル」の内積を求める
   float corner[2][2][2];
@@ -108,15 +128,13 @@ float PerlinTile(float u, float v, float w, int32_t period, uint32_t seed) {
 
 // 周期 period の Worley ノイズ(反転)。点の近くほど 1 に近い。戻り値は 0〜1
 float WorleyInvertedTile(float u, float v, float w, int32_t period, uint32_t seed) {
-  const float x = u * static_cast<float>(period);
-  const float y = v * static_cast<float>(period);
-  const float z = w * static_cast<float>(period);
-  const int32_t ix = static_cast<int32_t>(std::floor(x));
-  const int32_t iy = static_cast<int32_t>(std::floor(y));
-  const int32_t iz = static_cast<int32_t>(std::floor(z));
-  const float fx = x - static_cast<float>(ix);
-  const float fy = y - static_cast<float>(iy);
-  const float fz = z - static_cast<float>(iz);
+  const TileCell cell = SplitTileCoord(u, v, w, period);
+  const int32_t ix = cell.ix;
+  const int32_t iy = cell.iy;
+  const int32_t iz = cell.iz;
+  const float fx = cell.fx;
+  const float fy = cell.fy;
+  const float fz = cell.fz;
 
   // 自分のマスとまわり 26 マス(3x3x3)の点を調べ、一番近いものまでの距離(の 2 乗)を探す
   float minDistSq = 1.0e9f;

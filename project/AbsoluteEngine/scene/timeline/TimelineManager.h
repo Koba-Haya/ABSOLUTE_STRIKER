@@ -195,6 +195,11 @@ private:
     // 全イベントを強制的にRewindするヘルパー（Stop時用）
     void RewindAllEvents();
 
+    // JSON の "tracks" の配列から、トラックを作り直す(いまのトラックは捨てる)。
+    // 読み込んだあとは先頭(時間 0、停止)にリセットする。ファイルからの読み込み(LoadFromFile)と、スナップショットからの復元
+    // (LoadFromString)の共通の処理。"tracks" が無い、配列でないときは、トラックなしになる
+    void ReplaceTracksFromJson_(const nlohmann::json& j);
+
 private:
     // RailCameraComponent未接続時に使うフォールバックの長さ（秒）
     static constexpr float kFallbackDuration_ = 60.0f;

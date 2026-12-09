@@ -138,6 +138,13 @@ private:
     // エミッタのスロットへ、desc の内容を書き込む(射出のタイマー frequencyTime と emit は触らない)
     static void WriteEmitterDesc_(GPUEmitter& em, const EmitterDesc& desc);
 
+    // バースト用のプール(ラウンドロビン)から次の枠を取り、desc の内容で、1 回だけ(ワンショットで) emit を立てる。
+    // EmitBurst と EmitStyledBurst が共有する(desc の中身だけが違う)
+    void FireBurstEmitter_(const EmitterDesc& desc);
+
+    // 位置 position、半径 radius の球から、count 個を出すバーストの説明を作る(頻度タイマーは使わない)
+    static EmitterDesc MakeSphereBurstDesc_(const Vector3& position, uint32_t count, float radius);
+
     DirectXCommon* dx_ = nullptr;
 
     // Resource

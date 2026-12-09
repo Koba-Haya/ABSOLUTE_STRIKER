@@ -154,6 +154,68 @@ void EditorUIManager::DrawAssetBrowser(SceneWorld& world) {
   ImGui::End();
 }
 
+void EditorUIManager::AddObjectAndSelect_(SceneWorld& world, const std::shared_ptr<GameObject>& obj) {
+  if (commandManager_) {
+    commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(obj, &world));
+  } else {
+    world.Add(obj);
+    SetSceneModified();
+  }
+  SelectObject(obj);
+}
+
+void EditorUIManager::PlacePrefab_(SceneWorld& world, const std::string& fullPath, const Vector3* position) {
+  auto prefabInstance = SceneSerializer::LoadPrefab(fullPath, world.Deps());
+  if (!prefabInstance) return;
+  if (position) prefabInstance->SetPosition(*position);
+  AddObjectAndSelect_(world, prefabInstance);
+}
+
+// モデルのファイル modelPath を表示するオブジェクトを作る(名前はファイル名から。空なら "Model")。position に置く。シーンへは加えない
+static std::shared_ptr<GameObject> CreateModelObject(const char* modelPath, const Vector3& position) {
+  std::filesystem::path p(modelPath);
+  std::string objName = p.stem().string();
+  if (objName.empty()) objName = "Model";
+
+  auto newObj = std::make_shared<AbsoluteEngine::GameObject>(objName);
+  auto modelComp = std::make_unique<ModelComponent>();
+  modelComp->LoadModel(modelPath);
+  newObj->AddComponent(std::move(modelComp));
+  newObj->SetPosition(position);
+  return newObj;
+}
+
+// ウィンドウ(Viewport)の描画領域の中での、マウスの位置
+struct ViewportMouse {
+  ImVec2 min;   // 描画領域の左上(画面の座標。タイトルバーなどは除く)
+  ImVec2 max;   // 描画領域の右下
+  float u;      // 描画領域の中での横の割合(0 〜 1 なら、領域の中)
+  float v;      // 同、縦の割合
+  bool inside;  // マウスが描画領域の中にあるか
+};
+
+// いまの ImGui のウィンドウの描画領域と、その中でのマウスの位置を求める
+static ViewportMouse GetViewportMouse() {
+  const ImVec2 mousePos = ImGui::GetMousePos();
+  // タイトルバー等を除いた実際の描画領域を取得する
+  ImVec2 vMin = ImGui::GetWindowContentRegionMin();
+  ImVec2 vMax = ImGui::GetWindowContentRegionMax();
+  const ImVec2 wPos = ImGui::GetWindowPos();
+  vMin.x += wPos.x;
+  vMin.y += wPos.y;
+  vMax.x += wPos.x;
+  vMax.y += wPos.y;
+
+  // 描画領域内での割合 (0.0 ~ 1.0)
+  ViewportMouse result;
+  result.min = vMin;
+  result.max = vMax;
+  result.u = (mousePos.x - vMin.x) / (vMax.x - vMin.x);
+  result.v = (mousePos.y - vMin.y) / (vMax.y - vMin.y);
+  result.inside = result.u >= 0.0f && result.u <= 1.0f && result.v >= 0.0f && result.v <= 1.0f;
+  return result;
+}
+
 void EditorUIManager::DrawPrefabsBrowser(SceneWorld& world) {
   ImGui::Begin("Prefabs");
   std::string prefabsPath = AbsoluteEngine::EnginePath::Resolve("resources/prefabs");
@@ -170,17 +232,7 @@ void EditorUIManager::DrawPrefabsBrowser(SceneWorld& world) {
         
         if (ImGui::Button(prefabName.c_str(), ImVec2(-FLT_MIN, 30))) {
             // クリックでも配置できるようにする
-            std::string fullPath = AbsoluteEngine::EnginePath::Resolve("resources/prefabs/" + filename);
-            auto prefabInstance = SceneSerializer::LoadPrefab(fullPath, world.Deps());
-            if (prefabInstance) {
-                if (commandManager_) {
-                  commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(prefabInstance, &world));
-              } else {
-                  world.Add(prefabInstance);
-                  SetSceneModified();
-              }
-                SelectObject(prefabInstance);
-            }
+            PlacePrefab_(world, AbsoluteEngine::EnginePath::Resolve("resources/prefabs/" + filename));
         }
 
         if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
@@ -361,23 +413,13 @@ void EditorUIManager::HandleMousePicking(const SceneWorld::ObjectList& rootObjec
 
   // 左クリックされた瞬間のみ判定
   if (ImGui::IsMouseClicked(0)) {
-    ImVec2 mousePos = ImGui::GetMousePos();
-    
-    // タイトルバー等を除いた実際の描画領域を取得する
-    ImVec2 vMin = ImGui::GetWindowContentRegionMin();
-    ImVec2 vMax = ImGui::GetWindowContentRegionMax();
-    ImVec2 wPos = ImGui::GetWindowPos();
-    vMin.x += wPos.x;
-    vMin.y += wPos.y;
-    vMax.x += wPos.x;
-    vMax.y += wPos.y;
-
-    // 描画領域内での割合 (0.0 ~ 1.0)
-    float u = (mousePos.x - vMin.x) / (vMax.x - vMin.x);
-    float v = (mousePos.y - vMin.y) / (vMax.y - vMin.y);
+    // 描画領域内での、マウスの位置の割合 (0.0 ~ 1.0)
+    const ViewportMouse mouse = GetViewportMouse();
+    const float u = mouse.u;
+    const float v = mouse.v;
 
     // 領域外をクリックした場合は何もしない（一応チェック）
-    if (u < 0.0f || u > 1.0f || v < 0.0f || v > 1.0f) return;
+    if (!mouse.inside) return;
 
     // NDC（正規化デバイス座標系: -1.0 ~ 1.0, Y軸反転）
     float ndcX = u * 2.0f - 1.0f;
@@ -500,37 +542,13 @@ void EditorUIManager::DrawHierarchy(SceneWorld& world) {
   if (ImGui::BeginDragDropTarget()) {
     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_PREFAB_PATH")) {
       const char* payloadPath = (const char*)payload->Data;
-      std::string fullPath = AbsoluteEngine::EnginePath::Resolve(std::string(payloadPath));
-      auto prefabInstance = SceneSerializer::LoadPrefab(fullPath, world.Deps());
-      if (prefabInstance) {
-        if (commandManager_) {
-          commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(prefabInstance, &world));
-        } else {
-          world.Add(prefabInstance);
-          SetSceneModified();
-        }
-        SelectObject(prefabInstance);
-      }
+      PlacePrefab_(world, AbsoluteEngine::EnginePath::Resolve(std::string(payloadPath)));
     }
     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_MODEL_PATH")) {
       const char* payloadPath = (const char*)payload->Data;
-      std::filesystem::path p(payloadPath);
-      std::string objName = p.stem().string();
-      if (objName.empty()) objName = "Model";
-
-      auto newObj = std::make_shared<AbsoluteEngine::GameObject>(objName);
-      auto modelComp = std::make_unique<ModelComponent>();
-      modelComp->LoadModel(payloadPath);
-      newObj->AddComponent(std::move(modelComp));
-      newObj->SetPosition({0, 0, 0});
+      auto newObj = CreateModelObject(payloadPath, {0, 0, 0});
       
-      if (commandManager_) {
-        commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(newObj, &world));
-      } else {
-        world.Add(newObj);
-        SetSceneModified();
-      }
-      SelectObject(newObj);
+      AddObjectAndSelect_(world, newObj);
     }
     ImGui::EndDragDropTarget();
   }
@@ -544,13 +562,7 @@ void EditorUIManager::DrawHierarchy(SceneWorld& world) {
   if (ImGui::BeginPopupContextWindow("HierarchyContextWindow", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
       if (ImGui::Selectable("Create Empty")) {
           auto newObj = std::make_shared<GameObject>("GameObject");
-          if (commandManager_) {
-              commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(newObj, &world));
-          } else {
-              world.Add(newObj);
-              SetSceneModified();
-          }
-          SelectObject(newObj);
+          AddObjectAndSelect_(world, newObj);
       }
       if (ImGui::BeginMenu("Create Light")) {
           if (ImGui::Selectable("Directional Light")) {
@@ -559,24 +571,21 @@ void EditorUIManager::DrawHierarchy(SceneWorld& world) {
               lightSettings.type = LightNodeComponent::Type::Directional;
               newObj->AddComponent(std::make_unique<LightNodeComponent>(lightSettings));
               newObj->SetRotation({ 0.5f, 0.5f, 0.0f });
-              if (commandManager_) { commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(newObj, &world)); } else { world.Add(newObj); SetSceneModified(); }
-              SelectObject(newObj);
+              AddObjectAndSelect_(world, newObj);
           }
           if (ImGui::Selectable("Point Light")) {
               auto newObj = std::make_shared<GameObject>("Point Light");
               LightNodeComponent::Settings lightSettings;
               lightSettings.type = LightNodeComponent::Type::Point;
               newObj->AddComponent(std::make_unique<LightNodeComponent>(lightSettings));
-              if (commandManager_) { commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(newObj, &world)); } else { world.Add(newObj); SetSceneModified(); }
-              SelectObject(newObj);
+              AddObjectAndSelect_(world, newObj);
           }
           if (ImGui::Selectable("Spot Light")) {
               auto newObj = std::make_shared<GameObject>("Spot Light");
               LightNodeComponent::Settings lightSettings;
               lightSettings.type = LightNodeComponent::Type::Spot;
               newObj->AddComponent(std::make_unique<LightNodeComponent>(lightSettings));
-              if (commandManager_) { commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(newObj, &world)); } else { world.Add(newObj); SetSceneModified(); }
-              SelectObject(newObj);
+              AddObjectAndSelect_(world, newObj);
           }
           ImGui::EndMenu();
       }
@@ -882,19 +891,13 @@ void EditorUIManager::HandleViewportDragDrop(SceneWorld& world, const Matrix4x4&
     
     // 配置先のワールド座標を計算
     Vector3 targetPos = {0, 0, 0};
-    ImVec2 mousePos = ImGui::GetMousePos();
-    ImVec2 vMin = ImGui::GetWindowContentRegionMin();
-    ImVec2 vMax = ImGui::GetWindowContentRegionMax();
-    ImVec2 wPos = ImGui::GetWindowPos();
-    vMin.x += wPos.x;
-    vMin.y += wPos.y;
-    vMax.x += wPos.x;
-    vMax.y += wPos.y;
+    const ViewportMouse mouse = GetViewportMouse();
+    const float u = mouse.u;
+    const float v = mouse.v;
+    const ImVec2 vMin = mouse.min;
+    const ImVec2 vMax = mouse.max;
 
-    float u = (mousePos.x - vMin.x) / (vMax.x - vMin.x);
-    float v = (mousePos.y - vMin.y) / (vMax.y - vMin.y);
-
-    if (u >= 0.0f && u <= 1.0f && v >= 0.0f && v <= 1.0f) {
+    if (mouse.inside) {
         float wheel = ImGui::GetIO().MouseWheel;
         if (wheel != 0.0f) {
             dropDistance_ += wheel * 2.0f; // ホイール1段階につき2m移動
@@ -932,38 +935,14 @@ void EditorUIManager::HandleViewportDragDrop(SceneWorld& world, const Matrix4x4&
     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_PREFAB_PATH", ImGuiDragDropFlags_AcceptBeforeDelivery)) {
       if (payload->IsDelivery()) {
         const char* payloadPath = (const char*)payload->Data;
-        std::string fullPath = AbsoluteEngine::EnginePath::Resolve(std::string(payloadPath));
-        auto prefabInstance = SceneSerializer::LoadPrefab(fullPath, world.Deps());
-        if (prefabInstance) {
-          prefabInstance->SetPosition(targetPos);
-          if (commandManager_) {
-            commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(prefabInstance, &world));
-          } else {
-            world.Add(prefabInstance);
-          }
-          SelectObject(prefabInstance);
-        }
+        PlacePrefab_(world, AbsoluteEngine::EnginePath::Resolve(std::string(payloadPath)), &targetPos);
       }
     }
     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_MODEL_PATH", ImGuiDragDropFlags_AcceptBeforeDelivery)) {
       if (payload->IsDelivery()) {
         const char* payloadPath = (const char*)payload->Data;
-        std::filesystem::path p(payloadPath);
-        std::string objName = p.stem().string();
-        if (objName.empty()) objName = "Model";
-
-        auto newObj = std::make_shared<AbsoluteEngine::GameObject>(objName);
-        auto modelComp = std::make_unique<ModelComponent>();
-        modelComp->LoadModel(payloadPath);
-        newObj->AddComponent(std::move(modelComp));
-        newObj->SetPosition(targetPos);
-        
-        if (commandManager_) {
-          commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(newObj, &world));
-        } else {
-          world.Add(newObj);
-        }
-        SelectObject(newObj);
+        auto newObj = CreateModelObject(payloadPath, targetPos);
+        AddObjectAndSelect_(world, newObj);
       }
     }
     ImGui::EndDragDropTarget();

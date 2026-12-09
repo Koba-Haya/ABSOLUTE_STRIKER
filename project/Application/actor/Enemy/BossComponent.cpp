@@ -31,6 +31,9 @@ constexpr float kWeaveSpeedY = 0.7f;      // rad/sec（Xと素数っぽい比率
 // ボスのモデルの正面を、カメラの方へ向けるための補正(ラジアン)。実機で、正面が奥を向いていたため、半回転(180 度)させる
 constexpr float kModelFrontYawOffset = 3.14159265f;
 
+// 自機への向きを求めるとき、これより距離が短いと、向きが決まらないものとして扱う
+constexpr float kMinDirectionLength = 0.001f;
+
 // アニメーションの切り替えの混ぜ合わせ時間(秒)。急に切り替わって見えないようにする
 constexpr float kHoverBlendSeconds = 0.25f;  // 待機へ戻る
 constexpr float kAttackBlendSeconds = 0.15f; // 攻撃の予告へ入る
@@ -307,38 +310,34 @@ void BossComponent::LaunchOrbs(float flightSec, float intervalSec) {
     orbGroup_.Launch(player, flightSec, intervalSec);
 }
 
+bool BossComponent::GetDirectionToPlayer_(const Vector3& from, Vector3& outDirection) const {
+    const auto playerObj = FindPlayer();
+    if (!playerObj) return false;
+
+    const Vector3& playerPos = playerObj->GetTransform().translate;
+    Vector3 toPlayer = { playerPos.x - from.x, playerPos.y - from.y, playerPos.z - from.z };
+    const float len = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y + toPlayer.z * toPlayer.z);
+    if (len < kMinDirectionLength) return false;
+    outDirection = { toPlayer.x / len, toPlayer.y / len, toPlayer.z / len };
+    return true;
+}
+
 void BossComponent::FireAimedShot(float speed) {
     if (!GetOwner()) return;
-    auto playerObj = FindPlayer();
-    if (!playerObj) return;
 
     const Vector3 spawnPos = GetBulletOrigin_();
-    Vector3 toPlayer = {
-        playerObj->GetTransform().translate.x - spawnPos.x,
-        playerObj->GetTransform().translate.y - spawnPos.y,
-        playerObj->GetTransform().translate.z - spawnPos.z
-    };
-    const float len = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y + toPlayer.z * toPlayer.z);
-    if (len < 0.001f) return;
-    toPlayer.x /= len; toPlayer.y /= len; toPlayer.z /= len;
+    Vector3 toPlayer;
+    if (!GetDirectionToPlayer_(spawnPos, toPlayer)) return;
 
     SpawnBullet_(spawnPos, { toPlayer.x * speed, toPlayer.y * speed, toPlayer.z * speed });
 }
 
 void BossComponent::FireSpreadShot(int count, float spreadAngleDeg, float speed) {
     if (!GetOwner() || count <= 0) return;
-    auto playerObj = FindPlayer();
-    if (!playerObj) return;
 
     const Vector3 spawnPos = GetBulletOrigin_();
-    Vector3 toPlayer = {
-        playerObj->GetTransform().translate.x - spawnPos.x,
-        playerObj->GetTransform().translate.y - spawnPos.y,
-        playerObj->GetTransform().translate.z - spawnPos.z
-    };
-    const float len = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y + toPlayer.z * toPlayer.z);
-    if (len < 0.001f) return;
-    toPlayer.x /= len; toPlayer.y /= len; toPlayer.z /= len;
+    Vector3 toPlayer;
+    if (!GetDirectionToPlayer_(spawnPos, toPlayer)) return;
 
     // プレイヤーは主にXY平面（画面平面）上を動くため、Z軸周りに回転させて扇状に振り分ける。
     // 中心(0発分)から見て左右対称になるよう、-half〜+halfの角度で等間隔に配置する。

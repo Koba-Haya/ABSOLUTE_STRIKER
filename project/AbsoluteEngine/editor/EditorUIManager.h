@@ -83,6 +83,14 @@ private:
   // インスペクタがタイムラインイベント側に固定されたまま切り替わらないバグになる。
   void SelectObject(const std::shared_ptr<GameObject>& obj);
 
+  // 作ったオブジェクト obj を、シーン world に加えて、選択する。
+  // Undo できるよう、CommandManager があれば CreateObjectCommand 経由で加える(無ければ直接加えて、シーンを変更済みにする)。
+  // プレハブやモデルを置く操作(ボタン、ドロップ)が、同じ手順を使うための共通の処理
+  void AddObjectAndSelect_(SceneWorld& world, const std::shared_ptr<GameObject>& obj);
+
+  // プレハブのファイル fullPath を読み、シーン world に置いて、選択する。position があれば、その位置へ置く。読めなければ、何もしない
+  void PlacePrefab_(SceneWorld& world, const std::string& fullPath, const Vector3* position = nullptr);
+
   // Post process params
   int postProcessMode_ = 0;
   float vignetteScale_ = 16.0f;

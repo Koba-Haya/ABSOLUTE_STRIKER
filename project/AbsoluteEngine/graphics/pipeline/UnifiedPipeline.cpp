@@ -392,6 +392,37 @@ bool UnifiedPipeline::Initialize(ID3D12Device *device, IDxcUtils *dxcUtils,
 }
 
 // ===== プリセット =====
+// 位置(float4)、UV(float2)、色(float4)を、1 本の頂点バッファに並べた頂点の入力の形。Ring と Cylinder の Desc が共有する
+static std::vector<D3D12_INPUT_ELEMENT_DESC> MakePosUvColorInputElements() {
+  return {
+      {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
+       D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+       0},
+      {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
+       D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+       0},
+  };
+}
+
+// 全画面のポストエフェクト(頂点バッファなし。b0 = パラメータ、t0 = 元の絵)の Desc の骨組み。
+// ピクセルシェーダー psPath だけが違う RadialBlur / Dissolve / Random が共有する。深度も、ブレンドも使わない
+static PipelineDesc MakeFullscreenParamDesc(const wchar_t *psPath) {
+  PipelineDesc d{};
+  d.inputElements = {};
+  d.vsPath = L"resources/engine/shaders/Fullscreen.VS.hlsl";
+  d.psPath = psPath;
+  d.usePSMaterial_b0 = true;
+  d.useVSTransform_b0 = false;
+  d.usePSTextureTable_t0 = true;
+  d.enableDepth = false;
+  d.depthWrite = false;
+  d.cullMode = D3D12_CULL_MODE_NONE;
+  d.blendMode = BlendMode::Opaque;
+  return d;
+}
+
 PipelineDesc UnifiedPipeline::MakeObject3DDesc() {
   PipelineDesc d{};
   d.inputElements = {
@@ -624,16 +655,7 @@ PipelineDesc UnifiedPipeline::MakeUnlitEffectDesc() {
 
 PipelineDesc UnifiedPipeline::MakeRingDesc() {
   PipelineDesc d{};
-  d.inputElements = {
-      {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
-       D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-       0},
-      {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
-       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-      {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
-       D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-       0},
-  };
+  d.inputElements = MakePosUvColorInputElements(); // 位置(float4)、UV、色(float4)の頂点
   d.vsPath = L"resources/engine/shaders/Ring.VS.hlsl";
   d.psPath = L"resources/engine/shaders/Ring.PS.hlsl";
   d.usePSMaterial_b0 = true;
@@ -784,63 +806,22 @@ PipelineDesc UnifiedPipeline::MakeCopyImageDesc() {
 }
 
 PipelineDesc UnifiedPipeline::MakeRadialBlurDesc() {
-  PipelineDesc d{};
-  d.inputElements = {};
-  d.vsPath = L"resources/engine/shaders/Fullscreen.VS.hlsl";
-  d.psPath = L"resources/engine/shaders/RadialBlur.PS.hlsl";
-  d.usePSMaterial_b0 = true; // RadialBlurParam
-  d.useVSTransform_b0 = false;
-  d.usePSTextureTable_t0 = true;
-  d.enableDepth = false;
-  d.depthWrite = false;
-  d.cullMode = D3D12_CULL_MODE_NONE;
-  d.blendMode = BlendMode::Opaque;
-  return d;
+  return MakeFullscreenParamDesc(L"resources/engine/shaders/RadialBlur.PS.hlsl"); // b0 = RadialBlurParam
 }
 
 PipelineDesc UnifiedPipeline::MakeDissolveDesc() {
-  PipelineDesc d{};
-  d.inputElements = {};
-  d.vsPath = L"resources/engine/shaders/Fullscreen.VS.hlsl";
-  d.psPath = L"resources/engine/shaders/Dissolve.PS.hlsl";
-  d.usePSMaterial_b0 = true;      // DissolveParam
-  d.useVSTransform_b0 = false;
-  d.usePSTextureTable_t0 = true;  // メインテクスチャ
-  d.usePSEnvironmentMap_t1 = true;// マスクテクスチャ(t1)を使用
-  d.enableDepth = false;
-  d.depthWrite = false;
-  d.cullMode = D3D12_CULL_MODE_NONE;
-  d.blendMode = BlendMode::Opaque;
+  PipelineDesc d = MakeFullscreenParamDesc(L"resources/engine/shaders/Dissolve.PS.hlsl"); // b0 = DissolveParam、t0 = メインテクスチャ
+  d.usePSEnvironmentMap_t1 = true; // マスクテクスチャ(t1)を使用
   return d;
 }
 
 PipelineDesc UnifiedPipeline::MakeRandomDesc() {
-  PipelineDesc d{};
-  d.inputElements = {};
-  d.vsPath = L"resources/engine/shaders/Fullscreen.VS.hlsl";
-  d.psPath = L"resources/engine/shaders/Random.PS.hlsl";
-  d.usePSMaterial_b0 = true; // RandomParam
-  d.useVSTransform_b0 = false;
-  d.usePSTextureTable_t0 = true;
-  d.enableDepth = false;
-  d.depthWrite = false;
-  d.cullMode = D3D12_CULL_MODE_NONE;
-  d.blendMode = BlendMode::Opaque;
-  return d;
+  return MakeFullscreenParamDesc(L"resources/engine/shaders/Random.PS.hlsl"); // b0 = RandomParam
 }
 
 PipelineDesc UnifiedPipeline::MakeCylinderDesc() {
   PipelineDesc d{};
-  d.inputElements = {
-      {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
-       D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-       0},
-      {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
-       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-      {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
-       D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-       0},
-  };
+  d.inputElements = MakePosUvColorInputElements(); // 位置(float4)、UV、色(float4)の頂点
   d.vsPath = L"resources/engine/shaders/Cylinder.VS.hlsl";
   d.psPath = L"resources/engine/shaders/Cylinder.PS.hlsl";
   d.usePSMaterial_b0 = true;

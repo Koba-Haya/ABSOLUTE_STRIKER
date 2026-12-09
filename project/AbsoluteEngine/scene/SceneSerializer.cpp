@@ -22,6 +22,36 @@ static Vector3 JsonToVector3(const json& j) {
   return { j.value("x", 0.0f), j.value("y", 0.0f), j.value("z", 0.0f) };
 }
 
+// Transform を JSON("translate" / "rotate" / "scale")に変換するヘルパー
+static json TransformToJson(const Transform& t) {
+  return json{
+    {"translate", Vector3ToJson(t.translate)},
+    {"rotate", Vector3ToJson(t.rotate)},
+    {"scale", Vector3ToJson(t.scale)}
+  };
+}
+
+// JSON に "transform" があれば、位置・回転・拡大を obj に反映する(無ければ何もしない)
+static void ApplyTransformJson(GameObject& obj, const json& j) {
+  if (!j.contains("transform")) return;
+  const auto& tJson = j["transform"];
+  obj.SetPosition(JsonToVector3(tJson["translate"]));
+  obj.SetRotation(JsonToVector3(tJson["rotate"]));
+  obj.SetScale(JsonToVector3(tJson["scale"]));
+}
+
+// obj が持つコンポーネントを、{"type": 型名, ...各コンポーネントの項目} の配列にする
+static json ComponentsToJson(const std::shared_ptr<GameObject>& obj) {
+  json componentsJson = json::array();
+  for (const auto& comp : obj->GetComponents()) {
+    json cJson;
+    cJson["type"] = comp->GetTypeName();
+    comp->Serialize(cJson);
+    componentsJson.push_back(cJson);
+  }
+  return componentsJson;
+}
+
 // GameObject 1つを JSON にシリアライズ
 static json SerializeGameObject(const std::shared_ptr<GameObject>& obj, bool forceFullSerialize = false) {
   if (!obj) return json();
@@ -30,21 +60,10 @@ static json SerializeGameObject(const std::shared_ptr<GameObject>& obj, bool for
 
   if (!forceFullSerialize && obj->IsPrefabInstance()) {
     j["prefabPath"] = obj->GetPrefabPath();
-    const Transform& t = obj->GetTransform();
-    j["transform"] = {
-      {"translate", Vector3ToJson(t.translate)},
-      {"rotate", Vector3ToJson(t.rotate)},
-      {"scale", Vector3ToJson(t.scale)}
-    };
+    j["transform"] = TransformToJson(obj->GetTransform());
 
     // プレハブのインスタンスでもコンポーネントの追加・変更（オーバーライド）を保存する
-    json componentsJson = json::array();
-    for (const auto& comp : obj->GetComponents()) {
-      json cJson;
-      cJson["type"] = comp->GetTypeName();
-      comp->Serialize(cJson);
-      componentsJson.push_back(cJson);
-    }
+    const json componentsJson = ComponentsToJson(obj);
     if (!componentsJson.empty()) {
       j["components"] = componentsJson;
     }
@@ -55,21 +74,8 @@ static json SerializeGameObject(const std::shared_ptr<GameObject>& obj, bool for
   j["name"] = obj->GetName();
   j["tag"] = obj->GetTag();
   
-  const Transform& t = obj->GetTransform();
-  j["transform"] = {
-    {"translate", Vector3ToJson(t.translate)},
-    {"rotate", Vector3ToJson(t.rotate)},
-    {"scale", Vector3ToJson(t.scale)}
-  };
-
-  json componentsJson = json::array();
-  for (const auto& comp : obj->GetComponents()) {
-    json cJson;
-    cJson["type"] = comp->GetTypeName();
-    comp->Serialize(cJson);
-    componentsJson.push_back(cJson);
-  }
-  j["components"] = componentsJson;
+  j["transform"] = TransformToJson(obj->GetTransform());
+  j["components"] = ComponentsToJson(obj);
 
   json childrenJson = json::array();
   for (const auto& child : obj->GetChildren()) {
@@ -86,12 +92,7 @@ static std::shared_ptr<GameObject> DeserializeGameObject(const json& j, const Co
     std::string prefabPath = j["prefabPath"];
     auto obj = SceneSerializer::LoadPrefab(prefabPath, deps);
     if (obj) {
-      if (j.contains("transform")) {
-        const auto& tJson = j["transform"];
-        obj->SetPosition(JsonToVector3(tJson["translate"]));
-        obj->SetRotation(JsonToVector3(tJson["rotate"]));
-        obj->SetScale(JsonToVector3(tJson["scale"]));
-      }
+      ApplyTransformJson(*obj, j);
       
       // シーンファイル側のコンポーネント（オーバーライド）で上書きまたは追加
       if (j.contains("components") && j["components"].is_array()) {
@@ -130,12 +131,7 @@ static std::shared_ptr<GameObject> DeserializeGameObject(const json& j, const Co
   std::shared_ptr<GameObject> obj = std::make_shared<GameObject>(j.value("name", "GameObject"));
   obj->SetTag(j.value("tag", "Untagged"));
 
-  if (j.contains("transform")) {
-    const auto& tJson = j["transform"];
-    obj->SetPosition(JsonToVector3(tJson["translate"]));
-    obj->SetRotation(JsonToVector3(tJson["rotate"]));
-    obj->SetScale(JsonToVector3(tJson["scale"]));
-  }
+  ApplyTransformJson(*obj, j);
 
   if (j.contains("components") && j["components"].is_array()) {
     for (const auto& cJson : j["components"]) {

@@ -1,5 +1,6 @@
 ﻿#define NOMINMAX
 #include "GPUParticleManager.h"
+#include "ResourceBarrier.h"
 #include "GpuAlignment.h"
 #include "DirectXCommon.h"
 #include "Renderer.h"
@@ -140,22 +141,13 @@ void GPUParticleManager::Initialize(DirectXCommon* dx) {
     
     // Transition to UAV (Particles, FreeListIndex, FreeList)
     D3D12_RESOURCE_BARRIER barriers[3]{};
-    barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barriers[0].Transition.pResource = particleBuffer_.Get();
-    barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
-    barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    barriers[0] = ResourceBarrier::MakeTransition(particleBuffer_.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     barriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     
-    barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barriers[1].Transition.pResource = freeListIndexBuffer_.Get();
-    barriers[1].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
-    barriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    barriers[1] = ResourceBarrier::MakeTransition(freeListIndexBuffer_.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     barriers[1].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 
-    barriers[2].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barriers[2].Transition.pResource = freeListBuffer_.Get();
-    barriers[2].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
-    barriers[2].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    barriers[2] = ResourceBarrier::MakeTransition(freeListBuffer_.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     barriers[2].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     cmdList->ResourceBarrier(3, barriers);
 
@@ -173,11 +165,7 @@ void GPUParticleManager::Initialize(DirectXCommon* dx) {
 
     // Resource Barrier (UAV -> SRV/Vertex)
     // particleBuffer_ のみを SRV に戻す。freeListIndexBuffer_, freeListBuffer_ は UAV のままで運用。
-    D3D12_RESOURCE_BARRIER srvBarrier{};
-    srvBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    srvBarrier.Transition.pResource = particleBuffer_.Get();
-    srvBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-    srvBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    D3D12_RESOURCE_BARRIER srvBarrier = ResourceBarrier::MakeTransition(particleBuffer_.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     srvBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     cmdList->ResourceBarrier(1, &srvBarrier);
 }
@@ -253,11 +241,7 @@ void GPUParticleManager::Update() {
     auto& srvAlloc = dx_->GetSrvAllocator();
 
     // UAVへ遷移 (particleBuffer_ のみ)
-    D3D12_RESOURCE_BARRIER uavTransitionBarrier{};
-    uavTransitionBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    uavTransitionBarrier.Transition.pResource = particleBuffer_.Get();
-    uavTransitionBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-    uavTransitionBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    D3D12_RESOURCE_BARRIER uavTransitionBarrier = ResourceBarrier::MakeTransition(particleBuffer_.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     uavTransitionBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     cmdList->ResourceBarrier(1, &uavTransitionBarrier);
 
@@ -294,11 +278,7 @@ void GPUParticleManager::Update() {
     cmdList->Dispatch(kGPUParticleGroupCount, 1, 1);
 
     // SRVへ戻す (particleBuffer_ のみ)
-    D3D12_RESOURCE_BARRIER srvTransitionBarrier{};
-    srvTransitionBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    srvTransitionBarrier.Transition.pResource = particleBuffer_.Get();
-    srvTransitionBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-    srvTransitionBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    D3D12_RESOURCE_BARRIER srvTransitionBarrier = ResourceBarrier::MakeTransition(particleBuffer_.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     srvTransitionBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     cmdList->ResourceBarrier(1, &srvTransitionBarrier);
 }
@@ -522,14 +502,7 @@ void GPUParticleManager::SetEmitterEnabled(uint32_t emitterIndex, bool enabled) 
     emittersMapped_->emitters[emitterIndex].enabled = enabled ? 1 : 0;
 }
 
-void GPUParticleManager::EmitBurst(const Vector3& position, uint32_t count, float radius) {
-    uint32_t slot = kPersistentEmitterSlots + (burstCursor_ % kBurstPoolSize);
-    burstCursor_++;
-
-    // 前に立てた emit のクリア予約は取り消す(毎フレームバーストを出すと、プールが一周して同じスロットに戻る。
-    // 予約が残っていると、今立てた emit を、次の Update の冒頭で消してしまい、このバーストが出なくなる)
-    burstPendingClear_[slot - kPersistentEmitterSlots] = false;
-
+GPUParticleManager::EmitterDesc GPUParticleManager::MakeSphereBurstDesc_(const Vector3& position, uint32_t count, float radius) {
     EmitterDesc desc;
     desc.shape = EmitterShape::Sphere;
     desc.translate = position;
@@ -537,6 +510,16 @@ void GPUParticleManager::EmitBurst(const Vector3& position, uint32_t count, floa
     desc.halfExtents = { radius, radius, radius };
     desc.count = count;
     desc.frequency = 0.0f; // バースト枠は頻度タイマーを使わずワンショットで直接emitを立てる
+    return desc;
+}
+
+void GPUParticleManager::FireBurstEmitter_(const EmitterDesc& desc) {
+    uint32_t slot = kPersistentEmitterSlots + (burstCursor_ % kBurstPoolSize);
+    burstCursor_++;
+
+    // 前に立てた emit のクリア予約は取り消す(毎フレームバーストを出すと、プールが一周して同じスロットに戻る。
+    // 予約が残っていると、今立てた emit を、次の Update の冒頭で消してしまい、このバーストが出なくなる)
+    burstPendingClear_[slot - kPersistentEmitterSlots] = false;
 
     GPUEmitter& em = emittersMapped_->emitters[slot];
     WriteEmitterDesc_(em, desc);
@@ -545,27 +528,15 @@ void GPUParticleManager::EmitBurst(const Vector3& position, uint32_t count, floa
     em.emit = 1;
 }
 
+void GPUParticleManager::EmitBurst(const Vector3& position, uint32_t count, float radius) {
+    FireBurstEmitter_(MakeSphereBurstDesc_(position, count, radius));
+}
+
 void GPUParticleManager::EmitStyledBurst(const Vector3& position, uint32_t count, float radius, const ParticleStyle& style) {
-    uint32_t slot = kPersistentEmitterSlots + (burstCursor_ % kBurstPoolSize);
-    burstCursor_++;
-
-    burstPendingClear_[slot - kPersistentEmitterSlots] = false; // EmitBurst と同じ理由
-
-    EmitterDesc desc;
-    desc.shape = EmitterShape::Sphere;
-    desc.translate = position;
-    desc.radius = radius;
-    desc.halfExtents = { radius, radius, radius };
-    desc.count = count;
-    desc.frequency = 0.0f;
+    EmitterDesc desc = MakeSphereBurstDesc_(position, count, radius);
     desc.styled = true;
     desc.style = style;
-
-    GPUEmitter& em = emittersMapped_->emitters[slot];
-    WriteEmitterDesc_(em, desc);
-    em.frequencyTime = 0.0f;
-    em.enabled = 1;
-    em.emit = 1;
+    FireBurstEmitter_(desc);
 }
 
 void GPUParticleManager::RequestSurfaceEmit(const SurfaceEmitDesc& desc) {

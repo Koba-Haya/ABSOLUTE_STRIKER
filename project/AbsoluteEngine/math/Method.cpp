@@ -5,6 +5,27 @@
 
 static float Clamp01(float x) { return std::max(0.0f, std::min(1.0f, x)); }
 
+// 回転の行列に、拡縮(行ごとに掛ける)と移動を合わせて、アフィン変換行列にする。
+// オイラー角版とクォータニオン版の MakeAffineMatrix が共有する(回転の行列の作り方だけが違う)
+static Matrix4x4 ComposeAffine(const Vector3 &scale, const Matrix4x4 &rotateMatrix, const Vector3 &translate) {
+  return {scale.x * rotateMatrix.m[0][0],
+          scale.x * rotateMatrix.m[0][1],
+          scale.x * rotateMatrix.m[0][2],
+          0,
+          scale.y * rotateMatrix.m[1][0],
+          scale.y * rotateMatrix.m[1][1],
+          scale.y * rotateMatrix.m[1][2],
+          0,
+          scale.z * rotateMatrix.m[2][0],
+          scale.z * rotateMatrix.m[2][1],
+          scale.z * rotateMatrix.m[2][2],
+          0,
+          translate.x,
+          translate.y,
+          translate.z,
+          1};
+}
+
 Matrix4x4 MakeIdentity4x4() {
   Matrix4x4 result;
   for (int i = 0; i < 4; i++) {
@@ -25,24 +46,7 @@ Matrix4x4 MakeAffineMatrix(const Vector3 &scale, const Vector3 &rotate,
       MakeRotateXMatrix(rotate.x),
       Multiply(MakeRotateYMatrix(rotate.y), MakeRotateZMatrix(rotate.z)));
 
-  Matrix4x4 result;
-  result = {scale.x * rotateMatrix.m[0][0],
-            scale.x * rotateMatrix.m[0][1],
-            scale.x * rotateMatrix.m[0][2],
-            0,
-            scale.y * rotateMatrix.m[1][0],
-            scale.y * rotateMatrix.m[1][1],
-            scale.y * rotateMatrix.m[1][2],
-            0,
-            scale.z * rotateMatrix.m[2][0],
-            scale.z * rotateMatrix.m[2][1],
-            scale.z * rotateMatrix.m[2][2],
-            0,
-            translate.x,
-            translate.y,
-            translate.z,
-            1};
-  return result;
+  return ComposeAffine(scale, rotateMatrix, translate);
 }
 
 Matrix4x4 Multiply(const Matrix4x4 &m1, const Matrix4x4 &m2) {
@@ -450,24 +454,7 @@ Matrix4x4 MakeRotateMatrix(const Quaternion &q) {
 
 Matrix4x4 MakeAffineMatrix(const Vector3 &scale, const Quaternion &rotate, const Vector3 &translate) {
   Matrix4x4 rotateMatrix = MakeRotateMatrix(rotate);
-  Matrix4x4 result;
-  result = {scale.x * rotateMatrix.m[0][0],
-            scale.x * rotateMatrix.m[0][1],
-            scale.x * rotateMatrix.m[0][2],
-            0,
-            scale.y * rotateMatrix.m[1][0],
-            scale.y * rotateMatrix.m[1][1],
-            scale.y * rotateMatrix.m[1][2],
-            0,
-            scale.z * rotateMatrix.m[2][0],
-            scale.z * rotateMatrix.m[2][1],
-            scale.z * rotateMatrix.m[2][2],
-            0,
-            translate.x,
-            translate.y,
-            translate.z,
-            1};
-  return result;
+  return ComposeAffine(scale, rotateMatrix, translate);
 }
 
 Matrix4x4 RemoveScale(const Matrix4x4 &m) {

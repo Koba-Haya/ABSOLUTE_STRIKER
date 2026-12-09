@@ -1,4 +1,5 @@
 #include "DirectXCommon.h"
+#include "ResourceBarrier.h"
 #include "DirectXResourceUtils.h"
 #include "graphics/texture/RenderTexture.h"
 #include "graphics/texture/DepthTexture.h"
@@ -113,12 +114,7 @@ void DirectXCommon::BeginFrame() {
   frameTimerSlot_ = gpuTimer_.Begin(commandList_.Get(), "Frame");
 
   UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
-  D3D12_RESOURCE_BARRIER barrier{};
-  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-  barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-  barrier.Transition.pResource = swapChainResources_[backBufferIndex].Get();
-  barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
-  barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+  D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(swapChainResources_[backBufferIndex].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
   commandList_->ResourceBarrier(1, &barrier);
 
   D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle =
@@ -130,12 +126,7 @@ void DirectXCommon::EndFrame() {
   UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
   // Present 遷移
-  D3D12_RESOURCE_BARRIER barrier{};
-  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-  barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-  barrier.Transition.pResource = swapChainResources_[backBufferIndex].Get();
-  barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-  barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
+  D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(swapChainResources_[backBufferIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
   commandList_->ResourceBarrier(1, &barrier);
 
   // 1 フレーム全体の計測を閉じ、結果を読み戻しバッファへ書き出す命令を積む(Close の前でないと間に合わない)
@@ -425,21 +416,13 @@ void DirectXCommon::InitDXC_() {
 
 void DirectXCommon::TransitionBackBufferToRenderTarget_() {
   UINT i = swapChain_->GetCurrentBackBufferIndex();
-  D3D12_RESOURCE_BARRIER b{};
-  b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-  b.Transition.pResource = swapChainResources_[i].Get();
-  b.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
-  b.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+  D3D12_RESOURCE_BARRIER b = ResourceBarrier::MakeTransition(swapChainResources_[i].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
   commandList_->ResourceBarrier(1, &b);
 }
 
 void DirectXCommon::TransitionBackBufferToPresent_() {
   UINT i = swapChain_->GetCurrentBackBufferIndex();
-  D3D12_RESOURCE_BARRIER b{};
-  b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-  b.Transition.pResource = swapChainResources_[i].Get();
-  b.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-  b.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
+  D3D12_RESOURCE_BARRIER b = ResourceBarrier::MakeTransition(swapChainResources_[i].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
   commandList_->ResourceBarrier(1, &b);
 }
 
@@ -461,11 +444,7 @@ void DirectXCommon::SetRenderTarget(RenderTexture* target) {
     assert(target);
     
     // 1. リソースバリア (SRV -> RT)
-    D3D12_RESOURCE_BARRIER barrier{};
-    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barrier.Transition.pResource = target->GetResource();
-    barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-    barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(target->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList_->ResourceBarrier(1, &barrier);
 
     // 2. レンダーターゲット設定
@@ -480,17 +459,11 @@ void DirectXCommon::SetRenderTargetWithDepth(RenderTexture* target, DepthTexture
     
     // 1. リソースバリア (SRV -> RT)
     D3D12_RESOURCE_BARRIER barriers[2]{};
-    barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barriers[0].Transition.pResource = target->GetResource();
-    barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-    barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    barriers[0] = ResourceBarrier::MakeTransition(target->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
     // DepthTexture の状態遷移
     if (depthTarget->GetCurrentState() != D3D12_RESOURCE_STATE_DEPTH_WRITE) {
-        barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        barriers[1].Transition.pResource = depthTarget->GetResource();
-        barriers[1].Transition.StateBefore = depthTarget->GetCurrentState();
-        barriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+        barriers[1] = ResourceBarrier::MakeTransition(depthTarget->GetResource(), depthTarget->GetCurrentState(), D3D12_RESOURCE_STATE_DEPTH_WRITE);
         depthTarget->SetCurrentState(D3D12_RESOURCE_STATE_DEPTH_WRITE);
         commandList_->ResourceBarrier(2, barriers);
     } else {
@@ -520,11 +493,7 @@ void DirectXCommon::EnsureDepthReadable(DepthTexture* depthTarget) {
     if (depthTarget->GetCurrentState() == D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE) {
         return;
     }
-    D3D12_RESOURCE_BARRIER barrier{};
-    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barrier.Transition.pResource = depthTarget->GetResource();
-    barrier.Transition.StateBefore = depthTarget->GetCurrentState();
-    barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(depthTarget->GetResource(), depthTarget->GetCurrentState(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     depthTarget->SetCurrentState(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     commandList_->ResourceBarrier(1, &barrier);
 }
@@ -533,11 +502,7 @@ void DirectXCommon::SetRenderTargetColorOnly(RenderTexture* target) {
     assert(target);
 
     // 読み取り用(SRV) -> 描画用(RT)
-    D3D12_RESOURCE_BARRIER barrier{};
-    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barrier.Transition.pResource = target->GetResource();
-    barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-    barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(target->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList_->ResourceBarrier(1, &barrier);
 
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = target->GetRtvHandle();
@@ -548,11 +513,7 @@ void DirectXCommon::TransitionToShaderResource(RenderTexture* target) {
     assert(target);
 
     // 描画用(RT) -> 読み取り用(SRV)
-    D3D12_RESOURCE_BARRIER barrier{};
-    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barrier.Transition.pResource = target->GetResource();
-    barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-    barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(target->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     commandList_->ResourceBarrier(1, &barrier);
 }
 
@@ -576,11 +537,7 @@ void DirectXCommon::FinishRendering(RenderTexture* target) {
     assert(target);
 
     // 1. リソースバリア (RT -> SRV)
-    D3D12_RESOURCE_BARRIER barrier{};
-    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barrier.Transition.pResource = target->GetResource();
-    barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-    barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(target->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     commandList_->ResourceBarrier(1, &barrier);
 
     // 2. バックバッファに戻す
@@ -593,16 +550,10 @@ void DirectXCommon::FinishRenderingWithDepth(RenderTexture* target, DepthTexture
 
     // 1. リソースバリア (RT/DSV -> SRV)
     D3D12_RESOURCE_BARRIER barriers[2]{};
-    barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barriers[0].Transition.pResource = target->GetResource();
-    barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-    barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    barriers[0] = ResourceBarrier::MakeTransition(target->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
     if (depthTarget->GetCurrentState() != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE) {
-        barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        barriers[1].Transition.pResource = depthTarget->GetResource();
-        barriers[1].Transition.StateBefore = depthTarget->GetCurrentState();
-        barriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        barriers[1] = ResourceBarrier::MakeTransition(depthTarget->GetResource(), depthTarget->GetCurrentState(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         depthTarget->SetCurrentState(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         commandList_->ResourceBarrier(2, barriers);
     } else {

@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "Renderer.h"
+#include "ResourceBarrier.h"
 #include "GpuAlignment.h"
 #include "Camera.h"
 #include "CloudNoiseTextures.h"
@@ -65,6 +66,39 @@ UnifiedPipeline *PickBlendPipeline(UnifiedPipeline *const (&pipelines)[N], Blend
   static_assert(N == static_cast<size_t>(BlendMode::PremultipliedAlpha) + 1, "pipelines must have one row per BlendMode");
   const size_t index = static_cast<size_t>(mode);
   return pipelines[index < N ? index : static_cast<size_t>(BlendMode::Alpha)];
+}
+
+// モデルの、スキニングしない頂点バッファのビューを作る(DrawModel と DrawEffectModel が共有する)
+D3D12_VERTEX_BUFFER_VIEW MakeStaticVertexBufferView(const ModelResource *resource) {
+  D3D12_VERTEX_BUFFER_VIEW vbv{};
+  vbv.BufferLocation = resource->GetVBVAddress();
+  vbv.SizeInBytes = resource->GetVBVSize();
+  vbv.StrideInBytes = resource->GetVBVStride();
+  return vbv;
+}
+
+// モデルにインデックスがあれば、インデックスバッファを設定する(無ければ何もしない)
+void BindIndexBuffer(ID3D12GraphicsCommandList *cmdList, const ModelResource *resource) {
+  if (resource->GetIndexCount() == 0) return;
+  D3D12_INDEX_BUFFER_VIEW ibv{};
+  ibv.BufferLocation = resource->GetIBVAddress();
+  ibv.Format = DXGI_FORMAT_R32_UINT;
+  ibv.SizeInBytes = resource->GetIBVSize();
+  cmdList->IASetIndexBuffer(&ibv);
+}
+
+// 1 次元のバッファ(幅 size バイト)のリソースの記述を作る(アップロード用と UAV 用が共有する。flags だけが違う)
+D3D12_RESOURCE_DESC MakeBufferDesc(UINT64 size, D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAG_NONE) {
+  D3D12_RESOURCE_DESC desc{};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  desc.Width = size;
+  desc.Height = 1;
+  desc.DepthOrArraySize = 1;
+  desc.MipLevels = 1;
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  desc.Flags = flags;
+  return desc;
 }
 } // namespace
 
@@ -600,11 +634,7 @@ void Renderer::DispatchSkinning(ModelInstance* instance) {
   auto* cmdList = dx_->GetCommandList();
 
   // 1. バリア設定 (VertexBuffer -> UAV)
-  D3D12_RESOURCE_BARRIER barrier{};
-  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-  barrier.Transition.pResource = skinCluster->skinnedVertexBuffer.Get();
-  barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
-  barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+  D3D12_RESOURCE_BARRIER barrier = ResourceBarrier::MakeTransition(skinCluster->skinnedVertexBuffer.Get(), D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
   barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
   cmdList->ResourceBarrier(1, &barrier);
 
@@ -799,20 +829,12 @@ void Renderer::DrawModelInternal_(ModelInstance *instance, UnifiedPipeline *pipe
     vbv = skinCluster->vbView;
   } else {
     // 静的バッファを使用
-    vbv.BufferLocation = resource->GetVBVAddress();
-    vbv.SizeInBytes = resource->GetVBVSize();
-    vbv.StrideInBytes = resource->GetVBVStride();
+    vbv = MakeStaticVertexBufferView(resource);
   }
   cmdList->IASetVertexBuffers(0, 1, &vbv);
   
   // Index Buffer
-  if (resource->GetIndexCount() > 0) {
-    D3D12_INDEX_BUFFER_VIEW ibv{};
-    ibv.BufferLocation = resource->GetIBVAddress();
-    ibv.Format = DXGI_FORMAT_R32_UINT;
-    ibv.SizeInBytes = resource->GetIBVSize();
-    cmdList->IASetIndexBuffer(&ibv);
-  }
+  BindIndexBuffer(cmdList, resource);
 
   // 3. 定数バッファ (Material / Transform)
   cmdList->SetGraphicsRootConstantBufferView(0,
@@ -836,14 +858,7 @@ void Renderer::DrawModelInternal_(ModelInstance *instance, UnifiedPipeline *pipe
   }
 
   // 5. ライト・カメラ設定
-  cmdList->SetGraphicsRootConstantBufferView(
-      3, directionalLightCB_->GetGPUVirtualAddress());
-  cmdList->SetGraphicsRootConstantBufferView(4,
-                                             cameraCB_->GetGPUVirtualAddress());
-  cmdList->SetGraphicsRootConstantBufferView(
-      5, pointLightCB_->GetGPUVirtualAddress());
-  cmdList->SetGraphicsRootConstantBufferView(
-      6, spotLightCB_->GetGPUVirtualAddress());
+  BindLightAndCameraCBs_(cmdList);
 
 
   // 6. 描画
@@ -1676,20 +1691,11 @@ void Renderer::DrawEffectModel(ModelInstance *instance, bool writeDepth) {
   (writeDepth ? effectDepthPipeline_ : effectPipeline_)->SetPipelineState(cmdList);
 
   // 頂点バッファ
-  D3D12_VERTEX_BUFFER_VIEW vbv{};
-  vbv.BufferLocation = resource->GetVBVAddress();
-  vbv.SizeInBytes = resource->GetVBVSize();
-  vbv.StrideInBytes = resource->GetVBVStride();
+  D3D12_VERTEX_BUFFER_VIEW vbv = MakeStaticVertexBufferView(resource);
   cmdList->IASetVertexBuffers(0, 1, &vbv);
 
   // Index Buffer
-  if (resource->GetIndexCount() > 0) {
-    D3D12_INDEX_BUFFER_VIEW ibv{};
-    ibv.BufferLocation = resource->GetIBVAddress();
-    ibv.Format = DXGI_FORMAT_R32_UINT;
-    ibv.SizeInBytes = resource->GetIBVSize();
-    cmdList->IASetIndexBuffer(&ibv);
-  }
+  BindIndexBuffer(cmdList, resource);
 
   // 定数バッファ (0:マテリアル, 1:トランスフォーム)
   cmdList->SetGraphicsRootConstantBufferView(0,
@@ -1705,14 +1711,7 @@ void Renderer::DrawEffectModel(ModelInstance *instance, bool writeDepth) {
   cmdList->SetGraphicsRootDescriptorTable(2, texHandle);
 
   // ライト・カメラ (シェーダがこれらを参照しているため、Unlitでもセットが必要)
-  cmdList->SetGraphicsRootConstantBufferView(
-      3, directionalLightCB_->GetGPUVirtualAddress());
-  cmdList->SetGraphicsRootConstantBufferView(4,
-                                             cameraCB_->GetGPUVirtualAddress());
-  cmdList->SetGraphicsRootConstantBufferView(
-      5, pointLightCB_->GetGPUVirtualAddress());
-  cmdList->SetGraphicsRootConstantBufferView(
-      6, spotLightCB_->GetGPUVirtualAddress());
+  BindLightAndCameraCBs_(cmdList);
 
   // 描画実行
   cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1935,20 +1934,24 @@ UnifiedPipeline *Renderer::GetParticlePipeline_(BlendMode mode) {
   return PickBlendPipeline(pipelines, mode);
 }
 
+void Renderer::BindLightAndCameraCBs_(ID3D12GraphicsCommandList *cmdList) {
+  cmdList->SetGraphicsRootConstantBufferView(
+      3, directionalLightCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(4,
+                                             cameraCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(
+      5, pointLightCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(
+      6, spotLightCB_->GetGPUVirtualAddress());
+}
+
 Microsoft::WRL::ComPtr<ID3D12Resource>
 Renderer::CreateUploadBuffer(size_t size) {
   auto device = dx_->GetDevice();
   Microsoft::WRL::ComPtr<ID3D12Resource> res;
   D3D12_HEAP_PROPERTIES heapProps{};
   heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-  D3D12_RESOURCE_DESC desc{};
-  desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  desc.Width = size;
-  desc.Height = 1;
-  desc.DepthOrArraySize = 1;
-  desc.MipLevels = 1;
-  desc.SampleDesc.Count = 1;
-  desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  const D3D12_RESOURCE_DESC desc = MakeBufferDesc(size);
   device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
                                   D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
                                   IID_PPV_ARGS(&res));
@@ -1964,15 +1967,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> Renderer::CreateUAVBuffer(size_t size) {
   Microsoft::WRL::ComPtr<ID3D12Resource> res;
   D3D12_HEAP_PROPERTIES heapProps{};
   heapProps.Type = D3D12_HEAP_TYPE_DEFAULT;
-  D3D12_RESOURCE_DESC desc{};
-  desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  desc.Width = size;
-  desc.Height = 1;
-  desc.DepthOrArraySize = 1;
-  desc.MipLevels = 1;
-  desc.SampleDesc.Count = 1;
-  desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-  desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+  const D3D12_RESOURCE_DESC desc = MakeBufferDesc(size, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
   HRESULT hr = device->CreateCommittedResource(
       &heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COMMON,

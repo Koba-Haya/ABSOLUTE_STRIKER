@@ -67,6 +67,11 @@ private:
 
     // トラックインデックスに応じた固定パレット色を返す（重なり識別用、戻り値はImU32と同一表現）
     static unsigned int GetTrackColor(size_t trackIndex);
+
+    // タイムラインを変更する処理 mutate を実行し、Undo/Redo できるようにする。
+    // 変更の前後のスナップショットから TimelineCommand を作って CommandManager に積み(CommandManager が無ければ積まない)、
+    // 最後に onModified_ を呼ぶ。トラックやイベントの追加・削除は、すべてこの形で変更する(同じ手順のコピーを避けるため)
+    void ApplyWithUndo_(const std::function<void()>& mutate);
 #endif
 
 private:

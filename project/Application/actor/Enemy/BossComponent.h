@@ -118,6 +118,8 @@ private:
     void SpawnBullet_(const Vector3& spawnPos, const Vector3& vel);
     // シーンから自機のGameObjectを探す（Fire*で使用）
     std::shared_ptr<AbsoluteEngine::GameObject> FindPlayer() const;
+    // 位置 from から自機へ向かう向き(長さ 1)を求める(Fire* で使用)。自機がいない、または近すぎて向きが決まらないときは、false
+    bool GetDirectionToPlayer_(const Vector3& from, Vector3& outDirection) const;
 
     bool isActive_ = true;
     float radius_ = 5.0f;  // ボスなので当たり判定を大きめに

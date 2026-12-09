@@ -370,6 +370,9 @@ private:
   std::unique_ptr<UnifiedPipeline> islandRevivePipeline_; // 島が蘇る見た目(DrawIslandReviveModel)
   // DrawModel の本体。pipelineOverride が nullptr でなければ、通常のモデルのパイプラインの代わりに使う(反射パスを除く)
   void DrawModelInternal_(ModelInstance *model, UnifiedPipeline *pipelineOverride);
+  // ライト(平行光、点光源、スポットライト)とカメラの定数バッファを、ルートパラメータ 3 〜 6 に設定する。
+  // モデルの描画と、エフェクトのモデルの描画が共有する(シェーダがこれらを参照するので、光らない見た目でも設定が要る)
+  void BindLightAndCameraCBs_(ID3D12GraphicsCommandList *cmdList);
   std::unique_ptr<UnifiedPipeline> objPipelineWireframe_;
   std::unique_ptr<UnifiedPipeline> objPipelineMirrored_; // 反射パス用(鏡映で巻き順が逆になるので、表裏の判定を反転)
   std::unique_ptr<UnifiedPipeline> skinnedPipelineOpaque_;
