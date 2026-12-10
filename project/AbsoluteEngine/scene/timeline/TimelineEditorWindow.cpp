@@ -60,11 +60,10 @@ void TimelineEditorWindow::ApplyWithUndo_(const std::function<void()>& mutate) {
     // 変更後のスナップショットを保存し、Undo/Redoコマンドを発行する
     if (commandManager_) {
         const std::string afterSnapshot = manager_->SerializeToString();
-        auto cmd = std::make_shared<TimelineCommand>(
+        commandManager_->AddCommand(std::make_unique<TimelineCommand>(
             [mgr = manager_, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
             [mgr = manager_, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
-        );
-        commandManager_->AddCommand(cmd);
+        ));
     }
     if (onModified_) onModified_();
 }

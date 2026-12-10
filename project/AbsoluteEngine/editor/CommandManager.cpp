@@ -2,18 +2,18 @@
 
 namespace AbsoluteEngine {
 
-void CommandManager::ExecuteCommand(const std::shared_ptr<ICommand>& command) {
+void CommandManager::ExecuteCommand(std::unique_ptr<ICommand> command) {
     command->Execute();
-    AddCommand(command);
+    AddCommand(std::move(command)); // 実行したコマンドの持ち主を、履歴へ移す
 }
 
-void CommandManager::AddCommand(const std::shared_ptr<ICommand>& command) {
+void CommandManager::AddCommand(std::unique_ptr<ICommand> command) {
     // 現在のインデックスより後の履歴は破棄する（Undo後に新しい操作をした場合）
     if (currentIndex_ < static_cast<int>(history_.size()) - 1) {
         history_.erase(history_.begin() + currentIndex_ + 1, history_.end());
     }
     
-    history_.push_back(command);
+    history_.push_back(std::move(command)); // unique_ptr はコピーできないので、move で履歴の要素へ移す
     currentIndex_++;
 
     if (onCommandExecuted_) {

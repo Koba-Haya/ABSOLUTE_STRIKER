@@ -36,7 +36,7 @@ public:
 
   void RecordEdit(const nlohmann::json& before, const nlohmann::json& after) override {
     if (!commandManager_) return;
-    commandManager_->AddCommand(std::make_shared<ComponentStateCommand>(target_, componentType_, before, after));
+    commandManager_->AddCommand(std::make_unique<ComponentStateCommand>(target_, componentType_, before, after));
   }
 
 private:
@@ -156,7 +156,7 @@ void EditorUIManager::DrawAssetBrowser(SceneWorld& world) {
 
 void EditorUIManager::AddObjectAndSelect_(SceneWorld& world, const std::shared_ptr<GameObject>& obj) {
   if (commandManager_) {
-    commandManager_->ExecuteCommand(std::make_shared<CreateObjectCommand>(obj, &world));
+    commandManager_->ExecuteCommand(std::make_unique<CreateObjectCommand>(obj, &world));
   } else {
     world.Add(obj);
     SetSceneModified();
@@ -279,13 +279,13 @@ void EditorUIManager::HandleShortcuts(SceneWorld& world, EditorCamera* camera) {
       // Deleteキーで削除
       if (ImGui::IsKeyPressed(ImGuiKey_Delete)) {
         auto parent = sel->GetParent();
-        std::shared_ptr<ICommand> cmd;
+        std::unique_ptr<ICommand> cmd;
         if (parent) {
-          cmd = std::make_shared<DeleteObjectCommand>(sel, parent);
+          cmd = std::make_unique<DeleteObjectCommand>(sel, parent);
         } else {
-          cmd = std::make_shared<DeleteObjectCommand>(sel, &world);
+          cmd = std::make_unique<DeleteObjectCommand>(sel, &world);
         }
-        if (commandManager_) commandManager_->ExecuteCommand(cmd);
+        if (commandManager_) commandManager_->ExecuteCommand(std::move(cmd)); // 持ち主を履歴へ移す
         selectedObject_.reset();
       }
 
@@ -298,13 +298,13 @@ void EditorUIManager::HandleShortcuts(SceneWorld& world, EditorCamera* camera) {
     // Ctrl+Vでペースト
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_V) && clipboardObject_) {
       auto newObj = SceneSerializer::CopyGameObject(clipboardObject_, world.Deps());
-      std::shared_ptr<ICommand> cmd;
+      std::unique_ptr<ICommand> cmd;
       if (sel) {
-        cmd = std::make_shared<CreateObjectCommand>(newObj, sel);
+        cmd = std::make_unique<CreateObjectCommand>(newObj, sel);
       } else {
-        cmd = std::make_shared<CreateObjectCommand>(newObj, &world);
+        cmd = std::make_unique<CreateObjectCommand>(newObj, &world);
       }
-      if (commandManager_) commandManager_->ExecuteCommand(cmd);
+      if (commandManager_) commandManager_->ExecuteCommand(std::move(cmd)); // 持ち主を履歴へ移す
       SelectObject(newObj); // ペーストしたものを選択状態に
     }
   }
@@ -397,9 +397,8 @@ void EditorUIManager::DrawViewport(SceneWorld& world, const Matrix4x4& viewMatri
           transformBeforeGizmo_.rotate.x != afterTransform.rotate.x || transformBeforeGizmo_.rotate.y != afterTransform.rotate.y || transformBeforeGizmo_.rotate.z != afterTransform.rotate.z ||
           transformBeforeGizmo_.scale.x != afterTransform.scale.x || transformBeforeGizmo_.scale.y != afterTransform.scale.y || transformBeforeGizmo_.scale.z != afterTransform.scale.z) {
           
-          auto cmd = std::make_shared<TransformCommand>(obj, transformBeforeGizmo_, afterTransform);
           if (commandManager_) {
-              commandManager_->AddCommand(cmd);
+              commandManager_->AddCommand(std::make_unique<TransformCommand>(obj, transformBeforeGizmo_, afterTransform));
           }
       }
   }
@@ -709,7 +708,7 @@ void EditorUIManager::DrawInspector(SceneWorld& world) {
 
       if (deactivatedAfterEdit) {
           if (commandManager_) {
-              commandManager_->AddCommand(std::make_shared<TransformCommand>(obj, transformBeforeInspector_, transform));
+              commandManager_->AddCommand(std::make_unique<TransformCommand>(obj, transformBeforeInspector_, transform));
           }
       }
     }
@@ -850,11 +849,10 @@ void EditorUIManager::DrawTimelineEventInspector() {
         if (beforeSnapshot != afterSnapshot) {
             if (commandManager_) {
                 auto* mgr = timelineManager_;
-                auto cmd = std::make_shared<TimelineCommand>(
+                commandManager_->AddCommand(std::make_unique<TimelineCommand>(
                     [mgr, beforeSnapshot]() { mgr->LoadFromString(beforeSnapshot); },
                     [mgr, afterSnapshot]() { mgr->LoadFromString(afterSnapshot); }
-                );
-                commandManager_->AddCommand(cmd);
+                ));
             }
             timelineManager_->SetDirty(true);
             SetSceneModified();
