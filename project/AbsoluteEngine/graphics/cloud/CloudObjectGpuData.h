@@ -1,5 +1,6 @@
 #pragma once
 #include "CloudMaskAtlas.h"
+#include "GpuUploadArray.h"
 #include <vector>
 
 // 1 フレームに描く雲の数の上限(カメラの前で、近い順に残す)。
@@ -40,8 +41,8 @@ private:
   };
 
   CloudMaskAtlas maskAtlas_;
-  Microsoft::WRL::ComPtr<ID3D12Resource> instanceBuffer_;
-  Instance *instanceMapped_ = nullptr;
+  // 見えている雲の一覧(StructuredBuffer。作成時から Map したまま。後片付けは部品に任せる)
+  GpuUploadArray<Instance> instances_;
   SrvHandle instanceSrv_;
   D3D12_GPU_DESCRIPTOR_HANDLE instanceSrvGpu_{};
   std::vector<Candidate> candidates_; // 毎フレーム作り直す作業用(確保をくり返さないために持つ)

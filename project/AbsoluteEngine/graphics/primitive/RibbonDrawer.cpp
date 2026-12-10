@@ -2,21 +2,9 @@
 #include "DirectXResourceUtils.h"
 #include <cstring>
 
-RibbonDrawer::~RibbonDrawer() {
-    if (vertexBuffer_) {
-        vertexBuffer_->Unmap(0, nullptr);
-    }
-}
-
 void RibbonDrawer::Initialize(ID3D12Device* device, uint32_t maxVertices) {
-    maxVertices_ = maxVertices;
     usedVertices_ = 0;
-
-    const UINT64 sizeInBytes = sizeof(RibbonVertex) * static_cast<UINT64>(maxVertices);
-
-    vertexBuffer_ = TryCreateUploadBuffer(device, sizeInBytes);
-
-    vertexBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVertices_));
+    vertices_.Initialize(device, maxVertices); // 作れなかったときは、Draw が何も描かない
 }
 
 void RibbonDrawer::Reset() {
@@ -24,20 +12,20 @@ void RibbonDrawer::Reset() {
 }
 
 void RibbonDrawer::Draw(ID3D12GraphicsCommandList* cmdList, const RibbonTrail& trail, const Vector3& cameraPosition) {
-    if (!vertexBuffer_) return;
+    if (!vertices_.IsReady()) return;
 
     trail.BuildVertices(cameraPosition, scratch_);
     if (scratch_.empty()) return;
 
     const uint32_t count = static_cast<uint32_t>(scratch_.size());
-    if (usedVertices_ + count > maxVertices_) return; // バッファの空きが足りない
+    if (usedVertices_ + count > vertices_.Count()) return; // バッファの空きが足りない
 
     // 共有バッファの空き位置(usedVertices_)へ追記する。
     // 前に描いたリボンの頂点は上書きしない(GPU はコマンドの実行時にまとめて読むため)
-    std::memcpy(mappedVertices_ + usedVertices_, scratch_.data(), sizeof(RibbonVertex) * count);
+    vertices_.Write(usedVertices_, scratch_.data(), count);
 
     D3D12_VERTEX_BUFFER_VIEW view{};
-    view.BufferLocation = vertexBuffer_->GetGPUVirtualAddress() + sizeof(RibbonVertex) * usedVertices_;
+    view.BufferLocation = vertices_.GetElementGpuAddress(usedVertices_);
     view.SizeInBytes = static_cast<UINT>(sizeof(RibbonVertex) * count);
     view.StrideInBytes = sizeof(RibbonVertex);
 

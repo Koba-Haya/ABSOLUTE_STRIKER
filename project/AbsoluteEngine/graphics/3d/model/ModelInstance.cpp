@@ -1,5 +1,6 @@
 #include "ModelInstance.h"
-#include "GpuAlignment.h"
+#include "DirectXCommon.h"
+#include "GpuConstantBuffer.h"
 #include "ModelResource.h"
 #include "Renderer.h"
 #include <cassert>
@@ -11,13 +12,11 @@
 #include "TextureResource.h"
 
 struct ModelInstance::Impl {
-  Microsoft::WRL::ComPtr<ID3D12Resource> cbMaterial;
-  Microsoft::WRL::ComPtr<ID3D12Resource> cbTransform;
-  MaterialCB *cbMatMapped = nullptr;
-  TransformCB *cbTransMapped = nullptr;
+  // 見た目と変換の定数バッファ(作るときに Map し、壊すまで Map したまま。後片付けは部品に任せる)
+  GpuConstantBuffer<MaterialCB> cbMaterial;
+  GpuConstantBuffer<TransformCB> cbTransform;
   // 平面反射(鏡像)用の変換 CB。必要になるまで作らない
-  Microsoft::WRL::ComPtr<ID3D12Resource> cbMirrorTransform;
-  TransformCB *cbMirrorTransMapped = nullptr;
+  GpuConstantBuffer<TransformCB> cbMirrorTransform;
   std::shared_ptr<ModelResource> resource;
   
   std::shared_ptr<Animation> currentAnimation;
@@ -51,29 +50,25 @@ bool ModelInstance::Initialize(const CreateInfo &ci) {
 
   world_ = MakeIdentity4x4();
 
-  pImpl_->cbMaterial =
-      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(MaterialCB)));
-  pImpl_->cbMaterial->Map(0, nullptr,
-                          reinterpret_cast<void **>(&pImpl_->cbMatMapped));
+  // 作ると中身は 0 で埋まる(GpuConstantBuffer::Initialize)ので、0 でない値だけを書く
+  ID3D12Device *device = renderer->GetDX()->GetDevice();
+  if (!pImpl_->cbMaterial.Initialize(device) || !pImpl_->cbTransform.Initialize(device)) {
+    assert(false && "ModelInstance: 定数バッファを作れない");
+    return false;
+  }
 
-  pImpl_->cbTransform =
-      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-  pImpl_->cbTransform->Map(0, nullptr,
-                           reinterpret_cast<void **>(&pImpl_->cbTransMapped));
+  pImpl_->cbMaterial.Get()->color = ci.baseColor;
+  pImpl_->cbMaterial.Get()->enableLighting = ci.lightingMode;
+  pImpl_->cbMaterial.Get()->specularColor = ci.specularColor;
+  pImpl_->cbMaterial.Get()->uvTransform = MakeIdentity4x4();
+  pImpl_->cbMaterial.Get()->shininess = ci.shininess;
+  pImpl_->cbMaterial.Get()->environmentCoefficient = ci.environmentCoefficient;
 
-  *pImpl_->cbMatMapped = {};
-  pImpl_->cbMatMapped->color = ci.baseColor;
-  pImpl_->cbMatMapped->enableLighting = ci.lightingMode;
-  pImpl_->cbMatMapped->specularColor = ci.specularColor;
-  pImpl_->cbMatMapped->uvTransform = MakeIdentity4x4();
-  pImpl_->cbMatMapped->shininess = ci.shininess;
-  pImpl_->cbMatMapped->environmentCoefficient = ci.environmentCoefficient;
-
-  pImpl_->cbMatMapped->enableDissolve = 0;
-  pImpl_->cbMatMapped->dissolveThreshold = 0.0f;
-  pImpl_->cbMatMapped->dissolveEdgeRange = 0.03f;
-  pImpl_->cbMatMapped->dissolveEdgeColor = {1.0f, 0.4f, 0.3f};
-  pImpl_->cbMatMapped->dissolveMaskColor = {1.0f, 1.0f, 1.0f};
+  pImpl_->cbMaterial.Get()->enableDissolve = 0;
+  pImpl_->cbMaterial.Get()->dissolveThreshold = 0.0f;
+  pImpl_->cbMaterial.Get()->dissolveEdgeRange = 0.03f;
+  pImpl_->cbMaterial.Get()->dissolveEdgeColor = {1.0f, 0.4f, 0.3f};
+  pImpl_->cbMaterial.Get()->dissolveMaskColor = {1.0f, 1.0f, 1.0f};
 
   SetWorld(MakeIdentity4x4());
 
@@ -88,52 +83,52 @@ bool ModelInstance::Initialize(const CreateInfo &ci) {
 
 void ModelInstance::SetWorld(const Matrix4x4 &world) {
   world_ = world;
-  if (pImpl_->cbTransMapped) {
-    pImpl_->cbTransMapped->World = world_;
-    pImpl_->cbTransMapped->WorldInverseTranspose = Transpose(Inverse(world_));
+  if (pImpl_->cbTransform.Get()) {
+    pImpl_->cbTransform.Get()->World = world_;
+    pImpl_->cbTransform.Get()->WorldInverseTranspose = Transpose(Inverse(world_));
   }
 }
 
 void ModelInstance::SetColor(const Vector4 &c) {
-  if (pImpl_->cbMatMapped)
-    pImpl_->cbMatMapped->color = c;
+  if (pImpl_->cbMaterial.Get())
+    pImpl_->cbMaterial.Get()->color = c;
 }
 void ModelInstance::SetLightingMode(int32_t m) {
-  if (pImpl_->cbMatMapped)
-    pImpl_->cbMatMapped->enableLighting = m;
+  if (pImpl_->cbMaterial.Get())
+    pImpl_->cbMaterial.Get()->enableLighting = m;
 }
 void ModelInstance::SetUVTransform(const Matrix4x4 &uv) {
-  if (pImpl_->cbMatMapped)
-    pImpl_->cbMatMapped->uvTransform = uv;
+  if (pImpl_->cbMaterial.Get())
+    pImpl_->cbMaterial.Get()->uvTransform = uv;
 }
 void ModelInstance::SetSpecularColor(const Vector3 &c) {
-  if (pImpl_->cbMatMapped)
-    pImpl_->cbMatMapped->specularColor = c;
+  if (pImpl_->cbMaterial.Get())
+    pImpl_->cbMaterial.Get()->specularColor = c;
 }
 void ModelInstance::SetShininess(float s) {
-  if (pImpl_->cbMatMapped)
-    pImpl_->cbMatMapped->shininess = s;
+  if (pImpl_->cbMaterial.Get())
+    pImpl_->cbMaterial.Get()->shininess = s;
 }
 void ModelInstance::SetEnvironmentCoefficient(float c) {
-  if (pImpl_->cbMatMapped)
-    pImpl_->cbMatMapped->environmentCoefficient = c;
+  if (pImpl_->cbMaterial.Get())
+    pImpl_->cbMaterial.Get()->environmentCoefficient = c;
 }
 
 void ModelInstance::SetDissolveParam(bool enable, float threshold, float edgeRange, 
                                      const Vector3& edgeColor, const Vector3& maskColor, float emberAmount) {
-  if (pImpl_->cbMatMapped) {
-    pImpl_->cbMatMapped->dissolveEmber = emberAmount;
-    pImpl_->cbMatMapped->enableDissolve = enable ? 1 : 0;
-    pImpl_->cbMatMapped->dissolveThreshold = threshold;
-    pImpl_->cbMatMapped->dissolveEdgeRange = edgeRange;
-    pImpl_->cbMatMapped->dissolveEdgeColor = edgeColor;
-    pImpl_->cbMatMapped->dissolveMaskColor = maskColor;
+  if (pImpl_->cbMaterial.Get()) {
+    pImpl_->cbMaterial.Get()->dissolveEmber = emberAmount;
+    pImpl_->cbMaterial.Get()->enableDissolve = enable ? 1 : 0;
+    pImpl_->cbMaterial.Get()->dissolveThreshold = threshold;
+    pImpl_->cbMaterial.Get()->dissolveEdgeRange = edgeRange;
+    pImpl_->cbMaterial.Get()->dissolveEdgeColor = edgeColor;
+    pImpl_->cbMaterial.Get()->dissolveMaskColor = maskColor;
   }
 }
 
 void ModelInstance::SetCrackParam(const CrackParam &param) {
-  if (!pImpl_->cbMatMapped) return;
-  MaterialCB &cb = *pImpl_->cbMatMapped;
+  if (!pImpl_->cbMaterial.Get()) return;
+  MaterialCB &cb = *pImpl_->cbMaterial.Get();
   // セルの大きさが 0 以下だと、割り算が壊れるので、無効にする
   const bool valid = param.enable && param.cellSize > 0.0f;
   cb.enableCrack = valid ? 1 : 0;
@@ -191,11 +186,11 @@ void ModelInstance::DrawSkeleton() {
 }
 
 unsigned long long ModelInstance::GetMaterialCBAddress() const {
-  return pImpl_->cbMaterial->GetGPUVirtualAddress();
+  return pImpl_->cbMaterial.GetGpuAddress();
 }
 
 unsigned long long ModelInstance::GetTransformCBAddress() const {
-  return pImpl_->cbTransform->GetGPUVirtualAddress();
+  return pImpl_->cbTransform.GetGpuAddress();
 }
 
 ModelResource *ModelInstance::GetResource() const {
@@ -203,21 +198,20 @@ ModelResource *ModelInstance::GetResource() const {
 }
 
 ModelInstance::TransformCB *ModelInstance::GetTransformMapped() {
-  return pImpl_->cbTransMapped;
+  return pImpl_->cbTransform.Get();
 }
 
 ModelInstance::TransformCB *ModelInstance::GetMirrorTransformMapped() {
-  if (!pImpl_->cbMirrorTransform) {
-    pImpl_->cbMirrorTransform = Renderer::GetInstance()->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-    pImpl_->cbMirrorTransform->Map(0, nullptr, reinterpret_cast<void **>(&pImpl_->cbMirrorTransMapped));
-    *pImpl_->cbMirrorTransMapped = {};
+  if (!pImpl_->cbMirrorTransform.IsReady()) {
+    // 作ると中身は 0 で埋まる。作れなかったときは nullptr を返す
+    pImpl_->cbMirrorTransform.Initialize(Renderer::GetInstance()->GetDX()->GetDevice());
   }
-  return pImpl_->cbMirrorTransMapped;
+  return pImpl_->cbMirrorTransform.Get();
 }
 
 unsigned long long ModelInstance::GetMirrorTransformCBAddress() {
   GetMirrorTransformMapped(); // 未作成なら作る
-  return pImpl_->cbMirrorTransform->GetGPUVirtualAddress();
+  return pImpl_->cbMirrorTransform.GetGpuAddress();
 }
 
 SkinCluster* ModelInstance::GetSkinCluster() const {

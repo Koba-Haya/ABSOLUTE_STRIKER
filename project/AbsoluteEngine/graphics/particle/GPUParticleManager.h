@@ -1,4 +1,6 @@
 #pragma once
+#include "GpuConstantBuffer.h"
+#include "GpuUploadArray.h"
 #include <wrl.h>
 #include <d3d12.h>
 #include <memory>
@@ -167,8 +169,8 @@ private:
     // ルート引数: 4 = SurfaceEmitParams(b3)、5 = 頂点(t0)、6 = 骨の影響(t1)、7 = スキニングのパレット(t2)
     ComPtr<ID3D12PipelineState> surfaceEmitPipelineState_;
     // 依頼 1 件につき 256 バイトのスロット(kMaxGPUSurfaceEmitRequests 個)。Update() で書いて、そのフレームの Dispatch が読む
-    ComPtr<ID3D12Resource> surfaceEmitCB_;
-    uint8_t* surfaceEmitMapped_ = nullptr;
+    // 定数バッファの位置は 256 バイト境界である必要があり、GPUSurfaceEmitParams はちょうど 256 バイトなので、要素ごとのアドレスをそのまま渡せる
+    GpuUploadArray<GPUSurfaceEmitParams> surfaceEmitSlots_;
     std::vector<SurfaceEmitDesc> pendingSurfaceEmits_;
 
     ComPtr<ID3D12RootSignature> graphicsRootSignature_;
@@ -184,16 +186,14 @@ private:
     // 発光パス(雲のあとに加算で描く)用
     ComPtr<ID3D12RootSignature> glowRootSignature_;
     ComPtr<ID3D12PipelineState> glowPipelineState_;
-    ComPtr<ID3D12Resource> glowParamCB_;
-    GlowParams* glowParamMapped_ = nullptr;
+    GpuConstantBuffer<GlowParams> glowParamCB_;
 
     // Constant Buffer for PerView
     struct PerView {
         Matrix4x4 viewProjection;
         Matrix4x4 billboardMatrix;
     };
-    ComPtr<ID3D12Resource> perViewCB_;
-    PerView* perViewMapped_ = nullptr;
+    GpuConstantBuffer<PerView> perViewCB_;
 
     struct PerFrame {
         float time;
@@ -201,15 +201,12 @@ private:
         uint32_t clearAll; // 0 以外のフレームは、Emit は何もせず、Update が全ての粒を消して空きの管理を戻す
         float pad;
     };
-    ComPtr<ID3D12Resource> perFrameCB_;
-    PerFrame* perFrameMapped_ = nullptr;
+    GpuConstantBuffer<PerFrame> perFrameCB_;
     float totalTime_ = 0.0f; // 起動からの経過時間(秒)。シェーダーの時間の入力に使う(以前は Update の中の関数内 static だった)
 
-    ComPtr<ID3D12Resource> emittersCB_;
-    GPUEmitterArray* emittersMapped_ = nullptr;
+    GpuConstantBuffer<GPUEmitterArray> emittersCB_;
 
-    ComPtr<ID3D12Resource> fieldsCB_;
-    GPUFieldArray* fieldsMapped_ = nullptr;
+    GpuConstantBuffer<GPUFieldArray> fieldsCB_;
 
     // エミッタスロットの割り当て: [0, kPersistentEmitterSlots) は CreateEmitter の常駐用、
     // [kPersistentEmitterSlots, kMaxGPUEmitters) は EmitBurst のラウンドロビン用プール。

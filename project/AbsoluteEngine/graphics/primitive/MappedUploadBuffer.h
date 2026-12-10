@@ -40,6 +40,9 @@ public:
   /// 持っているバッファを Unmap して手放す(何も持っていなければ何もしない)
   void Release();
 
+  /// バッファに名前を付ける(PIX やデバッグレイヤーの表示で、どのバッファか分かるようにする)。何も持っていなければ何もしない
+  void SetName(const wchar_t *name);
+
   /// Map した先(書き込み先)。何も持っていなければ nullptr
   void *GetMapped() const { return mapped_; }
   /// バッファそのもの(ビューを作るときなどに使う)。何も持っていなければ nullptr

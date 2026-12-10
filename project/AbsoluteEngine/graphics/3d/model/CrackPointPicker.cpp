@@ -3,9 +3,11 @@
 
 #include <algorithm>
 #include <cassert>
+#include <array>
 #include <cstring>
 
 #include "DirectXCommon.h"
+#include "DirectXResourceUtils.h"
 #include "Renderer.h"
 #include "ShaderCompilerUtils.h"
 
@@ -21,18 +23,6 @@ constexpr UINT kOutputElements = 1 + CrackPointPicker::kMaxPoints * CrackPointPi
 constexpr UINT kOutputBytes = static_cast<UINT>(sizeof(uint32_t) * kOutputElements);
 
 // HLSL 側の PickParams と 1:1 で並びを合わせる(32 バイト)
-struct CrackPointPickParams {
-  float crackCellScale;
-  float maxEdge;
-  float chance;
-  float seed;
-  uint32_t vertexCount;
-  uint32_t maxPoints;
-  float pad[2];
-  float crackOrigin[3];
-  float crackSpreadRadius;
-};
-static_assert(sizeof(CrackPointPickParams) <= kConstantBufferSize, "params must fit in one constant buffer slot");
 } // namespace
 
 CrackPointPicker *CrackPointPicker::GetInstance() {
@@ -111,10 +101,10 @@ void CrackPointPicker::Initialize(DirectXCommon *dx) {
   zeroBuffer_ = renderer->CreateUploadBuffer(kConstantBufferSize);
   assert(zeroBuffer_);
   zeroBuffer_->SetName(L"CrackPointPicker::ZeroBuffer");
-  void *zeroMapped = nullptr;
-  zeroBuffer_->Map(0, nullptr, &zeroMapped);
-  std::memset(zeroMapped, 0, kConstantBufferSize);
-  zeroBuffer_->Unmap(0, nullptr);
+  // 中身は変わらないので、最初に 1 回だけ書く(Map、コピー、Unmap は FillUploadBuffer に任せる)
+  const std::array<uint8_t, kConstantBufferSize> zeros{};
+  [[maybe_unused]] const bool zeroFilled = FillUploadBuffer(zeroBuffer_.Get(), zeros.data(), zeros.size());
+  assert(zeroFilled && "CrackPointPicker: zero buffer fill failed");
 
   // --- 読み戻しのバッファ(CPU が読む)。Readback ヒープのバッファは、COPY_DEST のままにしておく ---
   const CD3DX12_HEAP_PROPERTIES readbackHeap(D3D12_HEAP_TYPE_READBACK);
@@ -125,10 +115,9 @@ void CrackPointPicker::Initialize(DirectXCommon *dx) {
   readbackBuffer_->SetName(L"CrackPointPicker::ReadbackBuffer");
 
   // --- 依頼の定数 ---
-  paramBuffer_ = renderer->CreateUploadBuffer(kConstantBufferSize);
-  assert(paramBuffer_);
-  paramBuffer_->SetName(L"CrackPointPicker::ParamBuffer");
-  paramBuffer_->Map(0, nullptr, &paramMapped_);
+  [[maybe_unused]] const bool paramsReady = params_.Initialize(device);
+  assert(paramsReady && "CrackPointPicker: param buffer create failed");
+  params_.SetName(L"CrackPointPicker::ParamBuffer");
 
   initialized_ = true;
 }
@@ -148,7 +137,7 @@ bool CrackPointPicker::Request(const PickDesc &desc) {
   auto &srvAlloc = dx_->GetSrvAllocator();
 
   // 依頼の定数を書く(1 度に 1 件だけなので、1 つのバッファを使い回す)
-  CrackPointPickParams params{};
+  PickParams params{};
   params.crackCellScale = 1.0f / desc.cellSize;
   params.maxEdge = desc.maxEdge;
   params.chance = desc.chance;
@@ -159,7 +148,7 @@ bool CrackPointPicker::Request(const PickDesc &desc) {
   params.crackOrigin[1] = desc.originY;
   params.crackOrigin[2] = desc.originZ;
   params.crackSpreadRadius = desc.spreadRadius;
-  std::memcpy(paramMapped_, &params, sizeof(params));
+  *params_.Get() = params;
 
   // 1. 出力の先頭の数を 0 に戻す(ゼロのバッファからコピー)
   Transition_(D3D12_RESOURCE_STATE_COPY_DEST);
@@ -171,7 +160,7 @@ bool CrackPointPicker::Request(const PickDesc &desc) {
   cmdList->SetDescriptorHeaps(1, heaps);
   cmdList->SetComputeRootSignature(rootSignature_.Get());
   cmdList->SetPipelineState(pipelineState_.Get());
-  cmdList->SetComputeRootConstantBufferView(0, paramBuffer_->GetGPUVirtualAddress());
+  cmdList->SetComputeRootConstantBufferView(0, params_.GetGpuAddress());
   cmdList->SetComputeRootDescriptorTable(1, srvAlloc.Gpu(desc.vertexSrvIndex));
   cmdList->SetComputeRootDescriptorTable(2, srvAlloc.Gpu(outputUavIndex_));
   cmdList->Dispatch((desc.vertexCount + kThreadsPerGroup - 1) / kThreadsPerGroup, 1, 1);

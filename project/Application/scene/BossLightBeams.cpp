@@ -253,13 +253,13 @@ bool BossLightBeams::SkinnedWorldPosition_(const Beam &beam, Vector3 &out) const
   ModelInstance *instance = modelComponent ? modelComponent->GetModelInstance() : nullptr;
   SkinCluster *skin = instance ? instance->GetSkinCluster() : nullptr;
   Skeleton *skeleton = instance ? instance->GetSkeleton() : nullptr;
-  if (!skin || !skin->mappedPalette || !skeleton) return false;
+  if (!skin || !skin->palette.IsReady() || !skeleton) return false;
 
   // GPU のスキニング(Skinning.CS)と同じ計算: 骨ごとの変換を、重みで混ぜる(どれも位置の一次結合なので、行列を混ぜても同じ)
   Vector3 skinned{0.0f, 0.0f, 0.0f};
   for (int j = 0; j < 4; ++j) {
     if (beam.weights[j] <= 0.0f || beam.boneIDs[j] >= skeleton->joints.size()) continue;
-    const Vector3 moved = TransformPoint(beam.bindPosition, skin->mappedPalette[beam.boneIDs[j]].skeletonSpaceMatrix);
+    const Vector3 moved = TransformPoint(beam.bindPosition, skin->palette[beam.boneIDs[j]].skeletonSpaceMatrix);
     skinned = PlusV(skinned, TimesV(moved, beam.weights[j]));
   }
   out = TransformPoint(skinned, modelComponent->GetWorldMatrix());

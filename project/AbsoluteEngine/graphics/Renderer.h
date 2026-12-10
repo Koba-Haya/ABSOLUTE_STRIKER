@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GpuConstantBuffer.h"
 #include <array>
 #include <chrono>
 #include <memory>
@@ -355,17 +356,13 @@ private:
   Matrix4x4 view_ = MakeIdentity4x4();
   Matrix4x4 proj_ = MakeIdentity4x4();
 
-  ComPtr<ID3D12Resource> cameraCB_;
-  CameraForGPU *cameraMapped_ = nullptr;
+  GpuConstantBuffer<CameraForGPU> cameraCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
-  ComPtr<ID3D12Resource> directionalLightCB_;
-  DirectionalLightGroupCB *directionalLightMapped_ = nullptr;
+  GpuConstantBuffer<DirectionalLightGroupCB> directionalLightCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
-  ComPtr<ID3D12Resource> pointLightCB_;
-  PointLightGroupCB *pointLightMapped_ = nullptr;
+  GpuConstantBuffer<PointLightGroupCB> pointLightCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
-  ComPtr<ID3D12Resource> spotLightCB_;
-  SpotLightGroupCB *spotLightMapped_ = nullptr;
+  GpuConstantBuffer<SpotLightGroupCB> spotLightCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   std::unique_ptr<UnifiedPipeline> objPipelineOpaque_;
   std::unique_ptr<UnifiedPipeline> islandRevivePipeline_; // 島が蘇る見た目(DrawIslandReviveModel)
@@ -414,8 +411,7 @@ private:
 
   std::unique_ptr<UnifiedPipeline> primitivePipeline_;
   std::unique_ptr<PrimitiveDrawer> primitiveDrawer_;
-  ComPtr<ID3D12Resource> primitiveTransformCB_;
-  TransformCB *primitiveTransformMapped_ = nullptr;
+  GpuConstantBuffer<TransformCB> primitiveTransformCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   std::unique_ptr<UnifiedPipeline> effectPipeline_; // エフェクト用
   std::unique_ptr<UnifiedPipeline> effectDepthPipeline_; // エフェクト用(深度を書き込む版。DrawEffectModel の writeDepth)
@@ -436,8 +432,7 @@ private:
   std::unique_ptr<UnifiedPipeline> energyRibbonColorOnlyPipeline_; // エネルギーのリボン(DrawEnergyRibbon)。雲のあと(描画先が色だけ)の版だけ
   std::unique_ptr<EnergyRibbonParamsRing> energyRibbonParams_;     // 帯ごとのパラメータの置き場(描くたびに、次の枠へ書く)
   std::unique_ptr<SpriteBatchDrawer> spriteBatchDrawer_; // 文字などのクワッドをまとめて描く(共有バッファ)
-  ComPtr<ID3D12Resource> ribbonTransformCB_;
-  TransformCB *ribbonTransformMapped_ = nullptr;
+  GpuConstantBuffer<TransformCB> ribbonTransformCB_; // 作成時から Map したまま(後片付けは部品に任せる)
   std::unique_ptr<UnifiedPipeline> copyImagePipeline_;
   std::unique_ptr<UnifiedPipeline> grayscalePipeline_;
   std::unique_ptr<UnifiedPipeline> sepiaPipeline_;
@@ -457,8 +452,7 @@ private:
     float pad[2];
     float tint[4]; // 周囲を寄せる色(rgb)と、効果の強さ(w)
   };
-  ComPtr<ID3D12Resource> vignetteParamCB_;
-  VignetteParam* vignetteParamMapped_ = nullptr;
+  GpuConstantBuffer<VignetteParam> vignetteParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   struct alignas(16) SkyParam {
     Matrix4x4 invViewProj;
@@ -467,8 +461,7 @@ private:
     Vector3 cameraPosition;
     float pad;
   };
-  ComPtr<ID3D12Resource> skyParamCB_;
-  SkyParam* skyParamMapped_ = nullptr;
+  GpuConstantBuffer<SkyParam> skyParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   // CloudSea.hlsli の cbuffer CloudSeaParam と同じ並び(16 バイト区切り)にすること
   // ノイズの層ごとに、カメラ位置を「整数のマス番号 + マス内の小数」に分けた値を持つ(倍率が層ごとに違うため)
@@ -509,8 +502,7 @@ private:
   };
   // カメラ位置にノイズ空間の倍率を掛け、整数のマス番号と小数に分ける(double で計算し、座標が大きくなっても精度を保つ)
   static void SplitCloudSeaCell(const Vector3 &cameraPosition, double cellsPerUnit, CloudSeaCellOrigin &out);
-  ComPtr<ID3D12Resource> cloudSeaParamCB_;
-  CloudSeaParam* cloudSeaParamMapped_ = nullptr;
+  GpuConstantBuffer<CloudSeaParam> cloudSeaParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   // Transition.PS.hlsl の cbuffer TransitionParam と同じ並び(16 バイト区切り)にすること
   struct alignas(16) TransitionParam {
@@ -540,8 +532,7 @@ private:
     float lensEdge3[4]; // 水滴の数と見た目: (小粒の数の倍率, 大粒の数の倍率, 屈折の倍率, ハイライトの倍率)
     float lensEdge4[4]; // 水滴の見た目: (中の明るさ, 影の縁の暗さ, 影の青み, 未使用)
   };
-  ComPtr<ID3D12Resource> transitionParamCB_;
-  TransitionParam* transitionParamMapped_ = nullptr;
+  GpuConstantBuffer<TransitionParam> transitionParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
   TransitionStyle transitionStyle_{};
   LensEdgeDebugOverride lensEdgeOverride_{}; // 水滴の縁寄せの、調整用の上書き(無効のときは、遷移ごとの値を使う)
   float transitionCover_ = 0.0f;
@@ -554,8 +545,7 @@ private:
   static void FillLensDropParam_(TransitionParam &param, const LensEdgeStyle &edge, float wetness, float wetSeconds);
 
   // プレイ中の水滴の定数バッファ。同じフレームの画面遷移の値と上書きし合わないように、遷移とは別に持つ
-  ComPtr<ID3D12Resource> lensDropParamCB_;
-  TransitionParam *lensDropParamMapped_ = nullptr;
+  GpuConstantBuffer<TransitionParam> lensDropParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   // SeaSky.PS.hlsl の cbuffer SeaSkyParam と同じ並び(16 バイト区切り)にすること
   struct alignas(16) SeaSkyParam {
@@ -566,8 +556,7 @@ private:
     float gapDarkness;
   };
   std::unique_ptr<UnifiedPipeline> seaSkyPipeline_;
-  ComPtr<ID3D12Resource> seaSkyParamCB_;
-  SeaSkyParam *seaSkyParamMapped_ = nullptr;
+  GpuConstantBuffer<SeaSkyParam> seaSkyParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   // VolumeCloud.hlsli の cbuffer VolumeCloudParam と同じ並び(16 バイト区切り)にすること
   struct alignas(16) VolumeCloudParam {
@@ -652,8 +641,7 @@ private:
   };
   std::vector<VolumeCloudRequest> volumeCloudRequests_;
   // 定数バッファは、雲 1 つにつき 1 つ(同じフレームに複数の雲を描くとき、設定が上書きされないように)
-  ComPtr<ID3D12Resource> volumeCloudParamCBs_[kMaxVolumeClouds];
-  VolumeCloudParam *volumeCloudParamMapped_[kMaxVolumeClouds] = {};
+  std::array<GpuConstantBuffer<VolumeCloudParam>, kMaxVolumeClouds> volumeCloudParamCBs_; // 雲 1 つにつき 1 つ(作成時から Map したまま)
   VolumeCloudQuality volumeCloudQuality_;
   std::chrono::steady_clock::time_point volumeCloudLastTime_{}; // 品質の自動調整を前回更新した時刻(経過時間を渡すため)
   bool volumeCloudHasLastTime_ = false;
@@ -675,44 +663,38 @@ private:
     Vector3 localCameraPosition;
     float worldWrapCount;
   };
-  ComPtr<ID3D12Resource> waterParamCB_;
-  WaterParam* waterParamMapped_ = nullptr;
+  GpuConstantBuffer<WaterParam> waterParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   struct alignas(16) RandomParam {
     float time;
     float pad[3];
   };
-  ComPtr<ID3D12Resource> randomParamCB_;
-  RandomParam* randomParamMapped_ = nullptr;
+  GpuConstantBuffer<RandomParam> randomParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   struct alignas(16) BoxFilterParam {
     int32_t k;
     float pad[3];
   };
-  ComPtr<ID3D12Resource> boxFilterParamCB_;
-  BoxFilterParam* boxFilterParamMapped_ = nullptr;
+  GpuConstantBuffer<BoxFilterParam> boxFilterParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   struct alignas(16) GaussianFilterParam {
     int32_t k;
     float sigma;
     float direction[2];
   };
-  ComPtr<ID3D12Resource> gaussianFilterParamCB_;
-  GaussianFilterParam* gaussianFilterParamMapped_ = nullptr;
+  GpuConstantBuffer<GaussianFilterParam> gaussianFilterParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   struct DepthBasedOutlineParam {
       Matrix4x4 projectionInverse;
   };
-  ComPtr<ID3D12Resource> depthBasedOutlineParamCB_;
-  DepthBasedOutlineParam* depthBasedOutlineParamMapped_ = nullptr;
+  GpuConstantBuffer<DepthBasedOutlineParam> depthBasedOutlineParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   struct alignas(16) RadialBlurParam {
     Vector2 center;
     float blurWidth;
     float padding;
   };
-  ComPtr<ID3D12Resource> radialBlurParamCB_;
-  RadialBlurParam* radialBlurParamCBMap_ = nullptr;
+  GpuConstantBuffer<RadialBlurParam> radialBlurParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
 
   std::unique_ptr<UnifiedPipeline> dissolvePipeline_;
   struct alignas(16) DissolveParam {
@@ -724,8 +706,7 @@ private:
     Vector3 maskColor;
     float padding3;
   };
-  ComPtr<ID3D12Resource> dissolveParamCB_;
-  DissolveParam* dissolveParamMapped_ = nullptr;
+  GpuConstantBuffer<DissolveParam> dissolveParamCB_; // 作成時から Map したまま(後片付けは部品に任せる)
   std::shared_ptr<TextureResource> dissolveMaskTexture_;
 
   // レンダリング・ポストプロセス用バッファ

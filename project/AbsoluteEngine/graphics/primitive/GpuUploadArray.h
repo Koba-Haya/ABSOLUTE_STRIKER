@@ -1,6 +1,7 @@
 #pragma once
 #include <cassert>
 #include <cstdint>
+#include <cstring>
 #include <d3d12.h>
 #include <type_traits>
 
@@ -49,6 +50,21 @@ public:
     assert(i < Count() && "GpuUploadArray: index out of range");
     return Data()[i];
   }
+  /// i 番目の要素(読み取り用)。i は Count() より小さいこと
+  const T &operator[](uint32_t i) const {
+    assert(i < Count() && "GpuUploadArray: index out of range");
+    return static_cast<const T *>(buffer_.GetMapped())[i];
+  }
+
+  /// <summary>first 番目から、src の count 個の要素をまとめて書く(頂点の追記など)</summary>
+  /// <returns>書けたら true。範囲を超えるとき、src が無いときは何も書かずに false</returns>
+  bool Write(uint32_t first, const T *src, uint32_t count) {
+    if (!src || !IsReady() || first > Count() || count > Count() - first) {
+      return false;
+    }
+    std::memcpy(Data() + first, src, sizeof(T) * count);
+    return true;
+  }
 
   /// 要素の数(Initialize の前、失敗したとき、move で中身を移したあとは 0)。
   /// 数は別に持たず、バッファの大きさから求める(別に持つと、move のあとに、空のバッファと数が食い違うため)
@@ -57,10 +73,19 @@ public:
   static constexpr uint32_t Stride() { return static_cast<uint32_t>(sizeof(T)); }
   /// バッファそのもの(ビューを作るときに使う)。Initialize の前は nullptr
   ID3D12Resource *GetResource() const { return buffer_.GetResource(); }
-  /// シェーダへ渡すアドレス(Initialize の前は 0)
+  /// シェーダへ渡すアドレス(先頭の要素。Initialize の前は 0)
   D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const { return buffer_.GetGpuAddress(); }
+  /// i 番目の要素のアドレス(要素ごとに定数バッファとして渡すとき、頂点の途中から描くときなど)
+  D3D12_GPU_VIRTUAL_ADDRESS GetElementGpuAddress(uint32_t i) const {
+    assert(i < Count() && "GpuUploadArray: index out of range");
+    return GetGpuAddress() + static_cast<D3D12_GPU_VIRTUAL_ADDRESS>(sizeof(T)) * i;
+  }
+  /// バッファ全体のバイト数(頂点バッファのビューの SizeInBytes などに使う)
+  UINT64 GetSizeInBytes() const { return buffer_.GetSize(); }
   /// 使える状態か
   bool IsReady() const { return buffer_.IsReady(); }
+  /// バッファに名前を付ける(デバッグの表示用)。Initialize のあとで呼ぶ
+  void SetName(const wchar_t *name) { buffer_.SetName(name); }
 
 private:
   /// 先頭の要素(Initialize の前は nullptr)

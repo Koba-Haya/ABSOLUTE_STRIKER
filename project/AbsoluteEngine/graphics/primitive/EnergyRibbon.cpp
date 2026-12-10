@@ -1,29 +1,13 @@
 #include "EnergyRibbon.h"
-#include "DirectXResourceUtils.h"
 #include <algorithm>
-#include <cstring>
-
-namespace {
-// 定数バッファは 256 バイト単位で確保する(D3D12 の決まり)。1 つの枠も、この大きさにする
-constexpr UINT64 kSlotSize = 256;
-}
 
 bool EnergyRibbonParamsRing::Initialize(ID3D12Device* device, uint32_t maxSlots) {
-    if (!device || maxSlots == 0) return false;
-
-    buffer_ = TryCreateUploadBuffer(device, kSlotSize * maxSlots);
-    if (!buffer_) return false;
-
-    void* mapped = nullptr;
-    if (FAILED(buffer_->Map(0, nullptr, &mapped)) || !mapped) return false;
-    mapped_ = static_cast<uint8_t*>(mapped);
-    maxSlots_ = maxSlots;
     usedSlots_ = 0;
-    return true;
+    return slots_.Initialize(device, maxSlots);
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS EnergyRibbonParamsRing::Write(const EnergyRibbonStyle& style) {
-    if (!mapped_ || usedSlots_ >= maxSlots_) return 0;
+    if (!slots_.IsReady() || usedSlots_ >= slots_.Count()) return 0;
 
     ParamsCB cb{};
     cb.glowColor = style.glowColor;
@@ -35,8 +19,8 @@ D3D12_GPU_VIRTUAL_ADDRESS EnergyRibbonParamsRing::Write(const EnergyRibbonStyle&
     cb.intensity = (std::max)(style.intensity, 0.0f);
     cb.flowSpeed = style.flowSpeed;
 
-    const UINT64 offset = kSlotSize * usedSlots_;
-    std::memcpy(mapped_ + offset, &cb, sizeof(cb));
+    slots_[usedSlots_].params = cb;
+    const D3D12_GPU_VIRTUAL_ADDRESS address = slots_.GetElementGpuAddress(usedSlots_);
     ++usedSlots_;
-    return buffer_->GetGPUVirtualAddress() + offset;
+    return address;
 }

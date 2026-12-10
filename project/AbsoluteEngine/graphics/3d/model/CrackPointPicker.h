@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "GpuConstantBuffer.h"
+
 class DirectXCommon;
 
 // ボロノイのひびの線の上にある頂点と、そのセルが光って消える時刻を、GPU で選んで、CPU が読み戻すクラス(撃破演出の、光線の出る点と、消える時刻を決めるために使う)。
@@ -86,9 +88,20 @@ private:
   ComPtr<ID3D12Resource> zeroBuffer_;
   // CPU が読むためのコピー先
   ComPtr<ID3D12Resource> readbackBuffer_;
-  // 依頼の定数(256 バイト)
-  ComPtr<ID3D12Resource> paramBuffer_;
-  void *paramMapped_ = nullptr;
+  // 依頼の定数(CrackPointPick.CS.hlsl の定数バッファと同じ並びにすること)
+  struct PickParams {
+    float crackCellScale;
+    float maxEdge;
+    float chance;
+    float seed;
+    uint32_t vertexCount;
+    uint32_t maxPoints;
+    float pad[2];
+    float crackOrigin[3];
+    float crackSpreadRadius;
+  };
+  // 依頼の定数バッファ(1 度に 1 件だけなので、1 つを使い回す。作るときに Map し、壊すまで Map したまま)
+  GpuConstantBuffer<PickParams> params_;
 
   bool pending_ = false;
   uint64_t requestedFrame_ = 0; // Request したときの DirectXCommon::GetFrameCounter()

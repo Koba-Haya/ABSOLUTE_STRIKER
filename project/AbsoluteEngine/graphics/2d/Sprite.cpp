@@ -1,5 +1,6 @@
 #include "Sprite.h"
-#include "GpuAlignment.h"
+#include "DirectXCommon.h"
+#include "GpuConstantBuffer.h"
 #include "Renderer.h"
 #include "SpriteManager.h"
 #include "SpriteResource.h"
@@ -10,10 +11,9 @@
 
 // DirectX依存のメンバを隠蔽する構造体
 struct Sprite::Impl {
-  Microsoft::WRL::ComPtr<ID3D12Resource> materialBuffer;
-  Microsoft::WRL::ComPtr<ID3D12Resource> transformBuffer;
-  Sprite::MaterialCB *materialMapped = nullptr;
-  Sprite::TransformCB *transformMapped = nullptr;
+  // 色と UV 変換、変換行列の定数バッファ(作るときに Map し、壊すまで Map したまま。後片付けは部品に任せる)
+  GpuConstantBuffer<Sprite::MaterialCB> material;
+  GpuConstantBuffer<Sprite::TransformCB> transform;
   std::shared_ptr<SpriteResource> resource;
 };
 
@@ -28,16 +28,12 @@ bool Sprite::Initialize(const CreateInfo &info) {
   if (!pImpl_->resource)
     return false;
 
-  // 2. 定数バッファ作成 (Rendererに依頼)
-  pImpl_->materialBuffer =
-      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(MaterialCB)));
-  pImpl_->materialBuffer->Map(
-      0, nullptr, reinterpret_cast<void **>(&pImpl_->materialMapped));
-
-  pImpl_->transformBuffer =
-      renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-  pImpl_->transformBuffer->Map(
-      0, nullptr, reinterpret_cast<void **>(&pImpl_->transformMapped));
+  // 2. 定数バッファ作成
+  ID3D12Device *device = renderer->GetDX()->GetDevice();
+  if (!pImpl_->material.Initialize(device) || !pImpl_->transform.Initialize(device)) {
+    assert(false && "Sprite: 定数バッファを作れない");
+    return false;
+  }
 
   // 初期値
   color_ = info.color;
@@ -47,33 +43,33 @@ bool Sprite::Initialize(const CreateInfo &info) {
 }
 
 void Sprite::Draw() {
-  if (!pImpl_->materialMapped || !pImpl_->transformMapped)
+  if (!pImpl_->material.IsReady() || !pImpl_->transform.IsReady())
     return;
 
   // 行列の更新
   worldMatrix_ = MakeAffineMatrix(scale_, rotation_, position_);
 
   // 定数バッファの書き換え (Worldのみ。WVPはRendererで合成)
-  pImpl_->materialMapped->color = color_;
-  pImpl_->materialMapped->uvTransform = uvMatrix_;
-  pImpl_->transformMapped->World = worldMatrix_;
+  pImpl_->material.Get()->color = color_;
+  pImpl_->material.Get()->uvTransform = uvMatrix_;
+  pImpl_->transform.Get()->World = worldMatrix_;
 
   // Rendererに自分自身の描画を依頼
   Renderer::GetInstance()->DrawSprite(this);
 }
 
 unsigned long long Sprite::GetMaterialCBAddress() const {
-  return pImpl_->materialBuffer->GetGPUVirtualAddress();
+  return pImpl_->material.GetGpuAddress();
 }
 
 unsigned long long Sprite::GetTransformCBAddress() const {
-  return pImpl_->transformBuffer->GetGPUVirtualAddress();
+  return pImpl_->transform.GetGpuAddress();
 }
 
 SpriteResource *Sprite::GetResource() const { return pImpl_->resource.get(); }
 
 Sprite::TransformCB *Sprite::GetTransformMapped() {
-  return pImpl_->transformMapped;
+  return pImpl_->transform.Get();
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE Sprite::GetTextureHandle() const {

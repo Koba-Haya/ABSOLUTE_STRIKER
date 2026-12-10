@@ -45,6 +45,13 @@
   }
 
 namespace {
+// 定数バッファを作る(作成時に Map し、壊すまで Map したまま)。起動時に作れる前提のバッファなので、作れなければ止める。
+// Renderer は定数バッファを 20 個ほど持つので、作成と失敗の確認を 1 か所にまとめる
+template <typename T> void InitConstantBuffer(ID3D12Device *device, GpuConstantBuffer<T> &buffer) {
+  [[maybe_unused]] const bool created = buffer.Initialize(device);
+  assert(created && "Renderer: constant buffer create failed");
+}
+
 // 1フレームに描けるリボンの頂点の総数(共有バッファの大きさ)。
 // 1本のリボンは最大 (RibbonTrail::Params::maxPoints + 1) * 2 頂点なので、同時に数十本は描ける
 constexpr uint32_t kMaxRibbonVertices = 16384;
@@ -455,105 +462,81 @@ void Renderer::Initialize(DirectXCommon *dx) {
   spriteBatchDrawer_ = std::make_unique<SpriteBatchDrawer>();
   spriteBatchDrawer_->Initialize(this);
 
-  cameraCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(CameraForGPU)));
-  cameraCB_->Map(0, nullptr, reinterpret_cast<void **>(&cameraMapped_));
-  directionalLightCB_ =
-      CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(DirectionalLightGroupCB)));
-  directionalLightCB_->Map(0, nullptr,
-                           reinterpret_cast<void **>(&directionalLightMapped_));
-  pointLightCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(PointLightGroupCB)));
-  pointLightCB_->Map(0, nullptr, reinterpret_cast<void **>(&pointLightMapped_));
-  spotLightCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(SpotLightGroupCB)));
-  spotLightCB_->Map(0, nullptr, reinterpret_cast<void **>(&spotLightMapped_));
+  InitConstantBuffer(device, cameraCB_);
+  InitConstantBuffer(device, directionalLightCB_);
+  InitConstantBuffer(device, pointLightCB_);
+  InitConstantBuffer(device, spotLightCB_);
 
   GPUParticleManager::GetInstance()->Initialize(dx_);
 
   // ボロノイのひびの線の上の頂点を選ぶ計算(撃破演出の光線用)。シェーダーのコンパイルを含むので、起動時に作っておく
   CrackPointPicker::GetInstance()->Initialize(dx_);
 
-  primitiveTransformCB_ = CreateUploadBuffer(sizeof(TransformCB));
-  primitiveTransformCB_->Map(
-      0, nullptr, reinterpret_cast<void **>(&primitiveTransformMapped_));
+  InitConstantBuffer(device, primitiveTransformCB_);
 
-  ribbonTransformCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-  ribbonTransformCB_->Map(
-      0, nullptr, reinterpret_cast<void **>(&ribbonTransformMapped_));
+  InitConstantBuffer(device, ribbonTransformCB_);
 
-  vignetteParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(VignetteParam)));
-  vignetteParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&vignetteParamMapped_));
-  if (vignetteParamMapped_) {
-    vignetteParamMapped_->scale = 16.0f;
-    vignetteParamMapped_->powValue = 0.8f;
-    vignetteParamMapped_->tint[0] = 0.0f; // 既定は黒の暗転(強さ 1)
-    vignetteParamMapped_->tint[1] = 0.0f;
-    vignetteParamMapped_->tint[2] = 0.0f;
-    vignetteParamMapped_->tint[3] = 1.0f;
+  InitConstantBuffer(device, vignetteParamCB_);
+  if (vignetteParamCB_.Get()) {
+    vignetteParamCB_.Get()->scale = 16.0f;
+    vignetteParamCB_.Get()->powValue = 0.8f;
+    vignetteParamCB_.Get()->tint[0] = 0.0f; // 既定は黒の暗転(強さ 1)
+    vignetteParamCB_.Get()->tint[1] = 0.0f;
+    vignetteParamCB_.Get()->tint[2] = 0.0f;
+    vignetteParamCB_.Get()->tint[3] = 1.0f;
   }
 
-  boxFilterParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(BoxFilterParam)));
-  boxFilterParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&boxFilterParamMapped_));
-  if (boxFilterParamMapped_) {
-    boxFilterParamMapped_->k = 1;
+  InitConstantBuffer(device, boxFilterParamCB_);
+  if (boxFilterParamCB_.Get()) {
+    boxFilterParamCB_.Get()->k = 1;
   }
 
-  gaussianFilterParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GaussianFilterParam)));
-  gaussianFilterParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&gaussianFilterParamMapped_));
-  if (gaussianFilterParamMapped_) {
-    gaussianFilterParamMapped_->k = 1;
-    gaussianFilterParamMapped_->sigma = 1.0f;
-    gaussianFilterParamMapped_->direction[0] = 1.0f;
-    gaussianFilterParamMapped_->direction[1] = 0.0f;
+  InitConstantBuffer(device, gaussianFilterParamCB_);
+  if (gaussianFilterParamCB_.Get()) {
+    gaussianFilterParamCB_.Get()->k = 1;
+    gaussianFilterParamCB_.Get()->sigma = 1.0f;
+    gaussianFilterParamCB_.Get()->direction[0] = 1.0f;
+    gaussianFilterParamCB_.Get()->direction[1] = 0.0f;
   }
 
-  depthBasedOutlineParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(DepthBasedOutlineParam)));
-  depthBasedOutlineParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&depthBasedOutlineParamMapped_));
+  InitConstantBuffer(device, depthBasedOutlineParamCB_);
 
-  radialBlurParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(RadialBlurParam)));
-  radialBlurParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&radialBlurParamCBMap_));
-  if (radialBlurParamCBMap_) {
-    radialBlurParamCBMap_->center = {0.5f, 0.5f};
-    radialBlurParamCBMap_->blurWidth = 0.01f;
+  InitConstantBuffer(device, radialBlurParamCB_);
+  if (radialBlurParamCB_.Get()) {
+    radialBlurParamCB_.Get()->center = {0.5f, 0.5f};
+    radialBlurParamCB_.Get()->blurWidth = 0.01f;
   }
 
-  dissolveParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(DissolveParam)));
-  dissolveParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&dissolveParamMapped_));
-  if (dissolveParamMapped_) {
-    dissolveParamMapped_->threshold = 0.5f;
-    dissolveParamMapped_->edgeRange = 0.05f;
-    dissolveParamMapped_->edgeColor = {1.0f, 0.4f, 0.3f};
-    dissolveParamMapped_->maskColor = {0.0f, 0.0f, 0.0f};
+  InitConstantBuffer(device, dissolveParamCB_);
+  if (dissolveParamCB_.Get()) {
+    dissolveParamCB_.Get()->threshold = 0.5f;
+    dissolveParamCB_.Get()->edgeRange = 0.05f;
+    dissolveParamCB_.Get()->edgeColor = {1.0f, 0.4f, 0.3f};
+    dissolveParamCB_.Get()->maskColor = {0.0f, 0.0f, 0.0f};
   }
 
-  randomParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(RandomParam)));
-  randomParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&randomParamMapped_));
-  if (randomParamMapped_) {
-      randomParamMapped_->time = 0.0f;
+  InitConstantBuffer(device, randomParamCB_);
+  if (randomParamCB_.Get()) {
+      randomParamCB_.Get()->time = 0.0f;
   }
 
-  skyParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(SkyParam)));
-  skyParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&skyParamMapped_));
+  InitConstantBuffer(device, skyParamCB_);
 
-  waterParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(WaterParam)));
-  waterParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&waterParamMapped_));
+  InitConstantBuffer(device, waterParamCB_);
 
-  cloudSeaParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(CloudSeaParam)));
-  cloudSeaParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&cloudSeaParamMapped_));
+  InitConstantBuffer(device, cloudSeaParamCB_);
 
-  seaSkyParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(SeaSkyParam)));
-  seaSkyParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&seaSkyParamMapped_));
+  InitConstantBuffer(device, seaSkyParamCB_);
 
   for (size_t i = 0; i < kMaxVolumeClouds; ++i) {
-    volumeCloudParamCBs_[i] = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(VolumeCloudParam)));
-    volumeCloudParamCBs_[i]->Map(0, nullptr, reinterpret_cast<void **>(&volumeCloudParamMapped_[i]));
+    InitConstantBuffer(device, volumeCloudParamCBs_[i]);
   }
   volumeCloudRequests_.reserve(kMaxVolumeClouds);
 
-  transitionParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransitionParam)));
-  transitionParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&transitionParamMapped_));
+  InitConstantBuffer(device, transitionParamCB_);
 
-  lensDropParamCB_ = CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransitionParam)));
-  lensDropParamCB_->Map(0, nullptr, reinterpret_cast<void **>(&lensDropParamMapped_));
-  *lensDropParamMapped_ = TransitionParam{}; // 水滴が読まない項目は 0 のままにする
+  InitConstantBuffer(device, lensDropParamCB_);
+  // 水滴が読まない項目は 0 のままにする(InitConstantBuffer が TransitionParam の既定値で埋める)
 
   InitSkinningPipeline_();
 
@@ -682,26 +665,26 @@ void Renderer::DispatchSkinning(ModelInstance* instance) {
 void Renderer::SetCamera(const Camera &camera) {
   view_ = camera.GetViewMatrix();
   proj_ = camera.GetProjectionMatrix();
-  if (cameraMapped_) {
+  if (cameraCB_.Get()) {
     Matrix4x4 invView = Inverse(view_);
-    cameraMapped_->worldPosition = {invView.m[3][0], invView.m[3][1],
+    cameraCB_.Get()->worldPosition = {invView.m[3][0], invView.m[3][1],
                                     invView.m[3][2]};
-    cameraMapped_->pad = 0.0f;
+    cameraCB_.Get()->pad = 0.0f;
   }
 }
 
 void Renderer::SetDirectionalLights(const std::vector<DirLight> &lights,
                                     bool groupEnabled) {
-  if (!directionalLightMapped_)
+  if (!directionalLightCB_.Get())
     return;
-  std::memset(directionalLightMapped_, 0, sizeof(DirectionalLightGroupCB));
+  std::memset(directionalLightCB_.Get(), 0, sizeof(DirectionalLightGroupCB));
   int count = static_cast<int>(
       std::min(lights.size(), static_cast<size_t>(kMaxDirLights)));
-  directionalLightMapped_->count = count;
-  directionalLightMapped_->enabled = groupEnabled ? 1 : 0;
+  directionalLightCB_.Get()->count = count;
+  directionalLightCB_.Get()->enabled = groupEnabled ? 1 : 0;
   for (int i = 0; i < count; ++i) {
     const auto &src = lights[i];
-    auto &dst = directionalLightMapped_->lights[i];
+    auto &dst = directionalLightCB_.Get()->lights[i];
     dst.color[0] = src.color.x;
     dst.color[1] = src.color.y;
     dst.color[2] = src.color.z;
@@ -716,16 +699,16 @@ void Renderer::SetDirectionalLights(const std::vector<DirLight> &lights,
 
 void Renderer::SetPointLights(const std::vector<PointLight> &lights,
                               bool groupEnabled) {
-  if (!pointLightMapped_)
+  if (!pointLightCB_.Get())
     return;
-  std::memset(pointLightMapped_, 0, sizeof(PointLightGroupCB));
+  std::memset(pointLightCB_.Get(), 0, sizeof(PointLightGroupCB));
   int count = static_cast<int>(
       std::min(lights.size(), static_cast<size_t>(kMaxPointLights)));
-  pointLightMapped_->count = count;
-  pointLightMapped_->enabled = groupEnabled ? 1 : 0;
+  pointLightCB_.Get()->count = count;
+  pointLightCB_.Get()->enabled = groupEnabled ? 1 : 0;
   for (int i = 0; i < count; ++i) {
     const auto &src = lights[i];
-    auto &dst = pointLightMapped_->lights[i];
+    auto &dst = pointLightCB_.Get()->lights[i];
     dst.color[0] = src.color.x;
     dst.color[1] = src.color.y;
     dst.color[2] = src.color.z;
@@ -742,17 +725,17 @@ void Renderer::SetPointLights(const std::vector<PointLight> &lights,
 
 void Renderer::SetSpotLights(const std::vector<SpotLight> &lights,
                              bool groupEnabled) {
-  if (!spotLightMapped_)
+  if (!spotLightCB_.Get())
     return;
-  std::memset(spotLightMapped_, 0, sizeof(SpotLightGroupCB));
+  std::memset(spotLightCB_.Get(), 0, sizeof(SpotLightGroupCB));
   int count = static_cast<int>(
       std::min(lights.size(), static_cast<size_t>(kMaxSpotLights)));
-  spotLightMapped_->count = count;
-  spotLightMapped_->enabled = groupEnabled ? 1 : 0;
+  spotLightCB_.Get()->count = count;
+  spotLightCB_.Get()->enabled = groupEnabled ? 1 : 0;
   static constexpr float kPi = 3.14159265f;
   for (int i = 0; i < count; ++i) {
     const auto &src = lights[i];
-    auto &dst = spotLightMapped_->lights[i];
+    auto &dst = spotLightCB_.Get()->lights[i];
     dst.color[0] = src.color.x;
     dst.color[1] = src.color.y;
     dst.color[2] = src.color.z;
@@ -983,19 +966,19 @@ void Renderer::DrawSkybox(Skybox *skybox) {
 }
 
 void Renderer::DrawSky(const Vector3 &sunDirection, float time, const Vector3 &worldOffset) {
-  if (!skyPipeline_ || !skyParamMapped_)
+  if (!skyPipeline_ || !skyParamCB_.Get())
     return;
   auto *cmdList = dx_->GetCommandList();
 
   // ピクセルの NDC 座標から視線方向を復元するための逆行列
   const Matrix4x4 invView = Inverse(view_);
-  skyParamMapped_->invViewProj = Inverse(Multiply(view_, proj_));
-  skyParamMapped_->sunDirection = sunDirection;
-  skyParamMapped_->time = time;
-  skyParamMapped_->cameraPosition = {invView.m[3][0] + worldOffset.x, invView.m[3][1] + worldOffset.y, invView.m[3][2] + worldOffset.z};
+  skyParamCB_.Get()->invViewProj = Inverse(Multiply(view_, proj_));
+  skyParamCB_.Get()->sunDirection = sunDirection;
+  skyParamCB_.Get()->time = time;
+  skyParamCB_.Get()->cameraPosition = {invView.m[3][0] + worldOffset.x, invView.m[3][1] + worldOffset.y, invView.m[3][2] + worldOffset.z};
 
   skyPipeline_->SetPipelineState(cmdList);
-  cmdList->SetGraphicsRootConstantBufferView(0, skyParamCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(0, skyParamCB_.GetGpuAddress());
 
   // 頂点バッファなしで3頂点描画(大きな三角形1つで全画面を覆う)
   cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1004,22 +987,22 @@ void Renderer::DrawSky(const Vector3 &sunDirection, float time, const Vector3 &w
 
 void Renderer::DrawWater(const Vector3 &sunDirection, float time, const Vector3 &worldOffset, float worldWrapLength) {
   // 水面は平面反射のテクスチャを必ず読むので、InitializePlanarReflection 済みでなければ描かない
-  if (!waterPipeline_ || !waterParamMapped_ || !planarReflection_ || !planarReflection_->IsInitialized())
+  if (!waterPipeline_ || !waterParamCB_.Get() || !planarReflection_ || !planarReflection_->IsInitialized())
     return;
   auto *cmdList = dx_->GetCommandList();
 
   // 視線の復元用の逆行列と、水面との交点計算に使うカメラ位置(view の逆行列の平行移動成分)
   const Matrix4x4 invView = Inverse(view_);
-  waterParamMapped_->invViewProj = Inverse(Multiply(view_, proj_));
-  waterParamMapped_->cameraPosition = {invView.m[3][0] + worldOffset.x, invView.m[3][1] + worldOffset.y, invView.m[3][2] + worldOffset.z};
-  waterParamMapped_->time = time;
-  waterParamMapped_->sunDirection = sunDirection;
-  waterParamMapped_->localCameraPosition = {invView.m[3][0], invView.m[3][1], invView.m[3][2]};
-  waterParamMapped_->worldWrapLength = worldWrapLength;
-  waterParamMapped_->worldWrapCount = worldWrapLength > 0.0f ? std::round(worldOffset.z / worldWrapLength) : 0.0f;
+  waterParamCB_.Get()->invViewProj = Inverse(Multiply(view_, proj_));
+  waterParamCB_.Get()->cameraPosition = {invView.m[3][0] + worldOffset.x, invView.m[3][1] + worldOffset.y, invView.m[3][2] + worldOffset.z};
+  waterParamCB_.Get()->time = time;
+  waterParamCB_.Get()->sunDirection = sunDirection;
+  waterParamCB_.Get()->localCameraPosition = {invView.m[3][0], invView.m[3][1], invView.m[3][2]};
+  waterParamCB_.Get()->worldWrapLength = worldWrapLength;
+  waterParamCB_.Get()->worldWrapCount = worldWrapLength > 0.0f ? std::round(worldOffset.z / worldWrapLength) : 0.0f;
 
   waterPipeline_->SetPipelineState(cmdList);
-  cmdList->SetGraphicsRootConstantBufferView(0, waterParamCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(0, waterParamCB_.GetGpuAddress());
 
   // t0: 平面反射のテクスチャ(ルートパラメータの 1 番)
   ID3D12DescriptorHeap *heaps[] = {dx_->GetSRVHeap()};
@@ -1050,14 +1033,14 @@ void Renderer::SplitCloudSeaCell(const Vector3 &cameraPosition, double cellsPerU
 }
 
 void Renderer::DrawCloudSea(const CloudSeaSettings &settings) {
-  if (!cloudSeaPipeline_ || !cloudSeaParamMapped_)
+  if (!cloudSeaPipeline_ || !cloudSeaParamCB_.Get())
     return;
   auto *cmdList = dx_->GetCommandList();
 
   const Matrix4x4 invView = Inverse(view_);
   const Vector3 cameraPosition{invView.m[3][0], invView.m[3][1], invView.m[3][2]};
 
-  CloudSeaParam *param = cloudSeaParamMapped_;
+  CloudSeaParam *param = cloudSeaParamCB_.Get();
   param->invViewProj = Inverse(Multiply(view_, proj_));
   param->cameraPosition = cameraPosition;
   param->seaHeight = settings.seaHeight;
@@ -1095,7 +1078,7 @@ void Renderer::DrawCloudSea(const CloudSeaSettings &settings) {
   GpuTimer::Scope gpuScope(dx_->GetGpuTimer(), cmdList, "CloudSea");
 
   cloudSeaPipeline_->SetPipelineState(cmdList);
-  cmdList->SetGraphicsRootConstantBufferView(0, cloudSeaParamCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(0, cloudSeaParamCB_.GetGpuAddress());
 
   // 頂点バッファなしで3頂点描画(大きな三角形1つで全画面を覆う)
   cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1103,21 +1086,21 @@ void Renderer::DrawCloudSea(const CloudSeaSettings &settings) {
 }
 
 void Renderer::DrawSeaSky(const SeaSkySettings &settings) {
-  if (!seaSkyPipeline_ || !seaSkyParamMapped_) {
+  if (!seaSkyPipeline_ || !seaSkyParamCB_.Get()) {
     return;
   }
   auto *cmdList = dx_->GetCommandList();
   GpuTimer::Scope gpuScope(dx_->GetGpuTimer(), cmdList, "SeaSky");
 
   const Matrix4x4 invView = Inverse(view_);
-  seaSkyParamMapped_->invViewProj = Inverse(Multiply(view_, proj_));
-  seaSkyParamMapped_->cameraPosition = {invView.m[3][0], invView.m[3][1], invView.m[3][2]};
-  seaSkyParamMapped_->floorHeight = settings.floorHeight;
-  seaSkyParamMapped_->sunDirection = Normalize(settings.SunDirection());
-  seaSkyParamMapped_->gapDarkness = settings.gapDarkness;
+  seaSkyParamCB_.Get()->invViewProj = Inverse(Multiply(view_, proj_));
+  seaSkyParamCB_.Get()->cameraPosition = {invView.m[3][0], invView.m[3][1], invView.m[3][2]};
+  seaSkyParamCB_.Get()->floorHeight = settings.floorHeight;
+  seaSkyParamCB_.Get()->sunDirection = Normalize(settings.SunDirection());
+  seaSkyParamCB_.Get()->gapDarkness = settings.gapDarkness;
 
   seaSkyPipeline_->SetPipelineState(cmdList);
-  cmdList->SetGraphicsRootConstantBufferView(0, seaSkyParamCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(0, seaSkyParamCB_.GetGpuAddress());
 
   // 頂点バッファなしで 3 頂点描画(大きな三角形 1 つで全画面を覆う)
   cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1266,7 +1249,7 @@ bool Renderer::DrawVolumeCloudPass_() {
   const Matrix4x4 invViewProj = Inverse(Multiply(view_, proj_));
   const Vector3 cameraPosition{invView.m[3][0], invView.m[3][1], invView.m[3][2]};
   for (size_t i = 0; i < count; ++i) {
-    FillVolumeCloudParam_(*volumeCloudParamMapped_[i], effective[i], volumeCloudRequests_[i].sunDirection,
+    FillVolumeCloudParam_(*volumeCloudParamCBs_[i].Get(), effective[i], volumeCloudRequests_[i].sunDirection,
                           volumeCloudRequests_[i].time, invViewProj, cameraPosition, sceneWidth_, sceneHeight_, divisor);
   }
 
@@ -1285,7 +1268,7 @@ bool Renderer::DrawVolumeCloudPass_() {
     dx_->SetRenderTargetColorOnly(volumeCloudDistanceLow_.get());
     volumeCloudDepthPipeline_->SetPipelineState(cmdList);
     // ルートパラメータの並び: 0 = b0、1 = t0(深度)
-    cmdList->SetGraphicsRootConstantBufferView(0, volumeCloudParamCBs_[0]->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(0, volumeCloudParamCBs_[0].GetGpuAddress());
     cmdList->SetGraphicsRootDescriptorTable(1, depthTexture_->GetSrvGpuHandle());
     cmdList->DrawInstanced(3, 1, 0, 0); // 頂点バッファなしで 3 頂点(大きな三角形 1 つで全画面を覆う)
     dx_->TransitionToShaderResource(volumeCloudDistanceLow_.get());
@@ -1293,7 +1276,7 @@ bool Renderer::DrawVolumeCloudPass_() {
 
   // 雲ごとに、パス 2(低解像度で描く)とパス 3(拡大してシーンへ重ねる)。追加した順(奥から手前)に重ねる
   for (size_t i = 0; i < count; ++i) {
-    const D3D12_GPU_VIRTUAL_ADDRESS paramAddress = volumeCloudParamCBs_[i]->GetGPUVirtualAddress();
+    const D3D12_GPU_VIRTUAL_ADDRESS paramAddress = volumeCloudParamCBs_[i].GetGpuAddress();
 
     // 地形の雲は、見えている雲の一覧と残量マスを先に用意する。見えている雲が無ければ、描かない
     const std::vector<CloudVolume> *objects = volumeCloudRequests_[i].objects;
@@ -1306,7 +1289,7 @@ bool Renderer::DrawVolumeCloudPass_() {
       if (visible == 0) {
         continue;
       }
-      volumeCloudParamMapped_[i]->objectCount = static_cast<float>(visible);
+      volumeCloudParamCBs_[i].Get()->objectCount = static_cast<float>(visible);
     }
 
     // パス 2: 雲を低解像度で描く(描く範囲を低解像度の大きさへ)
@@ -1447,16 +1430,16 @@ void Renderer::EndRenderScene(const Matrix4x4& projInverse) {
         if (postProcessMode_ == PostProcessMode::GaussianFilter && gaussianTempTexture_) {
             // パス1: 横方向
             dx_->SetRenderTarget(gaussianTempTexture_.get());
-            if (gaussianFilterParamMapped_) {
-                SetGaussianFilterParam(gaussianFilterParamMapped_->k, gaussianFilterParamMapped_->sigma, { 1.0f, 0.0f });
+            if (gaussianFilterParamCB_.Get()) {
+                SetGaussianFilterParam(gaussianFilterParamCB_.Get()->k, gaussianFilterParamCB_.Get()->sigma, { 1.0f, 0.0f });
             }
             DrawFullscreen(renderTexture_->GetSrvGpuHandle(), postProcessMode_);
             dx_->FinishRendering(gaussianTempTexture_.get());
 
             // パス2: 縦方向
             dx_->SetRenderTarget(postProcessTexture_.get());
-            if (gaussianFilterParamMapped_) {
-                SetGaussianFilterParam(gaussianFilterParamMapped_->k, gaussianFilterParamMapped_->sigma, { 0.0f, 1.0f });
+            if (gaussianFilterParamCB_.Get()) {
+                SetGaussianFilterParam(gaussianFilterParamCB_.Get()->k, gaussianFilterParamCB_.Get()->sigma, { 0.0f, 1.0f });
             }
             DrawFullscreen(gaussianTempTexture_->GetSrvGpuHandle(), postProcessMode_);
             dx_->FinishRendering(postProcessTexture_.get());
@@ -1519,16 +1502,16 @@ void Renderer::FillLensDropParam_(TransitionParam &param, const LensEdgeStyle &e
 }
 
 void Renderer::DrawLensDrops(const LensEdgeStyle &edge, float wetness, float wetSeconds) {
-    if (wetness <= 0.0f || transitionCover_ > 0.0f || !lensDropsPipeline_ || !lensDropParamMapped_ || !renderTexture_ ||
+    if (wetness <= 0.0f || transitionCover_ > 0.0f || !lensDropsPipeline_ || !lensDropParamCB_.Get() || !renderTexture_ ||
         !depthTexture_ || !gaussianTempTexture_) {
         return;
     }
     // 雲を合成してから読む(水滴の中にも雲が映るように)
     FlushVolumeClouds();
 
-    FillLensDropParam_(*lensDropParamMapped_, edge, wetness, wetSeconds);
-    lensDropParamMapped_->aspect = GetAspectRatio();
-    lensDropParamMapped_->mistDrop[3] = 1.0f; // 水滴のパスを使う
+    FillLensDropParam_(*lensDropParamCB_.Get(), edge, wetness, wetSeconds);
+    lensDropParamCB_.Get()->aspect = GetAspectRatio();
+    lensDropParamCB_.Get()->mistDrop[3] = 1.0f; // 水滴のパスを使う
 
     auto *cmdList = dx_->GetCommandList();
     GpuTimer::Scope gpuScope(dx_->GetGpuTimer(), cmdList, "LensDrops");
@@ -1541,7 +1524,7 @@ void Renderer::DrawLensDrops(const LensEdgeStyle &edge, float wetness, float wet
     dx_->TransitionToShaderResource(renderTexture_.get());
     dx_->SetRenderTarget(gaussianTempTexture_.get());
     lensDropsPipeline_->SetPipelineState(cmdList);
-    cmdList->SetGraphicsRootConstantBufferView(0, lensDropParamCB_->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(0, lensDropParamCB_.GetGpuAddress());
     cmdList->SetGraphicsRootDescriptorTable(1, renderTexture_->GetSrvGpuHandle());
     cmdList->DrawInstanced(3, 1, 0, 0);
     dx_->FinishRendering(gaussianTempTexture_.get());
@@ -1554,12 +1537,12 @@ void Renderer::DrawLensDrops(const LensEdgeStyle &edge, float wetness, float wet
 }
 
 void Renderer::ApplyTransitionPass_() {
-    if (transitionCover_ <= 0.0f || !transitionPipeline_ || !transitionParamMapped_ || !postProcessTexture_ || !gaussianTempTexture_) {
+    if (transitionCover_ <= 0.0f || !transitionPipeline_ || !transitionParamCB_.Get() || !postProcessTexture_ || !gaussianTempTexture_) {
         return;
     }
 
     // パラメータ
-    TransitionParam *param = transitionParamMapped_;
+    TransitionParam *param = transitionParamCB_.Get();
     // 描画したシーンのカメラ(最後に SetCamera された行列)。世界の視線の復元・深度から位置への変換・太陽の画面位置に使う
     const Matrix4x4 invView = Inverse(view_);
     const Matrix4x4 viewProj = Multiply(view_, proj_);
@@ -1613,7 +1596,7 @@ void Renderer::ApplyTransitionPass_() {
     ID3D12DescriptorHeap *heaps[] = {dx_->GetSRVHeap()};
     cmdList->SetDescriptorHeaps(1, heaps);
     transitionPipeline_->SetPipelineState(cmdList);
-    cmdList->SetGraphicsRootConstantBufferView(0, transitionParamCB_->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(0, transitionParamCB_.GetGpuAddress());
     cmdList->SetGraphicsRootDescriptorTable(1, postProcessTexture_->GetSrvGpuHandle());
     if (depthTexture_) {
         cmdList->SetGraphicsRootDescriptorTable(2, depthTexture_->GetSrvGpuHandle()); // t1: シーンの深度
@@ -1627,7 +1610,7 @@ void Renderer::ApplyTransitionPass_() {
     dx_->SetRenderTarget(postProcessTexture_.get());
     if (transitionStyle_.mist.lensDrops && lensDropsPipeline_) {
         lensDropsPipeline_->SetPipelineState(cmdList);
-        cmdList->SetGraphicsRootConstantBufferView(0, transitionParamCB_->GetGPUVirtualAddress());
+        cmdList->SetGraphicsRootConstantBufferView(0, transitionParamCB_.GetGpuAddress());
         cmdList->SetGraphicsRootDescriptorTable(1, gaussianTempTexture_->GetSrvGpuHandle());
         cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         cmdList->DrawInstanced(3, 1, 0, 0);
@@ -1641,15 +1624,15 @@ void Renderer::RenderPrimitives() {
   auto *cmdList = dx_->GetCommandList();
 
   // WVP計算
-  if (primitiveTransformMapped_) {
+  if (primitiveTransformCB_.Get()) {
     // Primitiveは基本的にワールド座標で指定されるため、World行列は単位行列
-    primitiveTransformMapped_->WVP = Multiply(view_, proj_);
+    primitiveTransformCB_.Get()->WVP = Multiply(view_, proj_);
   }
 
   primitivePipeline_->SetPipelineState(cmdList);
   // 他のパイプラインと共通の構造（1番をTransform）にする
   cmdList->SetGraphicsRootConstantBufferView(
-      1, primitiveTransformCB_->GetGPUVirtualAddress());
+      1, primitiveTransformCB_.GetGpuAddress());
 
   primitiveDrawer_->Draw(cmdList);
   primitiveDrawer_->Reset(); // 描画後にリセット
@@ -1814,7 +1797,7 @@ void Renderer::DrawEnergyOrb(EnergyOrb *orb) {
 
 void Renderer::DrawEnergyRibbon(const RibbonTrail &trail, const EnergyRibbonStyle &style) {
   // 雲の合成のあと(描画先が色だけ)の版しか持たない。それ以外の描画先では、形式が合わないので描かない
-  if (!ribbonDrawer_ || !ribbonTransformMapped_ || !energyRibbonParams_ || !spriteColorOnly_ ||
+  if (!ribbonDrawer_ || !ribbonTransformCB_.Get() || !energyRibbonParams_ || !spriteColorOnly_ ||
       !energyRibbonColorOnlyPipeline_ || !trail.HasRibbon())
     return;
   auto *cmdList = dx_->GetCommandList();
@@ -1825,7 +1808,7 @@ void Renderer::DrawEnergyRibbon(const RibbonTrail &trail, const EnergyRibbonStyl
     return;
 
   // リボンの頂点はワールド座標なので、ビュー射影行列だけを渡す(DrawRibbon と同じ共有の定数バッファ)
-  ribbonTransformMapped_->WVP = Multiply(view_, proj_);
+  ribbonTransformCB_.Get()->WVP = Multiply(view_, proj_);
 
   // カメラのワールド座標(帯の幅方向を、カメラへ向けるのに使う)
   const Matrix4x4 invView = Inverse(view_);
@@ -1834,19 +1817,19 @@ void Renderer::DrawEnergyRibbon(const RibbonTrail &trail, const EnergyRibbonStyl
   energyRibbonColorOnlyPipeline_->SetPipelineState(cmdList);
   // 定数バッファ (0:帯のパラメータ(PS), 1:変換行列(VS))
   cmdList->SetGraphicsRootConstantBufferView(0, paramsAddress);
-  cmdList->SetGraphicsRootConstantBufferView(1, ribbonTransformCB_->GetGPUVirtualAddress());
+  cmdList->SetGraphicsRootConstantBufferView(1, ribbonTransformCB_.GetGpuAddress());
 
   ribbonDrawer_->Draw(cmdList, trail, cameraPosition);
 }
 
 void Renderer::DrawRibbon(const RibbonTrail &trail, BlendMode blendMode) {
-  if (!ribbonDrawer_ || !ribbonTransformMapped_)
+  if (!ribbonDrawer_ || !ribbonTransformCB_.Get())
     return;
   auto *cmdList = dx_->GetCommandList();
 
   // リボンの頂点はワールド座標なので、ビュー射影行列だけを渡す。
   // 同じフレームの全リボンで同じ値になるため、定数バッファは1つを共有してよい
-  ribbonTransformMapped_->WVP = Multiply(view_, proj_);
+  ribbonTransformCB_.Get()->WVP = Multiply(view_, proj_);
 
   // カメラのワールド座標は、ビュー行列の逆行列の平行移動成分から求める。
   // 帯の幅方向(カメラに面を向ける向き)を決めるのに使う
@@ -1860,7 +1843,7 @@ void Renderer::DrawRibbon(const RibbonTrail &trail, BlendMode blendMode) {
                                                                                         : ribbonPipeline_.get();
   pipeline->SetPipelineState(cmdList);
   cmdList->SetGraphicsRootConstantBufferView(
-      0, ribbonTransformCB_->GetGPUVirtualAddress());
+      0, ribbonTransformCB_.GetGpuAddress());
 
   ribbonDrawer_->Draw(cmdList, trail, cameraPosition);
 }
@@ -1899,13 +1882,13 @@ UnifiedPipeline *Renderer::GetParticlePipeline_(BlendMode mode) {
 
 void Renderer::BindLightAndCameraCBs_(ID3D12GraphicsCommandList *cmdList) {
   cmdList->SetGraphicsRootConstantBufferView(
-      3, directionalLightCB_->GetGPUVirtualAddress());
+      3, directionalLightCB_.GetGpuAddress());
   cmdList->SetGraphicsRootConstantBufferView(4,
-                                             cameraCB_->GetGPUVirtualAddress());
+                                             cameraCB_.GetGpuAddress());
   cmdList->SetGraphicsRootConstantBufferView(
-      5, pointLightCB_->GetGPUVirtualAddress());
+      5, pointLightCB_.GetGpuAddress());
   cmdList->SetGraphicsRootConstantBufferView(
-      6, spotLightCB_->GetGPUVirtualAddress());
+      6, spotLightCB_.GetGpuAddress());
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
@@ -1965,30 +1948,30 @@ void Renderer::DrawGrid(float size, int divisions, const Vector4 &color) {
 }
 
 void Renderer::SetDepthBasedOutlineParam(const Matrix4x4& projectionInverse) {
-  if (depthBasedOutlineParamMapped_) {
-    depthBasedOutlineParamMapped_->projectionInverse = projectionInverse;
+  if (depthBasedOutlineParamCB_.Get()) {
+    depthBasedOutlineParamCB_.Get()->projectionInverse = projectionInverse;
   }
 }
 
 void Renderer::SetRadialBlurParam(Vector2 center, float blurWidth) {
-  if (radialBlurParamCBMap_) {
-    radialBlurParamCBMap_->center = center;
-    radialBlurParamCBMap_->blurWidth = blurWidth;
+  if (radialBlurParamCB_.Get()) {
+    radialBlurParamCB_.Get()->center = center;
+    radialBlurParamCB_.Get()->blurWidth = blurWidth;
   }
 }
 
 void Renderer::SetDissolveParam(float threshold, float edgeRange, const Vector3& edgeColor, const Vector3& maskColor) {
-  if (dissolveParamMapped_) {
-    dissolveParamMapped_->threshold = threshold;
-    dissolveParamMapped_->edgeRange = edgeRange;
-    dissolveParamMapped_->edgeColor = edgeColor;
-    dissolveParamMapped_->maskColor = maskColor;
+  if (dissolveParamCB_.Get()) {
+    dissolveParamCB_.Get()->threshold = threshold;
+    dissolveParamCB_.Get()->edgeRange = edgeRange;
+    dissolveParamCB_.Get()->edgeColor = edgeColor;
+    dissolveParamCB_.Get()->maskColor = maskColor;
   }
 }
 
 void Renderer::SetRandomParam(float time) {
-  if (randomParamMapped_) {
-    randomParamMapped_->time = time;
+  if (randomParamCB_.Get()) {
+    randomParamCB_.Get()->time = time;
   }
 }
 
@@ -2006,14 +1989,14 @@ void Renderer::DrawFullscreen(D3D12_GPU_DESCRIPTOR_HANDLE textureHandle, PostPro
       {copyImagePipeline_.get(), nullptr, false},                                   // Normal
       {grayscalePipeline_.get(), nullptr, false},                                   // Grayscale
       {sepiaPipeline_.get(), nullptr, false},                                       // Sepia
-      {vignettePipeline_.get(), vignetteParamCB_.Get(), false},                     // Vignette
-      {boxFilterPipeline_.get(), boxFilterParamCB_.Get(), false},                   // BoxFilter
-      {gaussianFilterPipeline_.get(), gaussianFilterParamCB_.Get(), false},         // GaussianFilter
+      {vignettePipeline_.get(), vignetteParamCB_.GetResource(), false},                     // Vignette
+      {boxFilterPipeline_.get(), boxFilterParamCB_.GetResource(), false},                   // BoxFilter
+      {gaussianFilterPipeline_.get(), gaussianFilterParamCB_.GetResource(), false},         // GaussianFilter
       {luminanceBasedOutlinePipeline_.get(), nullptr, false},                       // LuminanceBasedOutline
-      {pipelineDepthBasedOutline_.get(), depthBasedOutlineParamCB_.Get(), true},    // DepthBasedOutline(2 枚目 = 深度)
-      {radialBlurPipeline_.get(), radialBlurParamCB_.Get(), false},                 // RadialBlur
-      {dissolvePipeline_.get(), dissolveParamCB_.Get(), true},                      // Dissolve(2 枚目 = マスク)
-      {randomPipeline_.get(), randomParamCB_.Get(), false},                         // Random
+      {pipelineDepthBasedOutline_.get(), depthBasedOutlineParamCB_.GetResource(), true},    // DepthBasedOutline(2 枚目 = 深度)
+      {radialBlurPipeline_.get(), radialBlurParamCB_.GetResource(), false},                 // RadialBlur
+      {dissolvePipeline_.get(), dissolveParamCB_.GetResource(), true},                      // Dissolve(2 枚目 = マスク)
+      {randomPipeline_.get(), randomParamCB_.GetResource(), false},                         // Random
   };
   // 並びは PostProcessMode の定義の順。モードを足したときに、表の追加漏れをビルドで止める
   constexpr size_t kEntryCount = sizeof(entries) / sizeof(entries[0]);
@@ -2062,27 +2045,27 @@ void Renderer::SetVignetteParam(float scale, float powValue) {
 }
 
 void Renderer::SetVignetteParam(float scale, float powValue, const Vector3& color, float strength) {
-  if (vignetteParamMapped_) {
-    vignetteParamMapped_->scale = scale;
-    vignetteParamMapped_->powValue = powValue;
-    vignetteParamMapped_->tint[0] = color.x;
-    vignetteParamMapped_->tint[1] = color.y;
-    vignetteParamMapped_->tint[2] = color.z;
-    vignetteParamMapped_->tint[3] = strength;
+  if (vignetteParamCB_.Get()) {
+    vignetteParamCB_.Get()->scale = scale;
+    vignetteParamCB_.Get()->powValue = powValue;
+    vignetteParamCB_.Get()->tint[0] = color.x;
+    vignetteParamCB_.Get()->tint[1] = color.y;
+    vignetteParamCB_.Get()->tint[2] = color.z;
+    vignetteParamCB_.Get()->tint[3] = strength;
   }
 }
 
 void Renderer::SetBoxFilterParam(int32_t k) {
-  if (boxFilterParamMapped_) {
-    boxFilterParamMapped_->k = k;
+  if (boxFilterParamCB_.Get()) {
+    boxFilterParamCB_.Get()->k = k;
   }
 }
 
 void Renderer::SetGaussianFilterParam(int32_t k, float sigma, Vector2 direction) {
-  if (gaussianFilterParamMapped_) {
-    gaussianFilterParamMapped_->k = k;
-    gaussianFilterParamMapped_->sigma = sigma;
-    gaussianFilterParamMapped_->direction[0] = direction.x;
-    gaussianFilterParamMapped_->direction[1] = direction.y;
+  if (gaussianFilterParamCB_.Get()) {
+    gaussianFilterParamCB_.Get()->k = k;
+    gaussianFilterParamCB_.Get()->sigma = sigma;
+    gaussianFilterParamCB_.Get()->direction[0] = direction.x;
+    gaussianFilterParamCB_.Get()->direction[1] = direction.y;
   }
 }

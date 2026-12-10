@@ -1,4 +1,5 @@
 #pragma once
+#include "GpuUploadArray.h"
 #include "Vector.h"
 #include <cstdint>
 #include <d3d12.h>
@@ -49,8 +50,12 @@ private:
         float flowSpeed;
     };
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> buffer_;
-    uint8_t* mapped_ = nullptr;     // 作成時から Map したままにする(RibbonDrawer と同じ方式)
-    uint32_t maxSlots_ = 0;
+    // 1 つの枠。定数バッファの位置は 256 バイト境界である必要があるので、枠を 256 バイト境界にそろえる
+    struct ParamsSlot {
+        alignas(256) ParamsCB params;
+    };
+
+    // 枠の並び(作成時から Map したまま。後片付けは部品に任せる)。要素の数が、枠の数
+    GpuUploadArray<ParamsSlot> slots_;
     uint32_t usedSlots_ = 0;
 };

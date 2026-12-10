@@ -1,4 +1,5 @@
 #pragma once
+#include "GpuUploadArray.h"
 #include "RibbonTrail.h"
 #include <cstdint>
 #include <d3d12.h>
@@ -13,9 +14,6 @@
 /// </summary>
 class RibbonDrawer {
 public:
-    RibbonDrawer() = default;
-    ~RibbonDrawer();
-
     /// <summary>
     /// 頂点バッファを作る。
     /// </summary>
@@ -38,9 +36,8 @@ public:
     void Draw(ID3D12GraphicsCommandList* cmdList, const RibbonTrail& trail, const Vector3& cameraPosition);
 
 private:
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexBuffer_;
-    RibbonVertex* mappedVertices_ = nullptr; // バッファは作成時から Map したままにする(PrimitiveDrawer と同じ方式)
-    uint32_t maxVertices_ = 0;
+    // 全てのリボンで共有する頂点(作成時から Map したまま。後片付けは部品に任せる)。要素の数が、1 フレームに描ける頂点の総数
+    GpuUploadArray<RibbonVertex> vertices_;
     uint32_t usedVertices_ = 0; // 今フレームで書き込み済みの頂点数
 
     std::vector<RibbonVertex> scratch_; // 頂点生成の作業用。毎回メモリを確保し直さないよう使い回す

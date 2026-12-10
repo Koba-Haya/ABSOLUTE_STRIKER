@@ -16,8 +16,7 @@ bool CloudObjectGpuData::Initialize(DirectXCommon *dx) {
     return false;
   }
   ID3D12Device *device = dx->GetDevice();
-  instanceBuffer_ = CreateBufferResource(device, sizeof(Instance) * kMaxVisibleClouds);
-  if (!instanceBuffer_ || FAILED(instanceBuffer_->Map(0, nullptr, reinterpret_cast<void **>(&instanceMapped_)))) {
+  if (!instances_.Initialize(device, static_cast<uint32_t>(kMaxVisibleClouds))) {
     return false;
   }
 
@@ -25,11 +24,11 @@ bool CloudObjectGpuData::Initialize(DirectXCommon *dx) {
   srvDesc.Format = DXGI_FORMAT_UNKNOWN;
   srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
   srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-  srvDesc.Buffer.NumElements = static_cast<UINT>(kMaxVisibleClouds);
-  srvDesc.Buffer.StructureByteStride = sizeof(Instance);
+  srvDesc.Buffer.NumElements = instances_.Count();
+  srvDesc.Buffer.StructureByteStride = instances_.Stride();
   SrvAllocator &allocator = dx->GetSrvAllocator();
   const UINT index = allocator.Allocate();
-  device->CreateShaderResourceView(instanceBuffer_.Get(), &srvDesc, allocator.Cpu(index));
+  device->CreateShaderResourceView(instances_.GetResource(), &srvDesc, allocator.Cpu(index));
   instanceSrv_ = SrvHandle(&allocator, index);
   instanceSrvGpu_ = allocator.Gpu(index);
 
@@ -70,7 +69,7 @@ uint32_t CloudObjectGpuData::Prepare(ID3D12GraphicsCommandList *cmdList, const s
   const size_t visible = (std::min)(candidates_.size(), kMaxVisibleClouds);
   for (size_t i = 0; i < visible; ++i) {
     const CloudVolume &volume = volumes[candidates_[i].slot];
-    instanceMapped_[i] = {volume.GetCenter(),    candidates_[i].densityScale, volume.GetHalfSize(), candidates_[i].slot,
+    instances_[static_cast<uint32_t>(i)] = {volume.GetCenter(),    candidates_[i].densityScale, volume.GetHalfSize(), candidates_[i].slot,
                           volume.GetNoiseOffset(), volume.GetTone().lit,       volume.GetTone().shadow};
   }
 

@@ -35,10 +35,16 @@ public:
 
   /// 書き込み先(Initialize の前、または失敗したときは nullptr)
   T *Get() { return static_cast<T *>(buffer_.GetMapped()); }
+  /// 読み取り用(const の関数から、今の値を読むとき)
+  const T *Get() const { return static_cast<const T *>(buffer_.GetMapped()); }
   /// シェーダへ渡すアドレス(Initialize の前は 0)
   D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const { return buffer_.GetGpuAddress(); }
+  /// バッファそのもの(バッファを受け取る関数へ渡すとき)。Initialize の前は nullptr
+  ID3D12Resource *GetResource() const { return buffer_.GetResource(); }
   /// 使える状態か
   bool IsReady() const { return buffer_.IsReady(); }
+  /// バッファに名前を付ける(デバッグの表示用)。Initialize のあとで呼ぶ
+  void SetName(const wchar_t *name) { buffer_.SetName(name); }
 
 private:
   MappedUploadBuffer buffer_; // バッファと Map の持ち主(デストラクタ、move は、これに任せる)

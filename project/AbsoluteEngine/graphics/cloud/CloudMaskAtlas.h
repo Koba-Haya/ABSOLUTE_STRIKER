@@ -1,5 +1,6 @@
 #pragma once
 #include "CloudVolume.h"
+#include "MappedUploadBuffer.h"
 #include "graphics/descriptor/SrvHandle.h"
 #include <array>
 #include <d3d12.h>
@@ -34,8 +35,9 @@ private:
   void WriteSlot_(size_t slot, const CloudVolume &volume);
 
   Microsoft::WRL::ComPtr<ID3D12Resource> texture_;
-  Microsoft::WRL::ComPtr<ID3D12Resource> upload_;
-  uint8_t *uploadMapped_ = nullptr;
+  // テクスチャへ転送するための、CPU から書くバッファ(作成時から Map したまま。後片付けは部品に任せる)。
+  // 中身は型のある要素の並びではなく、footprint_ の決まりで並ぶバイト列なので、型を持たない MappedUploadBuffer で持つ
+  MappedUploadBuffer upload_;
   D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint_{}; // 転送用バッファの中の並び(行の幅は 256 バイト単位)
   SrvHandle srv_;
   D3D12_GPU_DESCRIPTOR_HANDLE srvGpu_{};

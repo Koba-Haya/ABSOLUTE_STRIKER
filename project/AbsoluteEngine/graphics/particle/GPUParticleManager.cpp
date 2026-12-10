@@ -183,14 +183,14 @@ void GPUParticleManager::Update() {
     //     そのため「立てた次のUpdate()」まで1フレーム遅らせてクリアする。）
     for (uint32_t i = 0; i < kBurstPoolSize; ++i) {
         if (burstPendingClear_[i]) {
-            emittersMapped_->emitters[kPersistentEmitterSlots + i].emit = 0;
+            emittersCB_.Get()->emitters[kPersistentEmitterSlots + i].emit = 0;
             burstPendingClear_[i] = false;
         }
     }
 
     // 2. 常駐エミッタ（頻度タイマー方式）の射出判定
     for (uint32_t i = 0; i < kPersistentEmitterSlots; ++i) {
-        GPUEmitter& em = emittersMapped_->emitters[i];
+        GPUEmitter& em = emittersCB_.Get()->emitters[i];
         if (em.enabled == 0 || em.frequency <= 0.0f) {
             em.emit = 0;
             continue;
@@ -207,21 +207,21 @@ void GPUParticleManager::Update() {
     // 3. このフレームでEmitBurst()等によりemit==1になっているバーストスロットは、
     //    次回のUpdate()でクリアするよう予約する。
     for (uint32_t i = 0; i < kBurstPoolSize; ++i) {
-        if (emittersMapped_->emitters[kPersistentEmitterSlots + i].emit != 0) {
+        if (emittersCB_.Get()->emitters[kPersistentEmitterSlots + i].emit != 0) {
             burstPendingClear_[i] = true;
         }
     }
 
     // PerFrame Update
-    perFrameMapped_->time = totalTime_;
-    perFrameMapped_->deltaTime = kDeltaTime * timeScale_;
-    perFrameMapped_->clearAll = clearAllPending_ ? 1u : 0u;
-    perFrameMapped_->pad = 0.0f;
+    perFrameCB_.Get()->time = totalTime_;
+    perFrameCB_.Get()->deltaTime = kDeltaTime * timeScale_;
+    perFrameCB_.Get()->clearAll = clearAllPending_ ? 1u : 0u;
+    perFrameCB_.Get()->pad = 0.0f;
     if (clearAllPending_) {
         // 保留しているものも、ここで確実に初期化する: バーストの要求と、常駐エミッタの射出のタイマー
         for (uint32_t i = 0; i < kMaxGPUEmitters; ++i) {
-            emittersMapped_->emitters[i].emit = 0;
-            emittersMapped_->emitters[i].frequencyTime = 0.0f;
+            emittersCB_.Get()->emitters[i].emit = 0;
+            emittersCB_.Get()->emitters[i].frequencyTime = 0.0f;
         }
         for (uint32_t i = 0; i < kBurstPoolSize; ++i) {
             burstPendingClear_[i] = false;
@@ -232,11 +232,11 @@ void GPUParticleManager::Update() {
     // PerView Update (Billboard用)
     const Matrix4x4& view = Renderer::GetInstance()->GetViewMatrix();
     const Matrix4x4& proj = Renderer::GetInstance()->GetProjectionMatrix();
-    perViewMapped_->viewProjection = Multiply(view, proj);
+    perViewCB_.Get()->viewProjection = Multiply(view, proj);
     
     Matrix4x4 billboard = Inverse(view);
     billboard.m[3][0] = billboard.m[3][1] = billboard.m[3][2] = 0.0f;
-    perViewMapped_->billboardMatrix = billboard;
+    perViewCB_.Get()->billboardMatrix = billboard;
 
     // --- Emit CS & Update CS の実行 ---
     auto* cmdList = dx_->GetCommandList();
@@ -253,9 +253,9 @@ void GPUParticleManager::Update() {
     // --- Emit/Update共有のRootSignatureを1度だけセットする ---
     cmdList->SetComputeRootSignature(emitRootSignature_.Get());
     // 0: Emitter[](b0), 1: PerFrame(b1), 2: Field[](b2), 3: UAVs(u0, u1, u2)
-    cmdList->SetComputeRootConstantBufferView(0, emittersCB_->GetGPUVirtualAddress());
-    cmdList->SetComputeRootConstantBufferView(1, perFrameCB_->GetGPUVirtualAddress());
-    cmdList->SetComputeRootConstantBufferView(2, fieldsCB_->GetGPUVirtualAddress());
+    cmdList->SetComputeRootConstantBufferView(0, emittersCB_.GetGpuAddress());
+    cmdList->SetComputeRootConstantBufferView(1, perFrameCB_.GetGpuAddress());
+    cmdList->SetComputeRootConstantBufferView(2, fieldsCB_.GetGpuAddress());
     cmdList->SetComputeRootDescriptorTable(3, srvAlloc.Gpu(uavIndex_));
 
     // --- Emit CS 起動（エミッタ数ぶんのスレッドグループを並列実行） ---
@@ -311,7 +311,7 @@ void GPUParticleManager::Draw(BlendMode blendMode, GPUParticleDepth depth) {
     cmdList->SetDescriptorHeaps(1, heaps);
 
     // 0: CBV(b0)
-    cmdList->SetGraphicsRootConstantBufferView(0, perViewCB_->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(0, perViewCB_.GetGpuAddress());
     // 1: SRV(t0)
     cmdList->SetGraphicsRootDescriptorTable(1, srvAlloc.Gpu(srvIndex_));
     // 2: Texture(t1)
@@ -349,7 +349,7 @@ void GPUParticleManager::DrawGlow(const GlowParams& params, D3D12_GPU_DESCRIPTOR
     auto* cmdList = dx_->GetCommandList();
     auto& srvAlloc = dx_->GetSrvAllocator();
 
-    std::memcpy(glowParamMapped_, &params, sizeof(GlowParams));
+    *glowParamCB_.Get() = params;
 
     cmdList->SetGraphicsRootSignature(glowRootSignature_.Get());
     cmdList->SetPipelineState(glowPipelineState_.Get());
@@ -359,10 +359,10 @@ void GPUParticleManager::DrawGlow(const GlowParams& params, D3D12_GPU_DESCRIPTOR
     cmdList->SetDescriptorHeaps(1, heaps);
 
     // 0: PerView(b0)、1: 粒(t0)、2: シーンの深度(t2)、3: 発光の調整値(b1)
-    cmdList->SetGraphicsRootConstantBufferView(0, perViewCB_->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(0, perViewCB_.GetGpuAddress());
     cmdList->SetGraphicsRootDescriptorTable(1, srvAlloc.Gpu(srvIndex_));
     cmdList->SetGraphicsRootDescriptorTable(2, depthSrv);
-    cmdList->SetGraphicsRootConstantBufferView(3, glowParamCB_->GetGPUVirtualAddress());
+    cmdList->SetGraphicsRootConstantBufferView(3, glowParamCB_.GetGpuAddress());
 
     quadMesh_.Draw(cmdList, kMaxGPUParticles); // 板を、粒の最大数だけインスタンスで描く(以前と同じ数)
 }
@@ -372,10 +372,10 @@ void GPUParticleManager::CreateGlowPipeline() {
     auto* renderer = Renderer::GetInstance();
 
     // 調整値の定数バッファ
-    glowParamCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GlowParams)));
-    glowParamCB_->SetName(L"GPUParticleManager::GlowParamCB");
-    glowParamCB_->Map(0, nullptr, reinterpret_cast<void**>(&glowParamMapped_));
-    *glowParamMapped_ = GlowParams{};
+    // 作ると中身は GlowParams の既定値で埋まる(GpuConstantBuffer::Initialize)
+    [[maybe_unused]] const bool glowReady = glowParamCB_.Initialize(device);
+    assert(glowReady && "GPUParticleManager: glow param buffer create failed");
+    glowParamCB_.SetName(L"GPUParticleManager::GlowParamCB");
 
     // ルートシグネチャ: 0 = PerView(b0, VS)、1 = 粒(t0, VS)、2 = シーンの深度(t2, PS)、3 = 発光の調整値(b1, VS + PS)
     D3D12_DESCRIPTOR_RANGE particleRange{};
@@ -468,7 +468,7 @@ uint32_t GPUParticleManager::CreateEmitter(const EmitterDesc& desc) {
         }
         index = persistentEmitterCount_++;
     }
-    GPUEmitter& em = emittersMapped_->emitters[index];
+    GPUEmitter& em = emittersCB_.Get()->emitters[index];
     WriteEmitterDesc_(em, desc);
     em.frequencyTime = 0.0f;
     em.emit = 0;
@@ -478,7 +478,7 @@ uint32_t GPUParticleManager::CreateEmitter(const EmitterDesc& desc) {
 
 void GPUParticleManager::ReleaseEmitter(uint32_t emitterIndex) {
     if (emitterIndex >= persistentEmitterCount_) return;
-    GPUEmitter& em = emittersMapped_->emitters[emitterIndex];
+    GPUEmitter& em = emittersCB_.Get()->emitters[emitterIndex];
     em.enabled = 0;
     em.emit = 0;
     persistentEmitterFree_[emitterIndex] = true;
@@ -487,17 +487,17 @@ void GPUParticleManager::ReleaseEmitter(uint32_t emitterIndex) {
 void GPUParticleManager::ConfigureEmitter(uint32_t emitterIndex, const EmitterDesc& desc) {
     if (emitterIndex >= persistentEmitterCount_) return;
     // 射出のタイマー(frequencyTime)と、有効・無効は保ったまま、設定だけ置き換える
-    WriteEmitterDesc_(emittersMapped_->emitters[emitterIndex], desc);
+    WriteEmitterDesc_(emittersCB_.Get()->emitters[emitterIndex], desc);
 }
 
 void GPUParticleManager::SetEmitterTransform(uint32_t emitterIndex, const Vector3& translate) {
     if (emitterIndex >= kPersistentEmitterSlots) return;
-    emittersMapped_->emitters[emitterIndex].translate = translate;
+    emittersCB_.Get()->emitters[emitterIndex].translate = translate;
 }
 
 void GPUParticleManager::SetEmitterEnabled(uint32_t emitterIndex, bool enabled) {
     if (emitterIndex >= kPersistentEmitterSlots) return;
-    emittersMapped_->emitters[emitterIndex].enabled = enabled ? 1 : 0;
+    emittersCB_.Get()->emitters[emitterIndex].enabled = enabled ? 1 : 0;
 }
 
 GPUParticleManager::EmitterDesc GPUParticleManager::MakeSphereBurstDesc_(const Vector3& position, uint32_t count, float radius) {
@@ -519,7 +519,7 @@ void GPUParticleManager::FireBurstEmitter_(const EmitterDesc& desc) {
     // 予約が残っていると、今立てた emit を、次の Update の冒頭で消してしまい、このバーストが出なくなる)
     burstPendingClear_[slot - kPersistentEmitterSlots] = false;
 
-    GPUEmitter& em = emittersMapped_->emitters[slot];
+    GPUEmitter& em = emittersCB_.Get()->emitters[slot];
     WriteEmitterDesc_(em, desc);
     em.frequencyTime = 0.0f;
     em.enabled = 1;
@@ -569,9 +569,9 @@ void GPUParticleManager::DispatchSurfaceEmits_() {
         params.emitChance = desc.emitChance;
         params.outwardSpeed = desc.outwardSpeed;
         params.vertexCount = desc.vertexCount;
-        std::memcpy(surfaceEmitMapped_ + sizeof(GPUSurfaceEmitParams) * i, &params, sizeof(params));
+        surfaceEmitSlots_[i] = params;
 
-        cmdList->SetComputeRootConstantBufferView(4, surfaceEmitCB_->GetGPUVirtualAddress() + sizeof(GPUSurfaceEmitParams) * i);
+        cmdList->SetComputeRootConstantBufferView(4, surfaceEmitSlots_.GetElementGpuAddress(i));
         cmdList->SetComputeRootDescriptorTable(5, srvAlloc.Gpu(desc.vertexSrvIndex));
         cmdList->SetComputeRootDescriptorTable(6, srvAlloc.Gpu(desc.influenceSrvIndex));
         cmdList->SetComputeRootDescriptorTable(7, srvAlloc.Gpu(desc.paletteSrvIndex));
@@ -585,7 +585,7 @@ void GPUParticleManager::DispatchSurfaceEmits_() {
 void GPUParticleManager::SetField(int slot, const FieldDesc& desc) {
     if (slot < 0 || slot >= static_cast<int>(kMaxGPUFields)) return;
 
-    GPUField& f = fieldsMapped_->fields[slot];
+    GPUField& f = fieldsCB_.Get()->fields[slot];
     f.target = desc.target;
     f.strength = desc.strength;
     f.direction = desc.direction;
@@ -594,11 +594,11 @@ void GPUParticleManager::SetField(int slot, const FieldDesc& desc) {
     // countは「有効なフィールドが存在する末尾のslot+1」として管理する（HLSL側は0..count-1をループする）
     uint32_t activeCount = 0;
     for (uint32_t i = 0; i < kMaxGPUFields; ++i) {
-        if (fieldsMapped_->fields[i].type != 0) {
+        if (fieldsCB_.Get()->fields[i].type != 0) {
             activeCount = i + 1;
         }
     }
-    fieldsMapped_->count = activeCount;
+    fieldsCB_.Get()->count = activeCount;
 }
 
 void GPUParticleManager::CreateResources() {
@@ -661,34 +661,32 @@ void GPUParticleManager::CreateResources() {
     device->CreateUnorderedAccessView(freeListBuffer_.Get(), nullptr, &freeListUavDesc, srvAlloc.Cpu(freeListUavIndex_));
 
     // PerView CB
-    perViewCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(PerView)));
-    perViewCB_->SetName(L"GPUParticleManager::PerViewCB");
-    perViewCB_->Map(0, nullptr, reinterpret_cast<void**>(&perViewMapped_));
+    [[maybe_unused]] const bool perViewReady = perViewCB_.Initialize(device);
+    assert(perViewReady && "GPUParticleManager: PerView buffer create failed");
+    perViewCB_.SetName(L"GPUParticleManager::PerViewCB");
 
     // PerFrame CB
-    perFrameCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(PerFrame)));
-    perFrameCB_->SetName(L"GPUParticleManager::PerFrameCB");
-    perFrameCB_->Map(0, nullptr, reinterpret_cast<void**>(&perFrameMapped_));
+    [[maybe_unused]] const bool perFrameReady = perFrameCB_.Initialize(device);
+    assert(perFrameReady && "GPUParticleManager: PerFrame buffer create failed");
+    perFrameCB_.SetName(L"GPUParticleManager::PerFrameCB");
 
     // Emitter[] CB（複数エミッタ対応。ゼロ初期化しないとenabled/countが不定値になり
-    // Emit CS側で巨大なストライドループやゴミ座標での射出が起きうるため必ずmemsetする）
-    emittersCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GPUEmitterArray)));
-    emittersCB_->SetName(L"GPUParticleManager::EmittersCB");
-    emittersCB_->Map(0, nullptr, reinterpret_cast<void**>(&emittersMapped_));
-    std::memset(emittersMapped_, 0, sizeof(GPUEmitterArray));
+    // Emit CS側で巨大なストライドループやゴミ座標での射出が起きうるため、必ず 0 で埋める。
+    // GPUEmitterArray は既定値を持たないので、Initialize の値初期化(T{})で全部 0 になる）
+    [[maybe_unused]] const bool emittersReady = emittersCB_.Initialize(device);
+    assert(emittersReady && "GPUParticleManager: emitter buffer create failed");
+    emittersCB_.SetName(L"GPUParticleManager::EmittersCB");
 
-    // Field[] CB（同様にゼロ初期化。type==0(None)がデフォルトで何も影響しない状態になる）
-    fieldsCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(GPUFieldArray)));
-    fieldsCB_->SetName(L"GPUParticleManager::FieldsCB");
-    fieldsCB_->Map(0, nullptr, reinterpret_cast<void**>(&fieldsMapped_));
-    std::memset(fieldsMapped_, 0, sizeof(GPUFieldArray));
+    // Field[] CB（同様にゼロ初期化。type==0(None)がデフォルトで何も影響しない状態になる。Initialize の値初期化で 0 になる）
+    [[maybe_unused]] const bool fieldsReady = fieldsCB_.Initialize(device);
+    assert(fieldsReady && "GPUParticleManager: field buffer create failed");
+    fieldsCB_.SetName(L"GPUParticleManager::FieldsCB");
 
     // 頂点から粒を出す依頼の定数バッファ(依頼 1 件につき 256 バイトのスロット)。ゼロ初期化しておく
     static_assert(sizeof(GPUSurfaceEmitParams) == 256, "one slot per request must be 256 bytes (constant buffer alignment)");
-    surfaceEmitCB_ = renderer->CreateUploadBuffer(sizeof(GPUSurfaceEmitParams) * kMaxGPUSurfaceEmitRequests);
-    surfaceEmitCB_->SetName(L"GPUParticleManager::SurfaceEmitCB");
-    surfaceEmitCB_->Map(0, nullptr, reinterpret_cast<void**>(&surfaceEmitMapped_));
-    std::memset(surfaceEmitMapped_, 0, sizeof(GPUSurfaceEmitParams) * kMaxGPUSurfaceEmitRequests);
+    [[maybe_unused]] const bool surfaceEmitReady = surfaceEmitSlots_.Initialize(device, kMaxGPUSurfaceEmitRequests);
+    assert(surfaceEmitReady && "GPUParticleManager: surface emit buffer create failed");
+    surfaceEmitSlots_.SetName(L"GPUParticleManager::SurfaceEmitCB");
 
     // Load Texture
     texture_ = std::make_unique<TextureResource>();

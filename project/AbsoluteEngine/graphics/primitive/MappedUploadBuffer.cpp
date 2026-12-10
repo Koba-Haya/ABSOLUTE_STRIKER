@@ -43,6 +43,12 @@ bool MappedUploadBuffer::Create(ID3D12Device *device, UINT64 sizeInBytes) {
   return true;
 }
 
+void MappedUploadBuffer::SetName(const wchar_t *name) {
+  if (resource_ && name) {
+    resource_->SetName(name);
+  }
+}
+
 void MappedUploadBuffer::Release() {
   if (resource_ && mapped_) {
     resource_->Unmap(0, nullptr);

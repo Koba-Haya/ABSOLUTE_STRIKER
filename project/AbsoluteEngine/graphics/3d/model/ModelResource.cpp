@@ -175,26 +175,15 @@ bool ModelResource::UpdateVertices(const VertexData *vertices, uint32_t count) {
   if (!pImpl_->vb || vertices == nullptr || count != pImpl_->vertexCount) {
     return false;
   }
-  void *mapped = nullptr;
-  if (FAILED(pImpl_->vb->Map(0, nullptr, &mapped))) {
-    return false;
-  }
-  std::memcpy(mapped, vertices, sizeof(VertexData) * count);
-  pImpl_->vb->Unmap(0, nullptr);
-  return true;
+  // Map、コピー、Unmap は FillUploadBuffer に任せる(書き換えは時々なので、Map したままにはしない)
+  return FillUploadBuffer(pImpl_->vb.Get(), vertices, sizeof(VertexData) * count);
 }
 
 bool ModelResource::UpdateIndices(const uint32_t *indices, uint32_t count) {
   if (!pImpl_->ib || indices == nullptr || count != pImpl_->indexCount) {
     return false;
   }
-  void *mapped = nullptr;
-  if (FAILED(pImpl_->ib->Map(0, nullptr, &mapped))) {
-    return false;
-  }
-  std::memcpy(mapped, indices, sizeof(uint32_t) * count);
-  pImpl_->ib->Unmap(0, nullptr);
-  return true;
+  return FillUploadBuffer(pImpl_->ib.Get(), indices, sizeof(uint32_t) * count);
 }
 
 std::vector<Vector3> ModelResource::GetVertexPositions() const {

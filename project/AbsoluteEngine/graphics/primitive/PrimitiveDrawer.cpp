@@ -1,5 +1,5 @@
 #include "PrimitiveDrawer.h"
-#include "DirectXResourceUtils.h"
+#include "GpuUploadArray.h"
 #include "DirectXCommon.h"
 #include <d3d12.h>
 #include <wrl.h>
@@ -8,10 +8,9 @@
 
 struct PrimitiveDrawer::Impl {
   DirectXCommon *dx = nullptr;
-  // 直接名前空間を指定して記述
-  Microsoft::WRL::ComPtr<ID3D12Resource> vertBuff;
+  // 線の頂点(作成時から Map したまま。後片付けは部品に任せる)
+  GpuUploadArray<PrimitiveVertex> vertexBuffer;
   D3D12_VERTEX_BUFFER_VIEW vbView{};
-  PrimitiveVertex *mappedVertices = nullptr;
 
   std::vector<PrimitiveVertex> vertices;
   uint32_t maxVertices = 0;
@@ -19,27 +18,18 @@ struct PrimitiveDrawer::Impl {
 
 PrimitiveDrawer::PrimitiveDrawer() : pImpl_(std::make_unique<Impl>()) {}
 
-PrimitiveDrawer::~PrimitiveDrawer() {
-  if (pImpl_->vertBuff) {
-    pImpl_->vertBuff->Unmap(0, nullptr);
-  }
-}
+// Impl の中身が見えるここで定義する(unique_ptr<Impl> の解放には、型の中身が要るため)
+PrimitiveDrawer::~PrimitiveDrawer() = default;
 
 void PrimitiveDrawer::Initialize(DirectXCommon *dx, uint32_t maxVertices) {
   pImpl_->dx = dx;
   pImpl_->maxVertices = maxVertices;
   pImpl_->vertices.reserve(maxVertices);
 
-  size_t sizeInBytes = sizeof(PrimitiveVertex) * maxVertices;
+  pImpl_->vertexBuffer.Initialize(dx->GetDevice(), maxVertices); // 作れなかったときは、Draw が何も描かない
 
-  auto device = dx->GetDevice();
-  pImpl_->vertBuff = TryCreateUploadBuffer(device, sizeInBytes);
-
-  pImpl_->vertBuff->Map(0, nullptr,
-                        reinterpret_cast<void **>(&pImpl_->mappedVertices));
-
-  pImpl_->vbView.BufferLocation = pImpl_->vertBuff->GetGPUVirtualAddress();
-  pImpl_->vbView.SizeInBytes = static_cast<UINT>(sizeInBytes);
+  pImpl_->vbView.BufferLocation = pImpl_->vertexBuffer.GetGpuAddress();
+  pImpl_->vbView.SizeInBytes = static_cast<UINT>(pImpl_->vertexBuffer.GetSizeInBytes());
   pImpl_->vbView.StrideInBytes = sizeof(PrimitiveVertex);
 }
 
@@ -69,8 +59,8 @@ void PrimitiveDrawer::Draw(ID3D12GraphicsCommandList *cmdList) {
   if (pImpl_->vertices.empty())
     return;
 
-  std::memcpy(pImpl_->mappedVertices, pImpl_->vertices.data(),
-              sizeof(PrimitiveVertex) * pImpl_->vertices.size());
+  if (!pImpl_->vertexBuffer.Write(0, pImpl_->vertices.data(), static_cast<uint32_t>(pImpl_->vertices.size())))
+    return;
 
   cmdList->IASetVertexBuffers(0, 1, &pImpl_->vbView);
   cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);

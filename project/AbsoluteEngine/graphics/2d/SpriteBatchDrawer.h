@@ -1,5 +1,7 @@
 #pragma once
+#include "GpuUploadArray.h"
 #include "Matrix.h"
+#include "Sprite.h" // MaterialCB / TransformCB
 #include "SpriteResource.h" // SpriteVertex
 #include "Vector.h"
 #include <cstdint>
@@ -58,11 +60,19 @@ public:
   static constexpr uint32_t kMaxDraws = 512;
 
 private:
-  Microsoft::WRL::ComPtr<ID3D12Resource> vertexBuffer_;
+  // 描画 1 回ぶんの定数(マテリアル + 変換)。定数バッファの位置は 256 バイト境界である必要があるので、
+  // それぞれを 256 バイト境界にそろえて並べる(並べた 1 組が、共有バッファの 1 要素になる)
+  struct ConstantSlot {
+    alignas(256) Sprite::MaterialCB material;
+    alignas(256) Sprite::TransformCB transform;
+  };
+
+  // 頂点(全員で共有し、1 フレームの中で末尾へ追記する。作るときに Map し、壊すまで Map したまま)
+  GpuUploadArray<SpriteVertex> vertices_;
+  // インデックス(中身は固定なので、最初に 1 回だけ書く)
   Microsoft::WRL::ComPtr<ID3D12Resource> indexBuffer_;
-  Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
-  SpriteVertex *mappedVertices_ = nullptr;
-  uint8_t *mappedConstants_ = nullptr;
+  // 描画 1 回ごとの定数(kMaxDraws 組。作るときに Map し、壊すまで Map したまま)
+  GpuUploadArray<ConstantSlot> constants_;
 
   uint64_t lastFrameCount_ = UINT64_MAX; // 最後に Submit されたフレーム番号
   uint32_t usedQuads_ = 0;               // 今フレームで使用済みのクワッド数

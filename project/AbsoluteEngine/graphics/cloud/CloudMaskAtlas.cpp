@@ -28,8 +28,7 @@ bool CloudMaskAtlas::Initialize(DirectXCommon *dx) {
   // 転送用のバッファ(テクスチャ全体の分)
   UINT64 uploadSize = 0;
   device->GetCopyableFootprints(&desc, 0, 1, 0, &footprint_, nullptr, nullptr, &uploadSize);
-  upload_ = CreateBufferResource(device, static_cast<size_t>(uploadSize));
-  if (!upload_ || FAILED(upload_->Map(0, nullptr, reinterpret_cast<void **>(&uploadMapped_)))) {
+  if (!upload_.Create(device, uploadSize)) {
     return false;
   }
 
@@ -56,7 +55,7 @@ void CloudMaskAtlas::WriteSlot_(size_t slot, const CloudVolume &volume) {
   size_t cell = 0; // cells の並び(x が最も速く、次が y、最後が z)の順に読む
   for (int32_t z = 0; z < kCloudMaskSizeZ; ++z) {
     for (int32_t y = 0; y < kCloudMaskSizeY; ++y) {
-      uint8_t *dst = uploadMapped_ + footprint_.Offset + slicePitch * z + rowPitch * (row * kCloudMaskSizeY + y) +
+      uint8_t *dst = static_cast<uint8_t *>(upload_.GetMapped()) + footprint_.Offset + slicePitch * z + rowPitch * (row * kCloudMaskSizeY + y) +
                      column * kCloudMaskSizeX;
       for (int32_t x = 0; x < kCloudMaskSizeX; ++x) {
         dst[x] = static_cast<uint8_t>(std::clamp(cells[cell++], 0.0f, 1.0f) * kByteScale + 0.5f);
@@ -85,7 +84,7 @@ void CloudMaskAtlas::Update(ID3D12GraphicsCommandList *cmdList, const std::vecto
                                                            D3D12_RESOURCE_STATE_COPY_DEST);
   cmdList->ResourceBarrier(1, &toCopy);
   const CD3DX12_TEXTURE_COPY_LOCATION dst(texture_.Get(), 0);
-  const CD3DX12_TEXTURE_COPY_LOCATION src(upload_.Get(), footprint_);
+  const CD3DX12_TEXTURE_COPY_LOCATION src(upload_.GetResource(), footprint_);
   cmdList->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
   const auto toRead = CD3DX12_RESOURCE_BARRIER::Transition(texture_.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
                                                            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
