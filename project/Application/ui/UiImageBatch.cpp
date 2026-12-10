@@ -25,7 +25,7 @@ void UiImageBatch::Initialize(const char *logicalPath) {
   }
 }
 
-void UiImageBatch::Add(const Vector2 &center, const Vector2 &size, float rotation, bool mirrorX) {
+void UiImageBatch::Add(Vector2 center, Vector2 size, float rotation, bool mirrorX) {
   const float c = std::cos(rotation);
   const float s = std::sin(rotation);
   const float hx = size.x * kHalf;
@@ -43,15 +43,15 @@ void UiImageBatch::Add(const Vector2 &center, const Vector2 &size, float rotatio
   push(hx, -hy, right, 0.0f);
 }
 
-void UiImageBatch::AddArc(const Vector2 &center, float radius, float width, float startAngle, float sweep) {
+void UiImageBatch::AddArc(Vector2 center, float radius, float width, float startAngle, float sweep) {
   AddCurve_(center, radius, width, startAngle, sweep, 0.0f, 1.0f);
 }
 
-void UiImageBatch::AddRing(const Vector2 &center, float radius, float width) {
+void UiImageBatch::AddRing(Vector2 center, float radius, float width) {
   AddCurve_(center, radius, width, 0.0f, kTwoPi, kMiddleU, kMiddleU);
 }
 
-void UiImageBatch::AddCurve_(const Vector2 &center, float radius, float width, float startAngle, float sweep, float u0,
+void UiImageBatch::AddCurve_(Vector2 center, float radius, float width, float startAngle, float sweep, float u0,
                              float u1) {
   const int segments = static_cast<int>(std::ceil(std::fabs(sweep) / kSegmentAngle));
   if (segments <= 0) return;

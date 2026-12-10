@@ -82,7 +82,7 @@ struct UVFixupOptions {
 };
 
 VertexData FixupVertex_AssimpToEngine(const VertexData &v,
-                                      const UVFixupOptions &opt);
+                                      UVFixupOptions opt);
 
 void FlipTriangleWinding(VertexData &a, VertexData &b, VertexData &c);
 

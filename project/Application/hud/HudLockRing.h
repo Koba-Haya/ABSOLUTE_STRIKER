@@ -20,7 +20,7 @@ public:
   /// <summary>描く。ロックオン中でなければ何も描かない</summary>
   /// <param name="cursorPos">輪の中心の画面座標</param>
   /// <param name="radius">輪の半径(画面ピクセル)</param>
-  void Draw(const Vector2 &cursorPos, float radius);
+  void Draw(Vector2 cursorPos, float radius);
 
 private:
   UiGlowBatch flakes_;

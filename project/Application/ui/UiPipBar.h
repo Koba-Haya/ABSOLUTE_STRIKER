@@ -34,7 +34,7 @@ public:
   /// <param name="baseValue">いまの値(枠の単位。小数可)。0 から count に収める</param>
   /// <param name="gainValue">増える分(枠の単位。小数可)。baseValue の続きから、count を超えない範囲で描く</param>
   /// <param name="style">寸法と色</param>
-  void Draw(const Vector2 &topLeft, int count, float baseValue, float gainValue, const Style &style);
+  void Draw(Vector2 topLeft, int count, float baseValue, float gainValue, const Style &style);
 
   /// <summary>count 個の枠を並べたときの全体の幅(px)</summary>
   static float GetWidth(int count, const Style &style);

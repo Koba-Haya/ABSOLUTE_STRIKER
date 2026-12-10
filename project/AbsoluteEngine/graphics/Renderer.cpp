@@ -1970,7 +1970,7 @@ void Renderer::SetDepthBasedOutlineParam(const Matrix4x4& projectionInverse) {
   }
 }
 
-void Renderer::SetRadialBlurParam(const Vector2& center, float blurWidth) {
+void Renderer::SetRadialBlurParam(Vector2 center, float blurWidth) {
   if (radialBlurParamCBMap_) {
     radialBlurParamCBMap_->center = center;
     radialBlurParamCBMap_->blurWidth = blurWidth;
@@ -2078,7 +2078,7 @@ void Renderer::SetBoxFilterParam(int32_t k) {
   }
 }
 
-void Renderer::SetGaussianFilterParam(int32_t k, float sigma, const Vector2& direction) {
+void Renderer::SetGaussianFilterParam(int32_t k, float sigma, Vector2 direction) {
   if (gaussianFilterParamMapped_) {
     gaussianFilterParamMapped_->k = k;
     gaussianFilterParamMapped_->sigma = sigma;

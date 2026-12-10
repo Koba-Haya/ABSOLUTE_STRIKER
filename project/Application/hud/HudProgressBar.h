@@ -19,7 +19,7 @@ public:
   void Initialize(BitmapFont *font);
 
   /// <summary>バー本体の位置と大きさ(画面ピクセル座標。position は左上)。文字はバーの上に出す</summary>
-  void SetBounds(const Vector2 &position, const Vector2 &size);
+  void SetBounds(Vector2 position, Vector2 size);
 
   /// <summary>バーを描く</summary>
   /// <param name="ratio">バーの割合(0 から 1。範囲外は丸める)</param>

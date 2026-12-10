@@ -54,7 +54,7 @@ void SpeedStreaks::Initialize(const char *modelPath) {
   }
 }
 
-void SpeedStreaks::Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &axis, float strength, const SpeedStreakSettings &settings) {
+void SpeedStreaks::Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &axis, float strength, SpeedStreakSettings settings) {
   if (!ready_ || strength <= kMinStrength) {
     return;
   }

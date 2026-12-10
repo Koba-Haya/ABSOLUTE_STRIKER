@@ -175,7 +175,7 @@ float UiMenuList::GetRejectFlash_() const {
   return std::clamp(1.0f - t / kRejectFlashSec, 0.0f, 1.0f);
 }
 
-void UiMenuList::Draw(const Vector2 &origin, float width, float alpha) {
+void UiMenuList::Draw(Vector2 origin, float width, float alpha) {
   if (!font_ || alpha <= 0.0f || items_.empty()) return;
 
   // 寸法は、倍率(scale_)を掛けた値を使う

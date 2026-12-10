@@ -71,7 +71,7 @@ private:
   
   void HandleMousePicking(const SceneWorld::ObjectList& rootObjects, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix);
   void CheckIntersection(const std::shared_ptr<GameObject>& obj, const Vector3& rayOrigin, const Vector3& rayDir, std::shared_ptr<GameObject>& hitObject, float& minT);
-  void DrawColliderDebug(const SceneWorld::ObjectList& rootObjects, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix, const ImVec2& vMin, const ImVec2& vMax);
+  void DrawColliderDebug(const SceneWorld::ObjectList& rootObjects, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix, ImVec2 vMin, ImVec2 vMax);
 
   // タイムラインイベント選択時のインスペクタ専用UI（タスク15）
   void DrawTimelineEventInspector();

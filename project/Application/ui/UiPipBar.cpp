@@ -12,7 +12,7 @@ float UiPipBar::GetWidth(int count, const Style &style) {
 
 void UiPipBar::Initialize() { rects_.Initialize(); }
 
-void UiPipBar::Draw(const Vector2 &topLeft, int count, float baseValue, float gainValue, const Style &style) {
+void UiPipBar::Draw(Vector2 topLeft, int count, float baseValue, float gainValue, const Style &style) {
   if (count <= 0 || style.alpha <= 0.0f) return;
 
   // 値は、0 から count の範囲に収める。増える分は、いまの値の続きから、count を超えない範囲まで

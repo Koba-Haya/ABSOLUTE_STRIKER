@@ -22,7 +22,7 @@ class IPlayerInputSource {
 public:
   virtual ~IPlayerInputSource() = default;
   // このフレームの操作を返す。cursorPos: 今の照準の画面座標
-  virtual PlayerInputState Poll(const Vector2 &cursorPos) = 0;
+  virtual PlayerInputState Poll(Vector2 cursorPos) = 0;
 };
 
 class PlayerInput {

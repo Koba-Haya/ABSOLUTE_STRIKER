@@ -31,5 +31,5 @@ public:
   static State Poll(const Input *input);
 
   /// <summary>位置 point が、長方形 rect の中にあるか</summary>
-  static bool Contains(const UiRect &rect, const Vector2 &point);
+  static bool Contains(const UiRect &rect, Vector2 point);
 };

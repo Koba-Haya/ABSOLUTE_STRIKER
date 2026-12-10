@@ -89,7 +89,7 @@ public:
   /// <param name="origin">リストの左上(UiPanel::GetBodyOrigin)</param>
   /// <param name="width">リストの幅(UiPanel::GetBodySize の x)</param>
   /// <param name="alpha">全体の薄さ(UiPanel::GetContentAlpha を渡すと、パネルと一緒に現れる)</param>
-  void Draw(const Vector2 &origin, float width, float alpha);
+  void Draw(Vector2 origin, float width, float alpha);
 
 private:
   /// マウスの状態を読んで、選択を動かす / 決定する(Update から呼ぶ)

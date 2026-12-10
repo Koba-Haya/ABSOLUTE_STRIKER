@@ -48,7 +48,7 @@ void UiPanel::Initialize(BitmapFont *font) {
   rects_.Initialize();
 }
 
-void UiPanel::SetBounds(const Vector2 &position, const Vector2 &size) {
+void UiPanel::SetBounds(Vector2 position, Vector2 size) {
   position_ = position;
   size_ = size;
 }

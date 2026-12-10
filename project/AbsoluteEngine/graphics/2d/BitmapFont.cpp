@@ -155,7 +155,7 @@ Vector2 BitmapFont::Measure(const std::string &text, float fontSize) const {
   return {maxWidth * scale, lineHeight_ * scale * static_cast<float>(lines.size())};
 }
 
-void BitmapFont::Draw(const std::string &text, const Vector2 &position, float fontSize,
+void BitmapFont::Draw(const std::string &text, Vector2 position, float fontSize,
                       const Vector4 &color, Align align, BlendMode blendMode) {
   if (!texture_ || text.empty()) return;
 

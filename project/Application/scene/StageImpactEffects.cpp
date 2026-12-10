@@ -29,7 +29,7 @@ void StageImpactEffects::Initialize(const char *flashModelPath) {
   flashReady_ = flashModel_.Initialize(info);
 }
 
-void StageImpactEffects::Trigger(const StageImpactSettings &settings) {
+void StageImpactEffects::Trigger(StageImpactSettings settings) {
   settings_ = settings;
   elapsed_ = 0.0f;
   triggered_ = true;

@@ -27,7 +27,7 @@ public:
   // 台本を最後まで進めたか
   bool IsFinished() const { return step_ >= ActionDemoScript::kSteps.size(); }
 
-  PlayerInputState Poll(const Vector2 &cursorPos) override;
+  PlayerInputState Poll(Vector2 cursorPos) override;
 
 private:
   void EnterStep_(const AbsoluteEngine::ComponentDeps &deps, RailCameraComponent &rail);

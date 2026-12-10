@@ -27,7 +27,7 @@ public:
   void Initialize(const char *flashModelPath);
 
   // 衝撃を起こす(フラッシュを始める)
-  void Trigger(const StageImpactSettings &settings);
+  void Trigger(StageImpactSettings settings);
 
   // 時間を進める(衝撃が起きていないときは何もしない)
   void Update(float deltaTime);

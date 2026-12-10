@@ -75,7 +75,7 @@ public:
 
   // 破片を飛ばし始める。impact: 衝撃点(Build に渡した rect と同じ座標)
   // 衝撃点に近い破片ほど、速く外へ飛び、速く回る
-  void Launch(const Vector2 &impact);
+  void Launch(Vector2 impact);
 
   // 時間を進める(飛ばしていないときは何もしない)
   void Update(float deltaTime);

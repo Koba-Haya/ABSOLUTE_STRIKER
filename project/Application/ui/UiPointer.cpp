@@ -43,6 +43,6 @@ UiPointer::State UiPointer::Poll(const Input *input) {
   return state;
 }
 
-bool UiPointer::Contains(const UiRect &rect, const Vector2 &point) {
+bool UiPointer::Contains(const UiRect &rect, Vector2 point) {
   return point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height;
 }

@@ -285,9 +285,9 @@ public:
   // 色と強さ付き。周囲を color へ寄せる(黒なら暗転、赤なら赤い枠)。strength は 0(効果なし)〜 1(最大)
   void SetVignetteParam(float scale, float powValue, const Vector3& color, float strength);
   void SetBoxFilterParam(int32_t k);
-  void SetGaussianFilterParam(int32_t k, float sigma, const Vector2& direction);
+  void SetGaussianFilterParam(int32_t k, float sigma, Vector2 direction);
   void SetDepthBasedOutlineParam(const Matrix4x4& projectionInverse);
-  void SetRadialBlurParam(const Vector2& center, float blurWidth);
+  void SetRadialBlurParam(Vector2 center, float blurWidth);
   void SetDissolveParam(float threshold, float edgeRange, const Vector3& edgeColor, const Vector3& maskColor);
   void SetDissolveMaskTexture(const std::shared_ptr<TextureResource>& tex) { dissolveMaskTexture_ = tex; }
   void SetRandomParam(float time);

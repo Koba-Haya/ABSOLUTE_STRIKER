@@ -484,7 +484,7 @@ void EditorUIManager::CheckIntersection(const std::shared_ptr<GameObject>& obj, 
   }
 }
 
-static bool WorldToScreen(const Vector3& worldPos, const Matrix4x4& viewProj, const ImVec2& vMin, const ImVec2& vMax, ImVec2& outScreenPos) {
+static bool WorldToScreen(const Vector3& worldPos, const Matrix4x4& viewProj, ImVec2 vMin, ImVec2 vMax, ImVec2& outScreenPos) {
   Vector3 clipCoords = TransformPoint(worldPos, viewProj);
   if (clipCoords.z < 0.0f || clipCoords.z > 1.0f) return false;
 
@@ -496,7 +496,7 @@ static bool WorldToScreen(const Vector3& worldPos, const Matrix4x4& viewProj, co
   return true;
 }
 
-void EditorUIManager::DrawColliderDebug(const SceneWorld::ObjectList& rootObjects, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix, const ImVec2& vMin, const ImVec2& vMax) {
+void EditorUIManager::DrawColliderDebug(const SceneWorld::ObjectList& rootObjects, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix, ImVec2 vMin, ImVec2 vMax) {
   Matrix4x4 viewProj = Multiply(viewMatrix, projectionMatrix);
   ImDrawList* drawList = ImGui::GetWindowDrawList();
   ImU32 color = IM_COL32(0, 255, 0, 255); // 緑色

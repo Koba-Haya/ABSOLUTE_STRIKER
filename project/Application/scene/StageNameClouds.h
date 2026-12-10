@@ -138,7 +138,7 @@ public:
   //              nullptr なら、この文字の横の範囲を使う
   // 戻り値: 作れたら true(失敗したら描かない)
   bool Build(const char *maskImagePath, const std::shared_ptr<TextureResource> &puffTexture, float halfWidth, float halfHeight,
-             const Vector2 &impact, const StageCloudSettings &settings, const Vector2 *sweepRangeX = nullptr);
+             Vector2 impact, const StageCloudSettings &settings, const Vector2 *sweepRangeX = nullptr);
 
   // この文字の横の範囲(最小 x、最大 x)。別の雲の文字へ、筋の位置をそろえるために渡す
   Vector2 GetTextRangeX() const { return textRangeX_; }

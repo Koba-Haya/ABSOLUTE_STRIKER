@@ -110,9 +110,9 @@ private:
 
   // Update の各段階。呼び出し順は Update() を参照。
   void MoveCursor_(const PlayerInputState& in, float deltaTime);
-  void UpdateBank_(const Vector2& moveDir, float deltaTime);
+  void UpdateBank_(Vector2 moveDir, float deltaTime);
   // 回避の発動判定と進行。戻り値は今フレームのロール角オフセット（ラジアン）
-  float UpdateDodge_(const PlayerInputState& in, const Vector2& moveDir, float deltaTime, bool isPlaying);
+  float UpdateDodge_(const PlayerInputState& in, Vector2 moveDir, float deltaTime, bool isPlaying);
   // カーソルに追従して自機位置・姿勢を更新する
   void UpdateBodyTransform_(const Vector3& cursorRayDir, float dodgeRollOffset, float deltaTime);
   // 照準点（カーソルレイ上）と発射基点から、レティクルのワールド座標を求める

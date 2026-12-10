@@ -69,7 +69,7 @@ std::optional<AimTarget> FindTarget(const AbsoluteEngine::ISceneQuery& query, co
   return found;
 }
 
-Vector3 CursorRayDirection(const AbsoluteEngine::IScreenView& screen, const Vector2& cursorPos) {
+Vector3 CursorRayDirection(const AbsoluteEngine::IScreenView& screen, Vector2 cursorPos) {
   // カーソルのスクリーン座標 → NDC
   const float ndcX = (cursorPos.x / ScreenSize::kWidth)  * 2.0f - 1.0f;
   const float ndcY = 1.0f - (cursorPos.y / ScreenSize::kHeight) * 2.0f;

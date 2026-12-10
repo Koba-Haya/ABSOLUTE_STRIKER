@@ -26,7 +26,7 @@ public:
   void Initialize(BitmapFont *font);
 
   /// <summary>パネルの位置と大きさを決める(画面ピクセル座標。position は左上。出現の動きが終わったあとの大きさ)</summary>
-  void SetBounds(const Vector2 &position, const Vector2 &size);
+  void SetBounds(Vector2 position, Vector2 size);
 
   /// <summary>
   /// パネルの寸法(枠の太さ、タイトルバーの高さ、タイトルの文字、余白、四隅の飾り)の倍率。既定は 1。

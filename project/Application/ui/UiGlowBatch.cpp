@@ -7,17 +7,17 @@ void UiGlowBatch::Initialize(const char *logicalBaseName) {
   shadow_.Initialize((base + "_shadow.png").c_str());
 }
 
-void UiGlowBatch::Add(const Vector2 &center, const Vector2 &size, float rotation, bool mirrorX) {
+void UiGlowBatch::Add(Vector2 center, Vector2 size, float rotation, bool mirrorX) {
   shadow_.Add(center, size, rotation, mirrorX);
   core_.Add(center, size, rotation, mirrorX);
 }
 
-void UiGlowBatch::AddArc(const Vector2 &center, float radius, float width, float startAngle, float sweep) {
+void UiGlowBatch::AddArc(Vector2 center, float radius, float width, float startAngle, float sweep) {
   shadow_.AddArc(center, radius, width, startAngle, sweep);
   core_.AddArc(center, radius, width, startAngle, sweep);
 }
 
-void UiGlowBatch::AddRing(const Vector2 &center, float radius, float width) {
+void UiGlowBatch::AddRing(Vector2 center, float radius, float width) {
   shadow_.AddRing(center, radius, width);
   core_.AddRing(center, radius, width);
 }

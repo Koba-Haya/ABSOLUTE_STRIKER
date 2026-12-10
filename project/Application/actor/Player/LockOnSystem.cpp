@@ -25,7 +25,7 @@ void LockOnSystem::Initialize() {
     isLockingMode_ = false;
 }
 
-void LockOnSystem::Update(float deltaTime, bool fireHeld, const AbsoluteEngine::IScreenView& screen, const AbsoluteEngine::ISceneQuery& query, const Vector2& cursorPos) {
+void LockOnSystem::Update(float deltaTime, bool fireHeld, const AbsoluteEngine::IScreenView& screen, const AbsoluteEngine::ISceneQuery& query, Vector2 cursorPos) {
     if (!screen.HasCamera()) return;
 
     // 既に死んでいる・または破棄されている・島や雲に隠れた敵をロックオン対象から外す
@@ -59,7 +59,7 @@ void LockOnSystem::Update(float deltaTime, bool fireHeld, const AbsoluteEngine::
     }
 }
 
-void LockOnSystem::SearchAndLockTargets(const AbsoluteEngine::IScreenView& screen, const AbsoluteEngine::ISceneQuery& query, const Vector2& cursorPos) {
+void LockOnSystem::SearchAndLockTargets(const AbsoluteEngine::IScreenView& screen, const AbsoluteEngine::ISceneQuery& query, Vector2 cursorPos) {
     if (GetLockedCount() >= maxLockTargets_) return; // 既に上限
 
     Matrix4x4 viewMat = screen.GetViewMatrix();

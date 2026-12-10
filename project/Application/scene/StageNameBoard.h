@@ -77,7 +77,7 @@ public:
   // impact: 衝撃点。板の中の座標(板の中心が (0, 0)、横が -1 〜 1、縦が -0.25 〜 0.25)
   // board: 板の大きさ(破片・パフの大きさを板と合わせるために使う)。fracture: 割れ方。fragment: 破片の厚みや動き
   // 戻り値: 準備できたら true
-  bool BuildFracture(const Vector2 &impact, const StageNameBoardSettings &board, const FractureSettings &fracture,
+  bool BuildFracture(Vector2 impact, const StageNameBoardSettings &board, const FractureSettings &fracture,
                      const FragmentSettings &fragment);
 
   // 板を割る。板は破片に入れ替わり、衝撃点から外へ、進行方向へ飛んでいく(BuildFracture のあと。1 回だけ)

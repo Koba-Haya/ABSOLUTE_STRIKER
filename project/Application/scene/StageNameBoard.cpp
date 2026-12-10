@@ -94,7 +94,7 @@ void StageNameBoard::Place(const Vector3 &anchor, const Vector3 &forward, const 
   frame_ = MakeBasisMatrix(right, up, flatForward, position);
 }
 
-bool StageNameBoard::BuildFracture(const Vector2 &impact, const StageNameBoardSettings &board, const FractureSettings &fracture,
+bool StageNameBoard::BuildFracture(Vector2 impact, const StageNameBoardSettings &board, const FractureSettings &fracture,
                                    const FragmentSettings &fragment) {
   if (!ready_) {
     return false;
@@ -168,7 +168,7 @@ void StageNameBoard::DrawDebugCells(Renderer *renderer) const {
   // 板の中の座標 (x, y) を、板の行列で、ワールドの座標へ変える。
   // 行列の行は (右, 上, 前, 位置)。手前(前の逆向き)へ少し浮かせて、板と同じ深さにならないようにする
   const Matrix4x4 &world = model_.GetWorld();
-  auto toWorld = [&](const Vector2 &p) -> Vector3 {
+  auto toWorld = [&](Vector2 p) -> Vector3 {
     return {world.m[0][0] * p.x + world.m[1][0] * p.y - world.m[2][0] * kDebugLineLift + world.m[3][0],
             world.m[0][1] * p.x + world.m[1][1] * p.y - world.m[2][1] * kDebugLineLift + world.m[3][1],
             world.m[0][2] * p.x + world.m[1][2] * p.y - world.m[2][2] * kDebugLineLift + world.m[3][2]};

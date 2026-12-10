@@ -49,7 +49,7 @@ public:
   /// <param name="color">文字色(RGBA。アルファで透明度)</param>
   /// <param name="align">行の寄せ方(position.x を基準にする)</param>
   /// <param name="blendMode">ブレンド方式(光らせたいときは Add)</param>
-  void Draw(const std::string &text, const Vector2 &position, float fontSize,
+  void Draw(const std::string &text, Vector2 position, float fontSize,
             const Vector4 &color, Align align = Align::Left,
             BlendMode blendMode = BlendMode::Alpha);
 

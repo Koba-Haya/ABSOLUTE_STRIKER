@@ -13,7 +13,7 @@ namespace ReticleAim {
 
 // カーソル位置を通るカメラレイの単位方向ベクトル（ワールド空間）。
 // 逆投影に失敗した場合はカメラの前方向を返す。
-Vector3 CursorRayDirection(const AbsoluteEngine::IScreenView& screen, const Vector2& cursorPos);
+Vector3 CursorRayDirection(const AbsoluteEngine::IScreenView& screen, Vector2 cursorPos);
 
 // 対象の当たり判定の半径。球はその半径、箱はいちばん長い半幅。当たり判定が無ければ 0
 float TargetRadius(const AbsoluteEngine::GameObject& target);

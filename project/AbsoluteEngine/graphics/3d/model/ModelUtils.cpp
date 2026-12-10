@@ -33,7 +33,7 @@ Matrix4x4 ConvertAssimpMatrixTransposed(const aiMatrix4x4 &a) {
 }
 
 VertexData FixupVertex_AssimpToEngine(const VertexData &v,
-                                      const UVFixupOptions &opt) {
+                                      UVFixupOptions opt) {
   VertexData r = v;
 
   if (opt.flipU) {

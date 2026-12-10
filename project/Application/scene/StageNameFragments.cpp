@@ -20,7 +20,7 @@ constexpr float kMinDirectionLength = 1e-4f;
 constexpr float kUvTop = 0.0f;
 constexpr float kUvBottom = 1.0f;
 
-VertexData MakeVertex(const Vector3 &position, const Vector2 &uv, const Vector3 &normal) {
+VertexData MakeVertex(const Vector3 &position, Vector2 uv, const Vector3 &normal) {
   VertexData v;
   v.position = {position.x, position.y, position.z, 1.0f};
   v.texcoord = uv;
@@ -59,7 +59,7 @@ bool StageNameFragments::Build(const std::vector<VoronoiCell> &cells, const Frac
   const float rectWidth = rect.max.x - rect.min.x;
   const float rectHeight = rect.max.y - rect.min.y;
   // 板の中の座標から、画像の座標(UV)へ。x は左が 0、y は上が 0(板の y は上が正なので反転する)
-  auto toUv = [&](const Vector2 &p) -> Vector2 {
+  auto toUv = [&](Vector2 p) -> Vector2 {
     return {(p.x - rect.min.x) / rectWidth, kUvTop + (kUvBottom - kUvTop) * (1.0f - (p.y - rect.min.y) / rectHeight)};
   };
 
@@ -76,7 +76,7 @@ bool StageNameFragments::Build(const std::vector<VoronoiCell> &cells, const Frac
     fragment.firstVertex = static_cast<uint32_t>(mesh.vertices.size());
 
     // 破片の中心からの相対の位置(前面は手前 = -z、背面は奥 = +z)
-    auto localPosition = [&](const Vector2 &p, float z) -> Vector3 {
+    auto localPosition = [&](Vector2 p, float z) -> Vector3 {
       return {p.x * worldScale - fragment.centroid.x, p.y * worldScale - fragment.centroid.y, z};
     };
 
@@ -141,7 +141,7 @@ bool StageNameFragments::Build(const std::vector<VoronoiCell> &cells, const Frac
   return true;
 }
 
-void StageNameFragments::Launch(const Vector2 &impact) {
+void StageNameFragments::Launch(Vector2 impact) {
   if (!built_ || launched_) {
     return;
   }

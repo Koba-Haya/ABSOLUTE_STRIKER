@@ -63,7 +63,7 @@ void StageCard::Initialize(BitmapFont *font, const StageProgress &progress) {
   rects_.Initialize();
 }
 
-void StageCard::SetBounds(const Vector2 &position, const Vector2 &size) { panel_.SetBounds(position, size); }
+void StageCard::SetBounds(Vector2 position, Vector2 size) { panel_.SetBounds(position, size); }
 
 void StageCard::Open(float delaySeconds) { panel_.Open(delaySeconds); }
 

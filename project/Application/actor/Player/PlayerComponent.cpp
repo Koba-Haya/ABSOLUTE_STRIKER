@@ -131,7 +131,7 @@ void PlayerComponent::MoveCursor_(const PlayerInputState& in, float deltaTime) {
 }
 
 // 左右移動でロール、上下移動でピッチ上乗せ。原作ライクな機体傾きを実現。
-void PlayerComponent::UpdateBank_(const Vector2& moveDir, float deltaTime) {
+void PlayerComponent::UpdateBank_(Vector2 moveDir, float deltaTime) {
   const float targetRoll  = -moveDir.x * params_.bank.maxRoll;  // 右移動で右傾き（マイナス）
   const float targetPitch =  moveDir.y * params_.bank.maxPitch; // 上移動でピッチ下（前傾き）
 
@@ -144,7 +144,7 @@ void PlayerComponent::UpdateBank_(const Vector2& moveDir, float deltaTime) {
 // 演出が終わった瞬間に見た目上の違和感なく通常制御へ復帰する。
 // 発動中（dodgeTimer_ > 0）は IsInvincible() が true になり、
 // OnCollision 側の被ダメージ判定を無効化する。
-float PlayerComponent::UpdateDodge_(const PlayerInputState& in, const Vector2& moveDir,
+float PlayerComponent::UpdateDodge_(const PlayerInputState& in, Vector2 moveDir,
                                     float deltaTime, bool isPlaying) {
   if (dodgeCooldownTimer_ > 0.0f) dodgeCooldownTimer_ -= deltaTime;
   if (dodgeTimer_ > 0.0f) dodgeTimer_ -= deltaTime;

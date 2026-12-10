@@ -26,7 +26,7 @@ void HudLockRing::Update(bool lockingMode, bool isFull) {
   if (rotation_ > kTwoPi) rotation_ -= kTwoPi;
 }
 
-void HudLockRing::Draw(const Vector2 &cursorPos, float radius) {
+void HudLockRing::Draw(Vector2 cursorPos, float radius) {
   if (!lockingMode_) return;
   const UiGlowStyle &style = isFull_ ? AimPalette::kLockFull : AimPalette::kLock;
   if (isFull_) {

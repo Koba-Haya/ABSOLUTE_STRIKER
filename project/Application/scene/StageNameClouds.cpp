@@ -150,7 +150,7 @@ bool StageNameClouds::BuildLayer_(Layer &layer, const std::shared_ptr<TextureRes
 }
 
 bool StageNameClouds::Build(const char *maskImagePath, const std::shared_ptr<TextureResource> &puffTexture, float halfWidth,
-                            float halfHeight, const Vector2 &impact, const StageCloudSettings &settings, const Vector2 *sweepRangeX) {
+                            float halfHeight, Vector2 impact, const StageCloudSettings &settings, const Vector2 *sweepRangeX) {
   built_ = false;
   broken_ = false;
   breakElapsed_ = 0.0f;

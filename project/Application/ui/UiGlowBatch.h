@@ -19,9 +19,9 @@ public:
   void Initialize(const char *logicalBaseName);
 
   // 積み方は UiImageBatch と同じ
-  void Add(const Vector2 &center, const Vector2 &size, float rotation = 0.0f, bool mirrorX = false);
-  void AddArc(const Vector2 &center, float radius, float width, float startAngle, float sweep);
-  void AddRing(const Vector2 &center, float radius, float width);
+  void Add(Vector2 center, Vector2 size, float rotation = 0.0f, bool mirrorX = false);
+  void AddArc(Vector2 center, float radius, float width, float startAngle, float sweep);
+  void AddRing(Vector2 center, float radius, float width);
 
   /// <summary>影、本体の順に描いて、空にする</summary>
   /// <param name="alpha">全体の透明度(0 から 1)</param>

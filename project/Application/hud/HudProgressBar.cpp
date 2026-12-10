@@ -43,7 +43,7 @@ void HudProgressBar::Initialize(BitmapFont *font) {
   rects_.Initialize();
 }
 
-void HudProgressBar::SetBounds(const Vector2 &position, const Vector2 &size) {
+void HudProgressBar::SetBounds(Vector2 position, Vector2 size) {
   position_ = position;
   size_ = size;
 }

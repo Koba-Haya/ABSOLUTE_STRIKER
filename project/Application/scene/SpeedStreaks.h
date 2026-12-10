@@ -31,7 +31,7 @@ public:
   // 筋を描く。強さが 0 のときは、何も描かない。
   // eye: 描画するカメラの位置。axis: 筋が伸びる向き(進行方向。長さ 1 でなくてもよい)
   // strength: 強さ(0 〜 1)。濃さと長さに掛かる
-  void Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &axis, float strength, const SpeedStreakSettings &settings);
+  void Draw(Renderer *renderer, const Vector3 &eye, const Vector3 &axis, float strength, SpeedStreakSettings settings);
 
 private:
   static constexpr int kCount = 60; // 筋の数

@@ -42,7 +42,7 @@ public:
   // 衝撃点の近くに集まるように、種の点を置く。
   // rect: 種を置ける範囲。impact: 衝撃点(この近くほど種が多くなる)
   // 戻り値: 種の点(rect の中。settings.seedCount 以下の数)
-  static std::vector<Vector2> GenerateSeeds(const FractureRect &rect, const Vector2 &impact, const FractureSettings &settings);
+  static std::vector<Vector2> GenerateSeeds(const FractureRect &rect, Vector2 impact, const FractureSettings &settings);
 
   // rect を、種の点で分割する。
   // 作り方: 種ごとに、まず rect 全体を領域とし、他の種との「真ん中の線(垂直二等分線)」で順に切り落としていく

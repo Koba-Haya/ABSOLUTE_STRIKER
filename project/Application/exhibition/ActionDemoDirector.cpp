@@ -136,7 +136,7 @@ void ActionDemoDirector::UpdateTarget_(const AbsoluteEngine::ComponentDeps &deps
   }
 }
 
-PlayerInputState ActionDemoDirector::Poll(const Vector2 &cursorPos) {
+PlayerInputState ActionDemoDirector::Poll(Vector2 cursorPos) {
   PlayerInputState state;
   Vector2 delta{(target_.x - cursorPos.x) * kFollowRate, (target_.y - cursorPos.y) * kFollowRate};
   const float length = std::sqrt(delta.x * delta.x + delta.y * delta.y);

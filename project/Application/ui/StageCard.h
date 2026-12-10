@@ -23,7 +23,7 @@ public:
   void Initialize(BitmapFont *font, const StageProgress &progress);
 
   /// <summary>カードの位置と大きさ(画面ピクセル座標。position は左上)</summary>
-  void SetBounds(const Vector2 &position, const Vector2 &size);
+  void SetBounds(Vector2 position, Vector2 size);
 
   /// <summary>出現の動きを始める(待ち秒の意味は UiPanel::Open と同じ)</summary>
   void Open(float delaySeconds = 0.0f);

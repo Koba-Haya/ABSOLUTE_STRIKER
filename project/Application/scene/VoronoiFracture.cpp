@@ -15,17 +15,17 @@ constexpr float kMinSeedSeparationSq = 1e-12f;
 // 領域として残す多角形の、頂点の最小数
 constexpr size_t kMinPolygonVertices = 3;
 
-float Dot(const Vector2 &a, const Vector2 &b) { return a.x * b.x + a.y * b.y; }
-Vector2 Sub(const Vector2 &a, const Vector2 &b) { return {a.x - b.x, a.y - b.y}; }
+float Dot(Vector2 a, Vector2 b) { return a.x * b.x + a.y * b.y; }
+Vector2 Sub(Vector2 a, Vector2 b) { return {a.x - b.x, a.y - b.y}; }
 
-bool IsInside(const FractureRect &rect, const Vector2 &p) {
+bool IsInside(const FractureRect &rect, Vector2 p) {
   return p.x >= rect.min.x && p.x <= rect.max.x && p.y >= rect.min.y && p.y <= rect.max.y;
 }
 
 // 凸多角形を、半平面で切り、半平面の中に残る部分を返す(Sutherland-Hodgman 法)。
 // 半平面: signedDistance(p) = Dot(p - mid, normal) が 0 以下の側(normal の逆向き側)
 // polygon: 切られる凸多角形。mid: 切る線上の 1 点。normal: 切る線の法線(長さは何でもよい)
-std::vector<Vector2> ClipByHalfPlane(const std::vector<Vector2> &polygon, const Vector2 &mid, const Vector2 &normal) {
+std::vector<Vector2> ClipByHalfPlane(const std::vector<Vector2> &polygon, Vector2 mid, Vector2 normal) {
   std::vector<Vector2> result;
   const size_t count = polygon.size();
   result.reserve(count + 1);
@@ -51,7 +51,7 @@ std::vector<Vector2> ClipByHalfPlane(const std::vector<Vector2> &polygon, const 
 }
 } // namespace
 
-std::vector<Vector2> VoronoiFracture::GenerateSeeds(const FractureRect &rect, const Vector2 &impact, const FractureSettings &settings) {
+std::vector<Vector2> VoronoiFracture::GenerateSeeds(const FractureRect &rect, Vector2 impact, const FractureSettings &settings) {
   std::vector<Vector2> seeds;
   if (settings.seedCount <= 0) {
     return seeds;
@@ -78,7 +78,7 @@ std::vector<Vector2> VoronoiFracture::GenerateSeeds(const FractureRect &rect, co
     if (!IsInside(rect, p)) {
       continue;
     }
-    const bool tooClose = std::any_of(seeds.begin(), seeds.end(), [&](const Vector2 &s) {
+    const bool tooClose = std::any_of(seeds.begin(), seeds.end(), [&](Vector2 s) {
       const Vector2 d = Sub(s, p);
       return Dot(d, d) < minDistanceSq;
     });
