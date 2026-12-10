@@ -341,10 +341,10 @@ void GameScene::Initialize(const SceneServices &services) {
   }
 
   // レールカメラの初期化
-  auto camera = std::make_shared<GameCamera>();
+  auto camera = std::make_unique<GameCamera>();
   camera->Initialize();
   camera->SetPerspective(kGameCameraFovY, Renderer::GetInstance()->GetAspectRatio(), kGameCameraNear, kGameCameraFar);
-  SetMainCamera(camera);
+  SetMainCamera(std::move(camera)); // 持ち主をシーンへ移す(以降、camera は空なので使わない)
 
   // デバッグカメラ初期化（EditorCameraを、右ドラッグ不要で常時動ける自由視点モードで使う）
   debugCamera_ = std::make_unique<AbsoluteEngine::EditorCamera>();

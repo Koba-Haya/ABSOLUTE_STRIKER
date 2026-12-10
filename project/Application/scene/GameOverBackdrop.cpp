@@ -63,9 +63,8 @@ void GameOverBackdrop::Initialize() {
   baseCloud_ = MakeSeaLayerSettings();
   cloudLayer_ = baseCloud_;
 
-  camera_ = std::make_shared<GameCamera>();
-  camera_->Initialize();
-  camera_->SetPerspective(kCameraFovY, Renderer::GetInstance()->GetAspectRatio(), kCameraNear, kCameraFar);
+  camera_.Initialize();
+  camera_.SetPerspective(kCameraFovY, Renderer::GetInstance()->GetAspectRatio(), kCameraNear, kCameraFar);
 
   Sprite::CreateInfo info;
   info.texturePath = kWhiteTexturePath;
@@ -156,9 +155,9 @@ void GameOverBackdrop::ApplyCamera_(float ease, float descent) {
   cameraEye_ = eye;
   cameraTarget_ = {eye.x + direction.x * kLookDistance, eye.y + direction.y * kLookDistance, eye.z + direction.z * kLookDistance};
   // 復活の演出が上書きしているときは、その姿勢を使う(cameraEye_ / cameraTarget_ は、通常の姿勢のまま)
-  camera_->SetPerspective(kCameraFovY * fovScale_, Renderer::GetInstance()->GetAspectRatio(), kCameraNear, kCameraFar);
-  camera_->SetEye(cameraOverride_ ? overrideEye_ : cameraEye_);
-  camera_->SetTarget(cameraOverride_ ? overrideTarget_ : cameraTarget_);
+  camera_.SetPerspective(kCameraFovY * fovScale_, Renderer::GetInstance()->GetAspectRatio(), kCameraNear, kCameraFar);
+  camera_.SetEye(cameraOverride_ ? overrideEye_ : cameraEye_);
+  camera_.SetTarget(cameraOverride_ ? overrideTarget_ : cameraTarget_);
 }
 
 void GameOverBackdrop::SetCameraOverride(const Vector3 &eye, const Vector3 &target) {
@@ -169,7 +168,7 @@ void GameOverBackdrop::SetCameraOverride(const Vector3 &eye, const Vector3 &targ
 
 void GameOverBackdrop::Begin() {
   auto *renderer = Renderer::GetInstance();
-  renderer->SetCamera(*camera_);
+  renderer->SetCamera(camera_);
   renderer->BeginRenderScene();
   renderer->DrawSeaSky(seaSky_);
   // 雲の層は、物体を描き終えたあと(EndRenderScene)に描かれる。毎フレーム依頼する。光の向きは空と同じにする
@@ -188,7 +187,7 @@ void GameOverBackdrop::ResolveClouds() {
 }
 
 void GameOverBackdrop::End() {
-  Renderer::GetInstance()->EndRenderScene(Inverse(camera_->GetProjectionMatrix()));
+  Renderer::GetInstance()->EndRenderScene(Inverse(camera_.GetProjectionMatrix()));
 }
 
 #ifdef USE_IMGUI

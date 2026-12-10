@@ -14,6 +14,7 @@
 #include "Logger.h"
 #include "DirectXCommon.h"
 #include "../camera/ITimelineCamera.h"
+#include "../camera/GameCamera.h" // mainCamera_(unique_ptr<GameCamera>)の解放に、中身が要る
 #include "timeline/PrefabRegistry.h"
 #include <algorithm>
 #include <filesystem>
@@ -33,6 +34,10 @@ BaseScene::BaseScene() {
 }
 
 BaseScene::~BaseScene() = default;
+
+void BaseScene::SetMainCamera(std::unique_ptr<GameCamera> camera) {
+  mainCamera_ = std::move(camera); // 持ち主を、このシーンへ移す(前のカメラは、ここで解放される)
+}
 
 void BaseScene::Initialize(const SceneServices &services) {
     services_ = services;

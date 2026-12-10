@@ -4,7 +4,8 @@
 #include "graphics/VolumeCloudSettings.h"
 #include <memory>
 
-class GameCamera;
+#include "GameCamera.h"
+
 class Sprite;
 
 // ゲームオーバー画面の見た目の既定値。蝶は雲の「中」へ落ちて沈んだので、この画面は雲の層の中から見た景色にする。
@@ -107,7 +108,8 @@ private:
   // カメラの目の位置と向きを決める。ease: 遷移が晴れる進み(なめらか)。descent: 降下の進み(0〜1、なめらか)
   void ApplyCamera_(float ease, float descent);
 
-  std::shared_ptr<GameCamera> camera_;
+  // 雲海を写すカメラ。この背景の間ずっと 1 つあればよく、ほかの誰とも共有しないので、ポインタではなく直接持つ
+  GameCamera camera_;
   std::unique_ptr<Sprite> skyVeil_; // 空を塗りつぶす膜(画面全体の半透明)
   std::unique_ptr<Sprite> tint_;    // 雲を描いたあとに重ねる色かぶり(画面全体の半透明)
   SeaSkySettings seaSky_;

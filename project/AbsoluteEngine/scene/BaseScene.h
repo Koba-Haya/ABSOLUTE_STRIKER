@@ -84,7 +84,9 @@ public:
 
   // エンジンインフラ機能のグローバルアクセス
   GameCamera* GetMainCamera() const { return mainCamera_.get(); }
-  void SetMainCamera(const std::shared_ptr<GameCamera>& camera) { mainCamera_ = camera; }
+  // メインカメラを設定する。camera の持ち主は、このシーンへ移る(呼び出し側は std::move で渡す)。
+  // 前のカメラがあれば、ここで解放される。定義は BaseScene.cpp(解放に GameCamera の中身が要るため)
+  void SetMainCamera(std::unique_ptr<GameCamera> camera);
   class Input* GetInput() const { return services_.input; }
 
 protected:
@@ -236,7 +238,9 @@ private:
   AbsoluteEngine::SceneWorld world_;
   // エディタ用カメラ（常に EditorCamera として生成する）。派生クラスからは GetEditorCamera() などの専用メソッド経由で扱う
   std::unique_ptr<AbsoluteEngine::EditorCamera> editorCamera_;
-  std::shared_ptr<GameCamera> mainCamera_; // ゲーム全体で共有するメインカメラ
+  // メインカメラ。持ち主はこのシーンだけ(ほかは GetMainCamera の生のポインタや cameraView_ で借りる)なので unique_ptr。
+  // SetMainCamera までは空(cameraView_ は、空のときは安全な値を返す)
+  std::unique_ptr<GameCamera> mainCamera_;
   // メインカメラを、IScreenView / ICameraRig の窓口として見せる。mainCamera_ への参照を持つため、mainCamera_ より後に宣言する
   AbsoluteEngine::MainCameraView cameraView_{mainCamera_};
 

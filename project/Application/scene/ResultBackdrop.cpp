@@ -21,25 +21,24 @@ const Vector3 kSunDirection{0.30f, 0.22f, 1.0f};
 void ResultBackdrop::Initialize(float targetHeight) {
   Renderer::GetInstance()->InitializePostProcess(kSceneWidth, kSceneHeight);
 
-  camera_ = std::make_shared<GameCamera>();
-  camera_->Initialize();
-  camera_->SetPerspective(kCameraFovY, Renderer::GetInstance()->GetAspectRatio(), kCameraNear, kCameraFar);
-  camera_->SetEye({0.0f, 0.0f, 0.0f});
-  camera_->SetTarget({0.0f, targetHeight, 1.0f});
+  camera_.Initialize();
+  camera_.SetPerspective(kCameraFovY, Renderer::GetInstance()->GetAspectRatio(), kCameraNear, kCameraFar);
+  camera_.SetEye({0.0f, 0.0f, 0.0f});
+  camera_.SetTarget({0.0f, targetHeight, 1.0f});
   time_ = 0.0f;
 }
 
 void ResultBackdrop::SetTargetHeight(float targetHeight) {
-  if (camera_) camera_->SetTarget({0.0f, targetHeight, 1.0f});
+  camera_.SetTarget({0.0f, targetHeight, 1.0f});
 }
 
 void ResultBackdrop::Begin() {
   auto *renderer = Renderer::GetInstance();
-  renderer->SetCamera(*camera_);
+  renderer->SetCamera(camera_);
   renderer->BeginRenderScene();
   renderer->DrawSky(Normalize(kSunDirection), time_);
 }
 
 void ResultBackdrop::End() {
-  Renderer::GetInstance()->EndRenderScene(Inverse(camera_->GetProjectionMatrix()));
+  Renderer::GetInstance()->EndRenderScene(Inverse(camera_.GetProjectionMatrix()));
 }

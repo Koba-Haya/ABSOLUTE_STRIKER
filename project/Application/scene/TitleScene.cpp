@@ -217,13 +217,13 @@ void TitleScene::Initialize(const SceneServices &services) {
   Renderer::GetInstance()->InitializePostProcess(kSceneWidth, kSceneHeight);
   Renderer::GetInstance()->InitializePlanarReflection(kSceneWidth, kSceneHeight);
 
-  auto camera = std::make_shared<GameCamera>();
+  auto camera = std::make_unique<GameCamera>();
   camera->Initialize();
   const TitleState initial = director_.Evaluate(0.0f);
   camera->SetPerspective(initial.fovY, Renderer::GetInstance()->GetAspectRatio(), kCameraNear, kCameraFar);
   camera->SetEye(initial.cameraEye);
   camera->SetTarget(initial.cameraTarget);
-  SetMainCamera(camera);
+  SetMainCamera(std::move(camera)); // 持ち主をシーンへ移す(以降、camera は空なので使わない)
 
   InitModel(playerModel_, kPlayerPath, kUnlitMode);
   StartFlapAnimation(playerModel_, kPlayerPath);

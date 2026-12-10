@@ -1,7 +1,5 @@
 #pragma once
-#include <memory>
-
-class GameCamera;
+#include "GameCamera.h"
 
 // クリア / ゲームオーバー画面の背景(空)。
 // これらの画面の文字は ImGui だけで、3D の描画が何もなかった。画面遷移の覆い(最終パス)は、シーンの描画の
@@ -21,6 +19,7 @@ public:
   void End();
 
 private:
-  std::shared_ptr<GameCamera> camera_;
+  // 背景を写すカメラ。この背景の間ずっと 1 つあればよく、ほかの誰とも共有しないので、ポインタではなく直接持つ
+  GameCamera camera_;
   float time_ = 0.0f;
 };
