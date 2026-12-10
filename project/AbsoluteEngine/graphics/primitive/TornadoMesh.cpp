@@ -8,7 +8,6 @@
 #include <vector>
 
 namespace {
-// 定数バッファは 256 バイト単位で確保する(D3D12 の決まり)
 // 格子の分割数(回る向き、高さや幅の向き)
 constexpr uint32_t kAroundSegments = 48;
 constexpr uint32_t kAlongSegments = 20;
@@ -36,32 +35,13 @@ bool TornadoMesh::Initialize(ID3D12Device* device) {
             indices.insert(indices.end(), { a, c, b, b, c, d });
         }
     }
-    indexCount_ = static_cast<UINT>(indices.size());
-
-    const UINT64 vertexBytes = sizeof(Vector2) * vertices.size();
-    const UINT64 indexBytes = sizeof(uint16_t) * indices.size();
-    vertexBuffer_ = TryCreateUploadBuffer(device, vertexBytes);
-    indexBuffer_ = TryCreateUploadBuffer(device, indexBytes);
-    transformCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-    paramsCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
-    if (!IsReady()) return false;
-
-    FillUploadBuffer(vertexBuffer_.Get(), vertices.data(), vertexBytes);
-    FillUploadBuffer(indexBuffer_.Get(), indices.data(), indexBytes);
-    transformCB_->Map(0, nullptr, reinterpret_cast<void**>(&transformMapped_));
-    paramsCB_->Map(0, nullptr, reinterpret_cast<void**>(&paramsMapped_));
-
-    vbView_.BufferLocation = vertexBuffer_->GetGPUVirtualAddress();
-    vbView_.SizeInBytes = static_cast<UINT>(vertexBytes);
-    vbView_.StrideInBytes = sizeof(Vector2);
-    ibView_.BufferLocation = indexBuffer_->GetGPUVirtualAddress();
-    ibView_.SizeInBytes = static_cast<UINT>(indexBytes);
-    ibView_.Format = DXGI_FORMAT_R16_UINT;
-    return true;
+    if (!transform_.Initialize(device) || !params_.Initialize(device)) return false;
+    return mesh_.Upload(device, vertices, indices);
 }
 
 void TornadoMesh::SetParams(const Params& params) {
-    if (!paramsMapped_) return;
+    ParamsCB* dst = params_.Get();
+    if (!dst) return;
     layerCount_ = (std::min)(params.layerCount, kMaxLayers);
     time_ = params.time;
     dissolve_ = std::clamp(params.dissolve, 0.0f, 1.0f);
@@ -80,25 +60,18 @@ void TornadoMesh::SetParams(const Params& params) {
         shapes_[i].radius = { shape, layer.bottomRadius, layer.topRadius, layer.wobble };
         shapes_[i].height = { layer.bottom, layer.top, layer.tilt, 0.0f };
     }
-    *paramsMapped_ = cb;
+    *dst = cb;
 }
 
 void TornadoMesh::SetTransform(const Vector3& center, float radius, const Matrix4x4& view, const Matrix4x4& proj) {
-    if (!transformMapped_) return;
+    TransformCB* dst = transform_.Get();
+    if (!dst) return;
     const Matrix4x4 world = Multiply(MakeScaleMatrix(Vector3{ radius, radius, radius }), MakeTranslateMatrix(center));
     TransformCB cb{};
     cb.World = world;
     cb.WVP = Multiply(Multiply(world, view), proj);
     cb.timeDissolve = { time_, dissolve_, 0.0f, 0.0f };
     std::copy(shapes_.begin(), shapes_.end(), cb.layers);
-    *transformMapped_ = cb;
+    *dst = cb;
 }
 
-void TornadoMesh::Draw(ID3D12GraphicsCommandList* cmdList) {
-    if (!IsReady() || !cmdList || layerCount_ == 0) return;
-    cmdList->IASetVertexBuffers(0, 1, &vbView_);
-    cmdList->IASetIndexBuffer(&ibView_);
-    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    // 層を、インスタンスとして重ねて描く(先の層ほど下になる)
-    cmdList->DrawIndexedInstanced(indexCount_, layerCount_, 0, 0, 0);
-}

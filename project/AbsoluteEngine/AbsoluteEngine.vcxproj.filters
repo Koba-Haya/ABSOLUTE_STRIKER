@@ -222,7 +222,7 @@
     <ClCompile Include="graphics\primitive\EnergyRibbon.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
-    <ClCompile Include="graphics\primitive\ShaderQuad.cpp">
+    <ClCompile Include="graphics\primitive\StandardMeshes.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
     <ClCompile Include="graphics\primitive\ShieldDome.cpp">
@@ -445,6 +445,9 @@
     <ClInclude Include="graphics\2d\SpriteResource.h">
       <Filter>engine\graphics\2d</Filter>
     </ClInclude>
+    <ClInclude Include="graphics\2d\SpriteVertex.h">
+      <Filter>engine\graphics\2d</Filter>
+    </ClInclude>
     <ClInclude Include="graphics\3d\AssetLoader.h">
       <Filter>engine\graphics\3d</Filter>
     </ClInclude>
@@ -533,6 +536,12 @@
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\ShaderQuad.h">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\primitive\StandardMeshes.h">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\primitive\QuadMeshes.h">
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\ShieldDome.h">

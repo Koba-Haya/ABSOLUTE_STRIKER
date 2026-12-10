@@ -2,7 +2,7 @@
 #include <algorithm>
 
 bool EnergyOrb::Initialize(ID3D12Device* device) {
-    return quad_.Initialize(device, sizeof(ParamsCB));
+    return quad_.Initialize(device);
 }
 
 void EnergyOrb::SetParams(const Params& params) {
@@ -23,5 +23,5 @@ void EnergyOrb::SetParams(const Params& params) {
     cb.flowX = params.flow.x;
     cb.flowY = params.flow.y;
     cb.stretch = (std::max)(params.stretch, 0.0f);
-    quad_.SetParamsData(&cb, sizeof(cb));
+    quad_.SetParams(cb);
 }

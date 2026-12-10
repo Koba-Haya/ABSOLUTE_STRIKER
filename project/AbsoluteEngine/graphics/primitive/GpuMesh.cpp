@@ -10,7 +10,7 @@ bool GpuMesh::EnsureCapacity_(ID3D12Device *device, Microsoft::WRL::ComPtr<ID3D1
 }
 
 bool GpuMesh::Upload(ID3D12Device *device, const void *vertices, uint32_t vertexCount, uint32_t vertexStride,
-                     const uint32_t *indices, uint32_t indexCount) {
+                     const void *indices, uint32_t indexCount, DXGI_FORMAT indexFormat) {
   // 書けなかったときに、前の中身で描いてしまわないよう、数を先に 0 にしておく
   vertexCount_ = 0;
   indexCount_ = 0;
@@ -29,13 +29,13 @@ bool GpuMesh::Upload(ID3D12Device *device, const void *vertices, uint32_t vertex
 
   // インデックスバッファ(使わないときは作らない)
   if (indices && indexCount > 0) {
-    const UINT64 indexBytes = static_cast<UINT64>(indexCount) * sizeof(uint32_t);
+    const UINT64 indexBytes = static_cast<UINT64>(indexCount) * IndexStrideOf_(indexFormat);
     if (!EnsureCapacity_(device, indexBuffer_, indexBytes) || !FillUploadBuffer(indexBuffer_.Get(), indices, indexBytes)) {
       return false;
     }
     ibView_.BufferLocation = indexBuffer_->GetGPUVirtualAddress();
     ibView_.SizeInBytes = static_cast<UINT>(indexBytes);
-    ibView_.Format = DXGI_FORMAT_R32_UINT;
+    ibView_.Format = indexFormat;
   }
 
   vertexCount_ = vertexCount;

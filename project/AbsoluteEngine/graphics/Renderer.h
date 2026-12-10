@@ -42,6 +42,7 @@ struct EnergyRibbonStyle;
 class EnergyRibbonParamsRing;
 class ShieldDome;
 class TornadoMesh;
+class StandardMeshes;
 class CloudNoiseTextures;
 class CloudObjectGpuData;
 struct ID3D12Resource;
@@ -420,6 +421,8 @@ private:
   std::unique_ptr<UnifiedPipeline> effectDepthPipeline_; // エフェクト用(深度を書き込む版。DrawEffectModel の writeDepth)
   // 演出用の形のメッシュ(DrawShapeMesh)。添え字は ShapeCull(面の描き方)の値
   std::unique_ptr<UnifiedPipeline> shapeMeshPipelines_[kShapeCullCount];
+  // 多くの描画物が共有する、決まった形のメッシュ(ビルボードの板、スプライトの板)
+  std::unique_ptr<StandardMeshes> standardMeshes_;
   std::unique_ptr<UnifiedPipeline> arcRingPipeline_; // 切れ目のある輪(DrawArcRing)
   std::unique_ptr<UnifiedPipeline> arcRingColorOnlyPipeline_; // 同、雲の合成のあと(描画先が色だけ)の版
   std::unique_ptr<UnifiedPipeline> energyOrbColorOnlyPipeline_; // 渦巻く光の玉(DrawEnergyOrb)。雲の合成のあと(描画先が色だけ)の版だけ

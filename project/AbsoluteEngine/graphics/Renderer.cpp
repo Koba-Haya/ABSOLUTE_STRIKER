@@ -13,6 +13,7 @@
 #include "ParticleManager.h"
 #include "particle/GPUParticleManager.h"
 #include "ShapeMesh.h"
+#include "StandardMeshes.h"
 #include "ArcRing.h"
 #include "EnergyOrb.h"
 #include "EnergyRibbon.h"
@@ -126,6 +127,10 @@ void Renderer::Initialize(DirectXCommon *dx) {
   auto *utils = dx_->GetDXCUtils();
   auto *compiler = dx_->GetDXCCompiler();
   auto *includeHandler = dx_->GetDXCIncludeHandler();
+
+  // 共有のメッシュ(ビルボードの板、スプライトの板)。描画関数が使うので、パイプラインより先に作る
+  standardMeshes_ = std::make_unique<StandardMeshes>();
+  CHECK_INIT(standardMeshes_->Initialize(device));
 
   // 3D Pipelines
   {
@@ -902,7 +907,6 @@ void Renderer::DrawSprite(Sprite *sprite) {
   if (!sprite || !sprite->GetResource())
     return;
   auto *cmdList = dx_->GetCommandList();
-  auto *res = sprite->GetResource();
 
   // WVP行列の合成 (Spriteは通常、カメラのViewを無視してProjectionのみ掛ける)
   auto *cbTrans = sprite->GetTransformMapped();
@@ -916,19 +920,6 @@ void Renderer::DrawSprite(Sprite *sprite) {
   UnifiedPipeline *pipeline = GetSpritePipeline_(sprite->GetBlendMode());
   pipeline->SetPipelineState(cmdList);
 
-  // 頂点・インデックスバッファ
-  D3D12_VERTEX_BUFFER_VIEW vbv{};
-  vbv.BufferLocation = res->GetVBAddress();
-  vbv.SizeInBytes = res->GetVBSize();
-  vbv.StrideInBytes = res->GetVBStride();
-  cmdList->IASetVertexBuffers(0, 1, &vbv);
-
-  D3D12_INDEX_BUFFER_VIEW ibv{};
-  ibv.BufferLocation = res->GetIBAddress();
-  ibv.SizeInBytes = res->GetIBSize();
-  ibv.Format = DXGI_FORMAT_R16_UINT;
-  cmdList->IASetIndexBuffer(&ibv);
-
   // 定数バッファ
   cmdList->SetGraphicsRootConstantBufferView(0, sprite->GetMaterialCBAddress());
   cmdList->SetGraphicsRootConstantBufferView(1,
@@ -939,8 +930,8 @@ void Renderer::DrawSprite(Sprite *sprite) {
   cmdList->SetDescriptorHeaps(1, heaps);
   cmdList->SetGraphicsRootDescriptorTable(2, sprite->GetTextureHandle());
 
-  cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-  cmdList->DrawIndexedInstanced(res->GetIndexCount(), 1, 0, 0, 0);
+  // 板は、全体で共有するスプライトの板(0 〜 1)。位置と大きさは、スプライトのワールド行列で決める
+  standardMeshes_->GetSpriteQuad().Draw(cmdList);
 }
 
 void Renderer::DrawSpriteQuads(const SpriteVertex *vertices, uint32_t quadCount,
@@ -980,18 +971,6 @@ void Renderer::DrawSkybox(Skybox *skybox) {
   auto *cmdList = dx_->GetCommandList();
   skyboxPipeline_->SetPipelineState(cmdList);
 
-  D3D12_VERTEX_BUFFER_VIEW vbv{};
-  vbv.BufferLocation = skybox->GetVBAddress();
-  vbv.SizeInBytes = skybox->GetVBSize();
-  vbv.StrideInBytes = skybox->GetVBStride();
-  cmdList->IASetVertexBuffers(0, 1, &vbv);
-
-  D3D12_INDEX_BUFFER_VIEW ibv{};
-  ibv.BufferLocation = skybox->GetIBAddress();
-  ibv.SizeInBytes = skybox->GetIBSize();
-  ibv.Format = DXGI_FORMAT_R32_UINT;
-  cmdList->IASetIndexBuffer(&ibv);
-
   cmdList->SetGraphicsRootConstantBufferView(0, skybox->GetMaterialCBAddress());
   cmdList->SetGraphicsRootConstantBufferView(1,
                                              skybox->GetTransformCBAddress());
@@ -1000,8 +979,7 @@ void Renderer::DrawSkybox(Skybox *skybox) {
   cmdList->SetDescriptorHeaps(1, heaps);
   cmdList->SetGraphicsRootDescriptorTable(2, skybox->GetTexture()->GetSrvGpu());
 
-  cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-  cmdList->DrawIndexedInstanced(skybox->GetIndexCount(), 1, 0, 0, 0);
+  skybox->GetMesh().Draw(cmdList);
 }
 
 void Renderer::DrawSky(const Vector3 &sunDirection, float time, const Vector3 &worldOffset) {
@@ -1810,8 +1788,8 @@ void Renderer::DrawArcRing(ArcRing *ring) {
   cmdList->SetGraphicsRootConstantBufferView(0, ring->GetParamsCBAddress());
   cmdList->SetGraphicsRootConstantBufferView(1, ring->GetTransformCBAddress());
 
-  // 描画
-  ring->Draw(cmdList);
+  // 描画(板は、全体で共有するビルボードの板)
+  standardMeshes_->GetBillboardQuad().Draw(cmdList);
 }
 
 bool Renderer::InitializeEnergyOrb(EnergyOrb &orb) {
@@ -1830,8 +1808,8 @@ void Renderer::DrawEnergyOrb(EnergyOrb *orb) {
   cmdList->SetGraphicsRootConstantBufferView(0, orb->GetParamsCBAddress());
   cmdList->SetGraphicsRootConstantBufferView(1, orb->GetTransformCBAddress());
 
-  // 描画
-  orb->Draw(cmdList);
+  // 描画(板は、全体で共有するビルボードの板)
+  standardMeshes_->GetBillboardQuad().Draw(cmdList);
 }
 
 void Renderer::DrawEnergyRibbon(const RibbonTrail &trail, const EnergyRibbonStyle &style) {

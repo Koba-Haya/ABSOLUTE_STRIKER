@@ -7,6 +7,7 @@
 #include "Method.h" // MakeIdentity4x4
 #include "BlendMode.h" // ブレンドモード列挙体
 #include <vector>
+#include "GpuMesh.h"
 
 class DirectXCommon;
 class TextureResource;
@@ -231,8 +232,5 @@ private:
     std::unique_ptr<TextureResource> texture_;
 
     // Quad Mesh
-    ComPtr<ID3D12Resource> vb_;
-    ComPtr<ID3D12Resource> ib_;
-    D3D12_VERTEX_BUFFER_VIEW vbView_{};
-    D3D12_INDEX_BUFFER_VIEW ibView_{};
+    GpuMesh quadMesh_; // 粒の板(QuadMeshes のパーティクルの板。粒の数だけインスタンスで描く)
 };

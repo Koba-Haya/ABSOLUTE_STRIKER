@@ -47,7 +47,6 @@ public:
     }
 
     bool IsReady() const { return quad_.IsReady(); }
-    void Draw(ID3D12GraphicsCommandList* cmdList) { quad_.Draw(cmdList); }
     D3D12_GPU_VIRTUAL_ADDRESS GetParamsCBAddress() const { return quad_.GetParamsCBAddress(); }
     D3D12_GPU_VIRTUAL_ADDRESS GetTransformCBAddress() const { return quad_.GetTransformCBAddress(); }
 
@@ -72,5 +71,5 @@ private:
         float padding;
     };
 
-    ShaderQuad quad_;
+    ShaderQuad<ParamsCB> quad_; // 変換とパラメータの定数バッファ(板は持たない。StandardMeshes の共有の板を使う)
 };

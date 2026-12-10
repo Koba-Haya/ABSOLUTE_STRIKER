@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <d3d12.h>
+#include <type_traits>
 #include <vector>
 #include <wrl.h>
 
@@ -26,15 +27,28 @@ public:
   /// <param name="vertexStride">1 頂点のバイト数(頂点の構造体の sizeof)</param>
   /// <param name="indices">インデックスの並びの先頭。インデックスを使わない(頂点を順に描く)ときは nullptr</param>
   /// <param name="indexCount">インデックスの数(使わないときは 0)</param>
+  /// <param name="indexFormat">インデックスの形式(DXGI_FORMAT_R16_UINT か DXGI_FORMAT_R32_UINT)</param>
   /// <returns>書き込めたら true。バッファを作れなかったら false(前の中身は捨てる)</returns>
   bool Upload(ID3D12Device *device, const void *vertices, uint32_t vertexCount, uint32_t vertexStride,
-              const uint32_t *indices, uint32_t indexCount);
+              const void *indices, uint32_t indexCount, DXGI_FORMAT indexFormat);
 
-  /// 型つきの入口: 頂点の配列とインデックスの配列を、そのまま渡す(1 頂点のバイト数は、型から決まる)
+  /// 型つきの入口: 頂点とインデックスの並びを、先頭と数で渡す(1 頂点のバイト数と、インデックスの形式は、型から決まる)。
+  /// インデックスの型は uint16_t か uint32_t(それ以外はコンパイルで止める)
+  template <typename Vertex, typename Index>
+  bool Upload(ID3D12Device *device, const Vertex *vertices, uint32_t vertexCount, const Index *indices, uint32_t indexCount) {
+    return Upload(device, vertices, vertexCount, static_cast<uint32_t>(sizeof(Vertex)), indices, indexCount, IndexFormatOf<Index>());
+  }
+  /// 型つきの入口: 頂点の配列とインデックスの配列を、そのまま渡す
+  template <typename Vertex, typename Index>
+  bool Upload(ID3D12Device *device, const std::vector<Vertex> &vertices, const std::vector<Index> &indices) {
+    return Upload(device, vertices.data(), static_cast<uint32_t>(vertices.size()), indices.empty() ? nullptr : indices.data(),
+                  static_cast<uint32_t>(indices.size()));
+  }
+  /// 型つきの入口: インデックスを使わない(頂点を順に描く)メッシュ
   template <typename Vertex>
-  bool Upload(ID3D12Device *device, const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices) {
-    return Upload(device, vertices.data(), static_cast<uint32_t>(vertices.size()), static_cast<uint32_t>(sizeof(Vertex)),
-                  indices.empty() ? nullptr : indices.data(), static_cast<uint32_t>(indices.size()));
+  bool Upload(ID3D12Device *device, const std::vector<Vertex> &vertices) {
+    return Upload(device, vertices.data(), static_cast<uint32_t>(vertices.size()), static_cast<uint32_t>(sizeof(Vertex)), nullptr, 0,
+                  DXGI_FORMAT_UNKNOWN);
   }
 
   /// <summary>
@@ -50,6 +64,14 @@ public:
   uint32_t GetIndexCount() const { return indexCount_; }
 
 private:
+  /// インデックスの型から、インデックスバッファの形式を決める(uint16_t -> R16、uint32_t -> R32)
+  template <typename Index> static constexpr DXGI_FORMAT IndexFormatOf() {
+    static_assert(std::is_same_v<Index, uint16_t> || std::is_same_v<Index, uint32_t>, "index type must be uint16_t or uint32_t");
+    return std::is_same_v<Index, uint16_t> ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT;
+  }
+  /// インデックスの形式の、1 つ分のバイト数
+  static uint32_t IndexStrideOf_(DXGI_FORMAT format) { return format == DXGI_FORMAT_R16_UINT ? sizeof(uint16_t) : sizeof(uint32_t); }
+
   /// buffer が size バイト以上なら、そのまま使う。足りない、または無いなら、作り直す。作れなければ false
   static bool EnsureCapacity_(ID3D12Device *device, Microsoft::WRL::ComPtr<ID3D12Resource> &buffer, UINT64 size);
 

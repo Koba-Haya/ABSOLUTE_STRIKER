@@ -15,6 +15,7 @@
 #include <cassert>
 #include <cstring>
 #include <random>
+#include "QuadMeshes.h"
 
 namespace {
     std::mt19937& GetRNG() {
@@ -45,8 +46,7 @@ bool ParticleManager::Initialize(DirectXCommon* dx) {
 void ParticleManager::Finalize() {
     groups_.clear();
 
-    vb_.Reset();
-    ib_.Reset();
+    quadMesh_ = GpuMesh{};
     quadReady_ = false;
     device_.Reset();
     dx_ = nullptr;
@@ -237,14 +237,9 @@ void ParticleManager::DrawInternal(ID3D12GraphicsCommandList* cmdList, ParticleD
     assert(cmdList);
     EnsureQuadGeometry_();
 
-    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    cmdList->IASetVertexBuffers(0, 1, &vbView_);
-    cmdList->IASetIndexBuffer(&ibView_);
-
     ID3D12DescriptorHeap* heaps[] = { dx_->GetSRVHeap() };
     cmdList->SetDescriptorHeaps(1, heaps);
 
-    const UINT indexCount = 6;
     for (auto& kv : groups_) {
         ParticleGroup& g = kv.second;
         if (g.activeInstanceCount == 0) {
@@ -264,7 +259,7 @@ void ParticleManager::DrawInternal(ID3D12GraphicsCommandList* cmdList, ParticleD
         cmdList->SetGraphicsRootDescriptorTable(1, g.textureSrvGpu);
         cmdList->SetGraphicsRootDescriptorTable(2, g.instanceSrvGpu);
 
-        cmdList->DrawIndexedInstanced(indexCount, g.activeInstanceCount, 0, 0, 0);
+        quadMesh_.Draw(cmdList, g.activeInstanceCount); // 板を、粒の数だけインスタンスで描く
     }
 }
 
@@ -274,38 +269,11 @@ void ParticleManager::EnsureQuadGeometry_() {
     }
     assert(device_);
 
-    struct Vtx { float px, py, pz; float u, v; };
-    Vtx quad[4] = {
-        {-0.5f,  0.5f, 0.0f, 0.0f, 0.0f},
-        { 0.5f,  0.5f, 0.0f, 1.0f, 0.0f},
-        {-0.5f, -0.5f, 0.0f, 0.0f, 1.0f},
-        { 0.5f, -0.5f, 0.0f, 1.0f, 1.0f},
-    };
-    uint16_t idx[6] = { 0,1,2, 2,1,3 };
-
-    // VB
-    {
-        const UINT vbSize = static_cast<UINT>(sizeof(quad));
-        vb_ = CreateBufferResource(device_, vbSize);
-
-        FillUploadBuffer(vb_.Get(), quad, vbSize);
-
-        vbView_.BufferLocation = vb_->GetGPUVirtualAddress();
-        vbView_.StrideInBytes = sizeof(Vtx);
-        vbView_.SizeInBytes = vbSize;
-    }
-
-    // IB
-    {
-        const UINT ibSize = static_cast<UINT>(sizeof(idx));
-        ib_ = CreateBufferResource(device_, ibSize);
-
-        FillUploadBuffer(ib_.Get(), idx, ibSize);
-
-        ibView_.BufferLocation = ib_->GetGPUVirtualAddress();
-        ibView_.Format = DXGI_FORMAT_R16_UINT;
-        ibView_.SizeInBytes = ibSize;
-    }
+    // 粒の板の形は QuadMeshes(GPUParticleManager と同じ板)
+    const bool uploaded = quadMesh_.Upload(device_.Get(), QuadMeshes::kParticleVertices, QuadMeshes::kVertexCount,
+                                           QuadMeshes::kParticleIndices, QuadMeshes::kIndexCount);
+    assert(uploaded && "ParticleManager: 粒の板を作れない");
+    (void)uploaded;
 
     quadReady_ = true;
 }

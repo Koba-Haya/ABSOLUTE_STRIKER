@@ -18,6 +18,7 @@
 class DirectXCommon;
 class TextureResource;
 #include "UnifiedPipeline.h"
+#include "GpuMesh.h"
 
 // 加速度フィールド（範囲内の粒子に加速度を与える）
 struct AccelerationField {
@@ -201,10 +202,7 @@ private:
     std::unordered_map<std::string, ParticleGroup> groups_;
 
     // 共通の板ポリ
-    D3D12_VERTEX_BUFFER_VIEW vbView_{};
-    D3D12_INDEX_BUFFER_VIEW ibView_{};
-    ComPtr<ID3D12Resource> vb_;
-    ComPtr<ID3D12Resource> ib_;
+    GpuMesh quadMesh_; // 粒の板(QuadMeshes のパーティクルの板。全グループで共有し、粒の数だけインスタンスで描く)
     bool quadReady_ = false;
 
     AccelerationField accelerationField_{};

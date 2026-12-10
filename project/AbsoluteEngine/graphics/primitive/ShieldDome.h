@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <d3d12.h>
 #include <wrl.h>
+#include "GpuConstantBuffer.h"
+#include "GpuMesh.h"
 
 // 三角形の格子でできた、半透明のシールドのドーム(球)を描くための描画物。
 //
@@ -54,7 +56,7 @@ public:
 
     // 球のメッシュと定数バッファを作る。デバイスから 1 回だけ呼ぶ。失敗したら false
     bool Initialize(ID3D12Device* device);
-    bool IsReady() const { return vertexBuffer_ && transformCB_ && paramsCB_; }
+    bool IsReady() const { return mesh_.IsReady() && transform_.IsReady() && params_.IsReady(); }
 
     // 形と色と状態を決める(定数バッファへ書く)
     void SetParams(const Params& params);
@@ -62,10 +64,10 @@ public:
     // 砕ける値(breakProgress など)は、頂点シェーダーが使うので、変換の定数バッファへ書く。SetParams のあとに呼ぶこと
     void SetTransform(const Vector3& center, float radius, const Matrix4x4& view, const Matrix4x4& proj);
 
-    void Draw(ID3D12GraphicsCommandList* cmdList);
+    void Draw(ID3D12GraphicsCommandList* cmdList) const { mesh_.Draw(cmdList); }
 
-    D3D12_GPU_VIRTUAL_ADDRESS GetParamsCBAddress() const { return paramsCB_->GetGPUVirtualAddress(); }
-    D3D12_GPU_VIRTUAL_ADDRESS GetTransformCBAddress() const { return transformCB_->GetGPUVirtualAddress(); }
+    D3D12_GPU_VIRTUAL_ADDRESS GetParamsCBAddress() const { return params_.GetGpuAddress(); }
+    D3D12_GPU_VIRTUAL_ADDRESS GetTransformCBAddress() const { return transform_.GetGpuAddress(); }
 
 private:
     struct Vertex {
@@ -111,9 +113,7 @@ private:
     float shardDistance_ = 0.9f;
     float shardShrink_ = 0.7f;
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexBuffer_;
-    D3D12_VERTEX_BUFFER_VIEW vbView_{};
-    UINT vertexCount_ = 0;
-    Microsoft::WRL::ComPtr<ID3D12Resource> transformCB_;
-    Microsoft::WRL::ComPtr<ID3D12Resource> paramsCB_;
+    GpuMesh mesh_;                              // 球のメッシュ(インデックスなし。面ごとに頂点を分けて並べる)
+    GpuConstantBuffer<TransformCB> transform_;  // 変換と、砕ける値(頂点シェーダーが読む)
+    GpuConstantBuffer<ParamsCB> params_;        // 形と色と状態(ピクセルシェーダーが読む)
 };

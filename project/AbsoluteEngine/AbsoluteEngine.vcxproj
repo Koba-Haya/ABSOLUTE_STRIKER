@@ -172,7 +172,7 @@
     <ClCompile Include="graphics\primitive\ArcRing.cpp" />
     <ClCompile Include="graphics\primitive\EnergyOrb.cpp" />
     <ClCompile Include="graphics\primitive\EnergyRibbon.cpp" />
-    <ClCompile Include="graphics\primitive\ShaderQuad.cpp" />
+    <ClCompile Include="graphics\primitive\StandardMeshes.cpp" />
     <ClCompile Include="graphics\primitive\ShieldDome.cpp" />
     <ClCompile Include="graphics\primitive\TornadoMesh.cpp" />
     <ClCompile Include="graphics\primitive\ShapeMesh.cpp" />
@@ -262,6 +262,7 @@
     <ClInclude Include="graphics\2d\SpriteBatchDrawer.h" />
     <ClInclude Include="graphics\2d\SpriteManager.h" />
     <ClInclude Include="graphics\2d\SpriteResource.h" />
+    <ClInclude Include="graphics\2d\SpriteVertex.h" />
     <ClInclude Include="graphics\3d\AssetLoader.h" />
     <ClInclude Include="graphics\3d\model\Animation.h" />
     <ClInclude Include="graphics\3d\model\AnimationManager.h" />
@@ -292,6 +293,8 @@
     <ClInclude Include="graphics\primitive\EnergyOrb.h" />
     <ClInclude Include="graphics\primitive\EnergyRibbon.h" />
     <ClInclude Include="graphics\primitive\ShaderQuad.h" />
+    <ClInclude Include="graphics\primitive\StandardMeshes.h" />
+    <ClInclude Include="graphics\primitive\QuadMeshes.h" />
     <ClInclude Include="graphics\primitive\ShieldDome.h" />
     <ClInclude Include="graphics\primitive\TornadoMesh.h" />
     <ClInclude Include="graphics\primitive\ShapeMesh.h" />

@@ -1,6 +1,5 @@
 #include "Skybox.h"
-#include "DirectXResourceUtils.h"
-#include "GpuAlignment.h"
+#include "DirectXCommon.h"
 #include "Renderer.h"
 #include "../resources/AssetManager.h"
 #include "TextureResource.h"
@@ -8,33 +7,18 @@
 #include <cassert>
 
 bool Skybox::Initialize(const std::string &texturePath) {
-  auto *renderer = Renderer::GetInstance();
+  auto *device = Renderer::GetInstance()->GetDX()->GetDevice();
 
   std::vector<Vertex> vertices;
   std::vector<uint32_t> indices;
   CreateVertices_(vertices, indices);
-  indexCount_ = static_cast<UINT>(indices.size());
 
-  // 1. 頂点バッファ
-  const size_t vbSize = sizeof(Vertex) * vertices.size();
-  vb_ = renderer->CreateUploadBuffer(vbSize);
-  FillUploadBuffer(vb_.Get(), vertices.data(), vbSize);
+  // メッシュと定数バッファ(定数バッファの中身は、MaterialCB / TransformCB の既定の値で始まる)
+  if (!mesh_.Upload(device, vertices, indices) || !material_.Initialize(device) || !transform_.Initialize(device)) {
+    return false;
+  }
 
-  // 2. インデックスバッファ
-  const size_t ibSize = sizeof(uint32_t) * indices.size();
-  ib_ = renderer->CreateUploadBuffer(ibSize);
-  FillUploadBuffer(ib_.Get(), indices.data(), ibSize);
-
-  // 3. 定数バッファ
-  materialCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(MaterialCB)));
-  materialCB_->Map(0, nullptr, reinterpret_cast<void **>(&materialMapped_));
-  *materialMapped_ = MaterialCB{};
-
-  transformCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-  transformCB_->Map(0, nullptr, reinterpret_cast<void **>(&transformMapped_));
-  *transformMapped_ = TransformCB{};
-
-  // 4. テクスチャ
+  // テクスチャ
   texture_ = AbsoluteEngine::AssetManager::GetInstance()->Load<TextureResource>(texturePath);
 
   return true;
@@ -42,41 +26,20 @@ bool Skybox::Initialize(const std::string &texturePath) {
 
 void Skybox::Update(const Matrix4x4 &view, const Matrix4x4 &proj,
                     const Vector3 &camPos, const Vector3 &scale) {
-  if (!transformMapped_)
+  TransformCB *cb = transform_.Get();
+  if (!cb)
     return;
   Matrix4x4 world = MakeAffineMatrix(scale, Vector3{0, 0, 0}, camPos);
-  transformMapped_->World = world;
-  transformMapped_->WVP = Multiply(world, Multiply(view, proj));
-  transformMapped_->WorldInverseTranspose = Transpose(Inverse(world));
+  cb->World = world;
+  cb->WVP = Multiply(world, Multiply(view, proj));
+  cb->WorldInverseTranspose = Transpose(Inverse(world));
 }
 
 void Skybox::Draw() { Renderer::GetInstance()->DrawSkybox(this); }
 
-// アクセサ群
-unsigned long long Skybox::GetVBAddress() const {
-  return vb_->GetGPUVirtualAddress();
-}
-unsigned int Skybox::GetVBSize() const {
-  return (unsigned int)vb_->GetDesc().Width;
-}
-unsigned int Skybox::GetVBStride() const { return sizeof(Vertex); }
-unsigned long long Skybox::GetIBAddress() const {
-  return ib_->GetGPUVirtualAddress();
-}
-unsigned int Skybox::GetIBSize() const {
-  return (unsigned int)ib_->GetDesc().Width;
-}
-unsigned int Skybox::GetIndexCount() const { return indexCount_; }
-unsigned long long Skybox::GetMaterialCBAddress() const {
-  return materialCB_->GetGPUVirtualAddress();
-}
-unsigned long long Skybox::GetTransformCBAddress() const {
-  return transformCB_->GetGPUVirtualAddress();
-}
-
 void Skybox::SetColor(const Vector4 &color) {
-  if (materialMapped_)
-    materialMapped_->color = color;
+  if (MaterialCB *cb = material_.Get())
+    cb->color = color;
 }
 
 void Skybox::CreateVertices_(std::vector<Vertex> &vertices,

@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <d3d12.h>
 #include <wrl.h>
+#include "GpuConstantBuffer.h"
+#include "GpuMesh.h"
 
 // 竜巻を描くための描画物。
 //
@@ -55,17 +57,18 @@ public:
 
     // 格子のメッシュと定数バッファを作る。デバイスから 1 回だけ呼ぶ。失敗したら false
     bool Initialize(ID3D12Device* device);
-    bool IsReady() const { return vertexBuffer_ && indexBuffer_ && transformCB_ && paramsCB_; }
+    bool IsReady() const { return mesh_.IsReady() && transform_.IsReady() && params_.IsReady(); }
 
     // 色と層を決める(SetTransform より前に呼ぶ)
     void SetParams(const Params& params);
     // 置く場所と大きさを決める。center: 竜巻の中心(ワールド)。radius: 半径(高さは半径の 2 倍)
     void SetTransform(const Vector3& center, float radius, const Matrix4x4& view, const Matrix4x4& proj);
 
-    void Draw(ID3D12GraphicsCommandList* cmdList);
+    // 層の数だけ、同じ格子をインスタンスとして重ねて描く(先の層ほど下になる)。層が無ければ描かない
+    void Draw(ID3D12GraphicsCommandList* cmdList) const { mesh_.Draw(cmdList, layerCount_); }
 
-    D3D12_GPU_VIRTUAL_ADDRESS GetParamsCBAddress() const { return paramsCB_->GetGPUVirtualAddress(); }
-    D3D12_GPU_VIRTUAL_ADDRESS GetTransformCBAddress() const { return transformCB_->GetGPUVirtualAddress(); }
+    D3D12_GPU_VIRTUAL_ADDRESS GetParamsCBAddress() const { return params_.GetGpuAddress(); }
+    D3D12_GPU_VIRTUAL_ADDRESS GetTransformCBAddress() const { return transform_.GetGpuAddress(); }
 
 private:
     struct LayerShapeCB {
@@ -94,15 +97,9 @@ private:
     };
 
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexBuffer_;
-    Microsoft::WRL::ComPtr<ID3D12Resource> indexBuffer_;
-    D3D12_VERTEX_BUFFER_VIEW vbView_{};
-    D3D12_INDEX_BUFFER_VIEW ibView_{};
-    UINT indexCount_ = 0;
-    Microsoft::WRL::ComPtr<ID3D12Resource> transformCB_;
-    Microsoft::WRL::ComPtr<ID3D12Resource> paramsCB_;
-    TransformCB* transformMapped_ = nullptr;
-    ParamsCB* paramsMapped_ = nullptr;
+    GpuMesh mesh_;                             // 格子のメッシュ(頂点は格子の上の位置 0〜1、インデックスは 16 ビット)
+    GpuConstantBuffer<TransformCB> transform_; // 変換と、層の形(頂点シェーダーが読む)
+    GpuConstantBuffer<ParamsCB> params_;       // 色と、層の見た目(ピクセルシェーダーが読む)
     uint32_t layerCount_ = 0;
     float time_ = 0.0f;
     float dissolve_ = 0.0f;

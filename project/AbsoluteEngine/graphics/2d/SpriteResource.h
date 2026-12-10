@@ -1,30 +1,20 @@
 #pragma once
+#include "SpriteVertex.h"
 #include "Vector.h"
 #include <memory>
 #include <string>
 
-struct ID3D12Resource;
 class TextureResource;
 
-struct SpriteVertex {
-  Vector3 pos;
-  Vector2 uv;
-};
-
+// スプライトの絵(テクスチャ)の入れ物。SpriteManager が、同じ画像を 1 つだけ読むために持つ。
+// 板(頂点とインデックス)は持たない。形がどのスプライトでも同じなので、Renderer の StandardMeshes のスプライトの板を共有する
+// (以前は、テクスチャごとに、同じ板のバッファを作っていた)
 class SpriteResource {
 public:
   SpriteResource();
   ~SpriteResource(); // 実装は .cpp へ
 
   bool Initialize(const std::string &texturePath);
-
-  unsigned long long GetVBAddress() const;
-  unsigned int GetVBSize() const;
-  unsigned int GetVBStride() const { return sizeof(SpriteVertex); }
-
-  unsigned long long GetIBAddress() const;
-  unsigned int GetIBSize() const;
-  unsigned int GetIndexCount() const { return 6; }
 
   std::shared_ptr<TextureResource> GetTexture() const;
 

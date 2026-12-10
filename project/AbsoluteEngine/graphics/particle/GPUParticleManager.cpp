@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstring>
 #include <dxcapi.h>
+#include "QuadMeshes.h"
 
 namespace {
 
@@ -305,8 +306,6 @@ void GPUParticleManager::Draw(BlendMode blendMode, GPUParticleDepth depth) {
     cmdList->SetPipelineState(pso);
 
     cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    cmdList->IASetVertexBuffers(0, 1, &vbView_);
-    cmdList->IASetIndexBuffer(&ibView_);
 
     ID3D12DescriptorHeap* heaps[] = { dx_->GetSRVHeap() };
     cmdList->SetDescriptorHeaps(1, heaps);
@@ -318,7 +317,7 @@ void GPUParticleManager::Draw(BlendMode blendMode, GPUParticleDepth depth) {
     // 2: Texture(t1)
     cmdList->SetGraphicsRootDescriptorTable(2, texture_->GetSrvGpu());
 
-    cmdList->DrawIndexedInstanced(6, kMaxGPUParticles, 0, 0, 0);
+    quadMesh_.Draw(cmdList, kMaxGPUParticles); // 板を、粒の最大数だけインスタンスで描く(以前と同じ数)
 }
 
 void GPUParticleManager::WriteEmitterDesc_(GPUEmitter& em, const EmitterDesc& desc) {
@@ -355,8 +354,6 @@ void GPUParticleManager::DrawGlow(const GlowParams& params, D3D12_GPU_DESCRIPTOR
     cmdList->SetGraphicsRootSignature(glowRootSignature_.Get());
     cmdList->SetPipelineState(glowPipelineState_.Get());
     cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    cmdList->IASetVertexBuffers(0, 1, &vbView_);
-    cmdList->IASetIndexBuffer(&ibView_);
 
     ID3D12DescriptorHeap* heaps[] = { dx_->GetSRVHeap() };
     cmdList->SetDescriptorHeaps(1, heaps);
@@ -367,7 +364,7 @@ void GPUParticleManager::DrawGlow(const GlowParams& params, D3D12_GPU_DESCRIPTOR
     cmdList->SetGraphicsRootDescriptorTable(2, depthSrv);
     cmdList->SetGraphicsRootConstantBufferView(3, glowParamCB_->GetGPUVirtualAddress());
 
-    cmdList->DrawIndexedInstanced(6, kMaxGPUParticles, 0, 0, 0);
+    quadMesh_.Draw(cmdList, kMaxGPUParticles); // 板を、粒の最大数だけインスタンスで描く(以前と同じ数)
 }
 
 void GPUParticleManager::CreateGlowPipeline() {
@@ -914,28 +911,7 @@ void GPUParticleManager::CreateGraphicsPipeline() {
 }
 
 void GPUParticleManager::CreateQuad() {
-    auto* renderer = Renderer::GetInstance();
-    
-    struct Vtx { float px, py, pz; float u, v; };
-    Vtx quad[4] = {
-        {-0.5f,  0.5f, 0.0f, 0.0f, 0.0f},
-        { 0.5f,  0.5f, 0.0f, 1.0f, 0.0f},
-        {-0.5f, -0.5f, 0.0f, 0.0f, 1.0f},
-        { 0.5f, -0.5f, 0.0f, 1.0f, 1.0f},
-    };
-    uint16_t idx[6] = { 0,1,2, 2,1,3 };
-
-    vb_ = renderer->CreateUploadBuffer(sizeof(quad));
-    FillUploadBuffer(vb_.Get(), quad, sizeof(quad));
-
-    vbView_.BufferLocation = vb_->GetGPUVirtualAddress();
-    vbView_.StrideInBytes = sizeof(Vtx);
-    vbView_.SizeInBytes = sizeof(quad);
-
-    ib_ = renderer->CreateUploadBuffer(sizeof(idx));
-    FillUploadBuffer(ib_.Get(), idx, sizeof(idx));
-
-    ibView_.BufferLocation = ib_->GetGPUVirtualAddress();
-    ibView_.Format = DXGI_FORMAT_R16_UINT;
-    ibView_.SizeInBytes = sizeof(idx);
+    // 粒の板の形は QuadMeshes(ParticleManager と同じ板)
+    auto* device = Renderer::GetInstance()->GetDX()->GetDevice();
+    quadMesh_.Upload(device, QuadMeshes::kParticleVertices, QuadMeshes::kVertexCount, QuadMeshes::kParticleIndices, QuadMeshes::kIndexCount);
 }

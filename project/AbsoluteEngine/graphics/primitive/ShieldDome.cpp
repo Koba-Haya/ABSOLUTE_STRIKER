@@ -79,23 +79,14 @@ bool ShieldDome::Initialize(ID3D12Device* device) {
     for (const auto& face : icoFaces) {
         subdivide(subdivide, NormalizeVec(icoVertices[face[0]]), NormalizeVec(icoVertices[face[1]]), NormalizeVec(icoVertices[face[2]]), kSubdivisionLevels);
     }
-    vertexCount_ = static_cast<UINT>(vertices.size());
 
-    const UINT64 vertexBytes = sizeof(Vertex) * vertices.size();
-    vertexBuffer_ = TryCreateUploadBuffer(device, vertexBytes);
-    transformCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-    paramsCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
-    if (!IsReady()) return false;
-
-    FillUploadBuffer(vertexBuffer_.Get(), vertices.data(), vertexBytes);
-    vbView_.BufferLocation = vertexBuffer_->GetGPUVirtualAddress();
-    vbView_.SizeInBytes = static_cast<UINT>(vertexBytes);
-    vbView_.StrideInBytes = sizeof(Vertex);
-    return true;
+    if (!transform_.Initialize(device) || !params_.Initialize(device)) return false;
+    return mesh_.Upload(device, vertices);
 }
 
 void ShieldDome::SetParams(const Params& params) {
-    if (!paramsCB_) return;
+    ParamsCB* dst = params_.Get();
+    if (!dst) return;
     ParamsCB cb{};
     cb.baseColor = params.baseColor;
     cb.lineColor = params.lineColor;
@@ -124,32 +115,17 @@ void ShieldDome::SetParams(const Params& params) {
         cb.hits[i] = { params.hits[i].direction.x, params.hits[i].direction.y, params.hits[i].direction.z, params.hits[i].age };
     }
 
-    void* mapped = nullptr;
-    paramsCB_->Map(0, nullptr, &mapped);
-    if (mapped) {
-        std::memcpy(mapped, &cb, sizeof(cb));
-        paramsCB_->Unmap(0, nullptr);
-    }
+    *dst = cb;
 }
 
 void ShieldDome::SetTransform(const Vector3& center, float radius, const Matrix4x4& view, const Matrix4x4& proj) {
-    if (!transformCB_) return;
+    TransformCB* cb = transform_.Get();
+    if (!cb) return;
     // 拡大してから、中心へ平行移動する(回転はしない)
     const Matrix4x4 world = Multiply(MakeScaleMatrix(Vector3{ radius, radius, radius }), MakeTranslateMatrix(center));
-    void* mapped = nullptr;
-    transformCB_->Map(0, nullptr, &mapped);
-    if (mapped) {
-        TransformCB* cb = static_cast<TransformCB*>(mapped);
-        cb->World = world;
-        cb->WVP = Multiply(Multiply(world, view), proj);
-        cb->shatter = { breakProgress_, shardSpan_, shardDistance_, shardShrink_ };
-        transformCB_->Unmap(0, nullptr);
-    }
+    cb->World = world;
+    cb->WVP = Multiply(Multiply(world, view), proj);
+    cb->shatter = { breakProgress_, shardSpan_, shardDistance_, shardShrink_ };
 }
 
-void ShieldDome::Draw(ID3D12GraphicsCommandList* cmdList) {
-    if (!IsReady() || !cmdList) return;
-    cmdList->IASetVertexBuffers(0, 1, &vbView_);
-    cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    cmdList->DrawInstanced(vertexCount_, 1, 0, 0);
-}
+

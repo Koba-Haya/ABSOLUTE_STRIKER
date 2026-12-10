@@ -3,10 +3,12 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <wrl/client.h> // ComPtrのために必要
+#include <d3d12.h>
+
+#include "GpuConstantBuffer.h"
+#include "GpuMesh.h"
 
 // 前方宣言
-struct ID3D12Resource;
 class TextureResource;
 
 class Skybox {
@@ -32,15 +34,10 @@ public:
               const Vector3 &camPos, const Vector3 &scale = {1, 1, 1});
   void Draw();
 
-  // Rendererが描画に使うアクセサ
-  unsigned long long GetVBAddress() const;
-  unsigned int GetVBSize() const;
-  unsigned int GetVBStride() const;
-  unsigned long long GetIBAddress() const;
-  unsigned int GetIBSize() const;
-  unsigned int GetIndexCount() const;
-  unsigned long long GetMaterialCBAddress() const;
-  unsigned long long GetTransformCBAddress() const;
+  // Rendererが描画に使うアクセサ(メッシュは、パイプラインと定数バッファを設定したあとに Draw で描く)
+  const GpuMesh &GetMesh() const { return mesh_; }
+  D3D12_GPU_VIRTUAL_ADDRESS GetMaterialCBAddress() const { return material_.GetGpuAddress(); }
+  D3D12_GPU_VIRTUAL_ADDRESS GetTransformCBAddress() const { return transform_.GetGpuAddress(); }
   std::shared_ptr<TextureResource> GetTexture() const { return texture_; }
 
   void SetColor(const Vector4 &color);
@@ -50,16 +47,8 @@ private:
                               std::vector<uint32_t> &indices);
 
 private:
-  // エイリアス
-  template <typename T> using ComPtr = Microsoft::WRL::ComPtr<T>;
-
-  ComPtr<ID3D12Resource> vb_;
-  ComPtr<ID3D12Resource> ib_;
-  ComPtr<ID3D12Resource> materialCB_;
-  ComPtr<ID3D12Resource> transformCB_;
+  GpuMesh mesh_;                             // 立方体のメッシュ(カメラを囲む箱)
+  GpuConstantBuffer<MaterialCB> material_;   // 色
+  GpuConstantBuffer<TransformCB> transform_; // 変換(カメラの位置へ置く)
   std::shared_ptr<TextureResource> texture_;
-
-  unsigned int indexCount_ = 0;
-  MaterialCB *materialMapped_ = nullptr;
-  TransformCB *transformMapped_ = nullptr;
 };
