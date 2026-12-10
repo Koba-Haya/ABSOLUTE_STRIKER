@@ -12,13 +12,12 @@
 #include "ModelUtils.h"
 #include "ParticleManager.h"
 #include "particle/GPUParticleManager.h"
-#include "Ring.h"
+#include "ShapeMesh.h"
 #include "ArcRing.h"
 #include "EnergyOrb.h"
 #include "EnergyRibbon.h"
 #include "ShieldDome.h"
 #include "TornadoMesh.h"
-#include "Cylinder.h"
 #include "ShaderCompilerUtils.h"
 #include "Skybox.h"
 #include "Sprite.h"
@@ -87,6 +86,13 @@ void BindIndexBuffer(ID3D12GraphicsCommandList *cmdList, const ModelResource *re
   ibv.SizeInBytes = resource->GetIBVSize();
   cmdList->IASetIndexBuffer(&ibv);
 }
+
+// 演出用の形のメッシュの、面の描き方(ShapeCull)ごとのカリング。添え字は ShapeCull の値(TwoSided, FrontOnly の順)
+constexpr D3D12_CULL_MODE kShapeCullModes[] = {
+    D3D12_CULL_MODE_NONE, // TwoSided: 表も裏も描く
+    D3D12_CULL_MODE_BACK, // FrontOnly: 表だけ描く
+};
+static_assert(sizeof(kShapeCullModes) / sizeof(kShapeCullModes[0]) == kShapeCullCount, "kShapeCullModes must have one row per ShapeCull");
 
 // 1 次元のバッファ(幅 size バイト)のリソースの記述を作る(アップロード用と UAV 用が共有する。flags だけが違う)
 D3D12_RESOURCE_DESC MakeBufferDesc(UINT64 size, D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAG_NONE) {
@@ -320,10 +326,12 @@ void Renderer::Initialize(DirectXCommon *dx) {
       CHECK_INIT(effectDepthPipeline_->Initialize(device, utils, compiler,
                                                   includeHandler, depthDesc));
     }
-    PipelineDesc ringDesc = UnifiedPipeline::MakeRingDesc();
-    ringPipeline_ = std::make_unique<UnifiedPipeline>();
-    CHECK_INIT(ringPipeline_->Initialize(device, utils, compiler,
-                                         includeHandler, ringDesc));
+    // 演出用の形のメッシュ: 面の描き方(ShapeCull)ごとに 1 つずつ。シェーダは共通で、カリングだけが違う
+    for (size_t i = 0; i < kShapeCullCount; ++i) {
+      shapeMeshPipelines_[i] = std::make_unique<UnifiedPipeline>();
+      CHECK_INIT(shapeMeshPipelines_[i]->Initialize(device, utils, compiler, includeHandler,
+                                                    UnifiedPipeline::MakeShapeMeshDesc(kShapeCullModes[i])));
+    }
     PipelineDesc arcRingDesc = UnifiedPipeline::MakeArcRingDesc();
     arcRingPipeline_ = std::make_unique<UnifiedPipeline>();
     CHECK_INIT(arcRingPipeline_->Initialize(device, utils, compiler,
@@ -366,10 +374,6 @@ void Renderer::Initialize(DirectXCommon *dx) {
     energyRibbonColorOnlyPipeline_ = std::make_unique<UnifiedPipeline>();
     CHECK_INIT(energyRibbonColorOnlyPipeline_->Initialize(device, utils, compiler, includeHandler,
                                                           UnifiedPipeline::MakeEnergyRibbonColorOnlyDesc()));
-    PipelineDesc cylinderDesc = UnifiedPipeline::MakeCylinderDesc();
-    cylinderPipeline_ = std::make_unique<UnifiedPipeline>();
-    CHECK_INIT(cylinderPipeline_->Initialize(device, utils, compiler,
-                                             includeHandler, cylinderDesc));
   }
 
   // CopyImage Pipeline
@@ -1723,17 +1727,18 @@ void Renderer::DrawEffectModel(ModelInstance *instance, bool writeDepth) {
   }
 }
 
-void Renderer::DrawRing(Ring *ring, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle) {
-  if (!ring || !textureHandle.ptr)
+void Renderer::DrawShapeMesh(const ShapeMesh *mesh, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle, ShapeCull cull) {
+  const size_t cullIndex = static_cast<size_t>(cull);
+  if (!mesh || !mesh->IsReady() || !textureHandle.ptr || cullIndex >= kShapeCullCount)
     return;
   auto *cmdList = dx_->GetCommandList();
 
-  // パイプライン設定
-  ringPipeline_->SetPipelineState(cmdList);
+  // パイプライン設定(面の描き方で選ぶ)
+  shapeMeshPipelines_[cullIndex]->SetPipelineState(cmdList);
 
   // 定数バッファ (0:マテリアル, 1:トランスフォーム)
-  cmdList->SetGraphicsRootConstantBufferView(0, ring->GetMaterialCBAddress());
-  cmdList->SetGraphicsRootConstantBufferView(1, ring->GetTransformCBAddress());
+  cmdList->SetGraphicsRootConstantBufferView(0, mesh->GetMaterialCBAddress());
+  cmdList->SetGraphicsRootConstantBufferView(1, mesh->GetTransformCBAddress());
 
   // テクスチャ
   ID3D12DescriptorHeap *heaps[] = {dx_->GetSRVHeap()};
@@ -1741,7 +1746,7 @@ void Renderer::DrawRing(Ring *ring, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle) {
   cmdList->SetGraphicsRootDescriptorTable(2, textureHandle);
 
   // 描画
-  ring->Draw(cmdList);
+  mesh->Draw(cmdList);
 }
 
 bool Renderer::InitializeTornado(TornadoMesh &tornado) {
@@ -1854,27 +1859,6 @@ void Renderer::DrawEnergyRibbon(const RibbonTrail &trail, const EnergyRibbonStyl
   cmdList->SetGraphicsRootConstantBufferView(1, ribbonTransformCB_->GetGPUVirtualAddress());
 
   ribbonDrawer_->Draw(cmdList, trail, cameraPosition);
-}
-
-void Renderer::DrawCylinder(Cylinder *cylinder, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle) {
-  if (!cylinder || !textureHandle.ptr)
-    return;
-  auto *cmdList = dx_->GetCommandList();
-
-  // パイプライン設定
-  cylinderPipeline_->SetPipelineState(cmdList);
-
-  // 定数バッファ (0:マテリアル, 1:トランスフォーム)
-  cmdList->SetGraphicsRootConstantBufferView(0, cylinder->GetMaterialCBAddress());
-  cmdList->SetGraphicsRootConstantBufferView(1, cylinder->GetTransformCBAddress());
-
-  // テクスチャ
-  ID3D12DescriptorHeap *heaps[] = {dx_->GetSRVHeap()};
-  cmdList->SetDescriptorHeaps(1, heaps);
-  cmdList->SetGraphicsRootDescriptorTable(2, textureHandle);
-
-  // 描画
-  cylinder->Draw(cmdList);
 }
 
 void Renderer::DrawRibbon(const RibbonTrail &trail, BlendMode blendMode) {

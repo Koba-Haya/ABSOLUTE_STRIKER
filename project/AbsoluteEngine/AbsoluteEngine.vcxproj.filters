@@ -204,7 +204,10 @@
     <ClCompile Include="graphics\pipeline\UnifiedPipeline.cpp">
       <Filter>engine\graphics\pipeline</Filter>
     </ClCompile>
-    <ClCompile Include="graphics\primitive\Cylinder.cpp">
+    <ClCompile Include="graphics\primitive\GpuMesh.cpp">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClCompile>
+    <ClCompile Include="graphics\primitive\MeshShapes.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
     <ClCompile Include="graphics\primitive\PrimitiveDrawer.cpp">
@@ -228,7 +231,7 @@
     <ClCompile Include="graphics\primitive\TornadoMesh.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
-    <ClCompile Include="graphics\primitive\Ring.cpp">
+    <ClCompile Include="graphics\primitive\ShapeMesh.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
     <ClCompile Include="graphics\primitive\RibbonDrawer.cpp">
@@ -403,6 +406,12 @@
     <ClInclude Include="graphics\Renderer.h">
       <Filter>engine\graphics</Filter>
     </ClInclude>
+    <ClInclude Include="graphics\GpuAlignment.h">
+      <Filter>engine\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\ResourceBarrier.h">
+      <Filter>engine\graphics</Filter>
+    </ClInclude>
     <ClInclude Include="graphics\cloud\CloudMaskAtlas.h">
       <Filter>engine\graphics</Filter>
     </ClInclude>
@@ -502,7 +511,13 @@
     <ClInclude Include="graphics\pipeline\UnifiedPipeline.h">
       <Filter>engine\graphics\pipeline</Filter>
     </ClInclude>
-    <ClInclude Include="graphics\primitive\Cylinder.h">
+    <ClInclude Include="graphics\primitive\GpuConstantBuffer.h">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\primitive\GpuMesh.h">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\primitive\MeshShapes.h">
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\PrimitiveDrawer.h">
@@ -526,7 +541,7 @@
     <ClInclude Include="graphics\primitive\TornadoMesh.h">
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
-    <ClInclude Include="graphics\primitive\Ring.h">
+    <ClInclude Include="graphics\primitive\ShapeMesh.h">
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\RibbonDrawer.h">
@@ -566,6 +581,15 @@
       <Filter>engine\graphics\texture</Filter>
     </ClInclude>
     <ClInclude Include="math\Method.h">
+      <Filter>engine\math</Filter>
+    </ClInclude>
+    <ClInclude Include="math\BillboardMath.h">
+      <Filter>engine\math</Filter>
+    </ClInclude>
+    <ClInclude Include="math\Easing.h">
+      <Filter>engine\math</Filter>
+    </ClInclude>
+    <ClInclude Include="math\MathUtil.h">
       <Filter>engine\math</Filter>
     </ClInclude>
     <ClInclude Include="math\Spline.h">

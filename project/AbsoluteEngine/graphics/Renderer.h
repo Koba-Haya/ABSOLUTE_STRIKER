@@ -22,6 +22,7 @@
 #include "Method.h"
 #include "BlendMode.h"
 #include "graphics/particle/GPUParticle.h"
+#include "primitive/ShapeMesh.h"
 
 class UnifiedPipeline;
 class DirectXCommon;
@@ -35,14 +36,12 @@ struct SpriteVertex;
 class RibbonTrail;
 class ParticleManager;
 class Camera;
-class Ring;
 class ArcRing;
 class EnergyOrb;
 struct EnergyRibbonStyle;
 class EnergyRibbonParamsRing;
 class ShieldDome;
 class TornadoMesh;
-class Cylinder;
 class CloudNoiseTextures;
 class CloudObjectGpuData;
 struct ID3D12Resource;
@@ -236,7 +235,9 @@ public:
   //             ボリューム雲のように、深度を見て後から描かれるものが、このモデルの手前だけに描かれるようになる。
   //             半透明のエフェクトの後ろを透けさせたいときは false のまま使う
   void DrawEffectModel(ModelInstance *model, bool writeDepth = false);
-  void DrawRing(Ring *ring, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle);
+  // 演出用の形のメッシュ(輪、筒など。ShapeMesh)を描く。形は MeshShapes で作り、位置と見た目は ShapeMesh::SetTransform / SetMaterial で、
+  // 描く前に決めておく。cull で面の描き方(両面 / 表だけ)を選ぶ(形と独立)。加算合成で、深度は見る(書かない)
+  void DrawShapeMesh(const ShapeMesh *mesh, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle, ShapeCull cull);
   // 切れ目のある輪(板 1 枚 + シェーダー)を描く。形と色は ArcRing::SetParams、位置と向きは SetBillboardTransform で、描く前に決めておく。
   // アルファ合成で、深度は見る(書かない)。シーンの Draw の中で、物体を描いたあとに呼ぶ
   void DrawArcRing(ArcRing *ring);
@@ -260,7 +261,6 @@ public:
   void DrawTornado(TornadoMesh *tornado);
   // TornadoMesh のメッシュと定数バッファを、このレンダラーのデバイスで作る。失敗したら false
   bool InitializeTornado(TornadoMesh &tornado);
-  void DrawCylinder(Cylinder *cylinder, D3D12_GPU_DESCRIPTOR_HANDLE textureHandle);
   // 軌跡(リボン)を、カメラに面を向けた帯として描く。シーンの Draw の中で、描きたい軌跡の数だけ呼ぶ。
   // blendMode: Add(既定。加算で光らせる。暗い背景向き)か Alpha(通常のアルファ合成。明るい背景でも、色が白く飛ばない)。それ以外は Add として描く
   void DrawRibbon(const RibbonTrail &trail, BlendMode blendMode = BlendMode::Add);
@@ -418,7 +418,8 @@ private:
 
   std::unique_ptr<UnifiedPipeline> effectPipeline_; // エフェクト用
   std::unique_ptr<UnifiedPipeline> effectDepthPipeline_; // エフェクト用(深度を書き込む版。DrawEffectModel の writeDepth)
-  std::unique_ptr<UnifiedPipeline> ringPipeline_;
+  // 演出用の形のメッシュ(DrawShapeMesh)。添え字は ShapeCull(面の描き方)の値
+  std::unique_ptr<UnifiedPipeline> shapeMeshPipelines_[kShapeCullCount];
   std::unique_ptr<UnifiedPipeline> arcRingPipeline_; // 切れ目のある輪(DrawArcRing)
   std::unique_ptr<UnifiedPipeline> arcRingColorOnlyPipeline_; // 同、雲の合成のあと(描画先が色だけ)の版
   std::unique_ptr<UnifiedPipeline> energyOrbColorOnlyPipeline_; // 渦巻く光の玉(DrawEnergyOrb)。雲の合成のあと(描画先が色だけ)の版だけ
@@ -434,7 +435,6 @@ private:
   std::unique_ptr<SpriteBatchDrawer> spriteBatchDrawer_; // 文字などのクワッドをまとめて描く(共有バッファ)
   ComPtr<ID3D12Resource> ribbonTransformCB_;
   TransformCB *ribbonTransformMapped_ = nullptr;
-  std::unique_ptr<UnifiedPipeline> cylinderPipeline_;
   std::unique_ptr<UnifiedPipeline> copyImagePipeline_;
   std::unique_ptr<UnifiedPipeline> grayscalePipeline_;
   std::unique_ptr<UnifiedPipeline> sepiaPipeline_;

@@ -1,4 +1,4 @@
-#include "Ring.hlsli"
+#include "ShapeMesh.hlsli"
 
 struct TransformationMatrix {
     float4x4 WVP;

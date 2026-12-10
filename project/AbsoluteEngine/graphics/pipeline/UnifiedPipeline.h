@@ -122,7 +122,9 @@ public:
   static PipelineDesc MakePrimitiveDesc();
   // 3D空間用のエフェクト（ライティングなし）の記述
   static PipelineDesc MakeUnlitEffectDesc();
-  static PipelineDesc MakeRingDesc();
+  // 演出用の形のメッシュ(ShapeMesh: 輪、筒など)。頂点は位置・UV・色。b0(PS)は見た目、b0(VS)は変換行列、t0 はテクスチャ。加算合成。
+  // cullMode で面の描き方(両面 / 表だけ)を選ぶ。形ごとに Desc を作らない
+  static PipelineDesc MakeShapeMeshDesc(D3D12_CULL_MODE cullMode);
   // 切れ目のある輪(ArcRing)。板 1 枚を、ピクセルシェーダーが輪の形に描く。b0(PS)は輪のパラメータ、b0(VS)は変換行列。テクスチャなし。
   // 通常のアルファ合成(明るい空や雲の上でも、色が白く飛ばない)
   static PipelineDesc MakeArcRingDesc();
@@ -143,7 +145,6 @@ public:
   static PipelineDesc MakeTornadoColorOnlyDesc();
   // 軌跡の帯(リボン)。頂点は位置・UV・色。b0 は VS の変換行列だけ(PS の定数バッファ・テクスチャなし)
   static PipelineDesc MakeRibbonDesc();
-  static PipelineDesc MakeCylinderDesc();
   // 島が蘇る見た目(次の島の解放)。Object3D と同じ頂点・ルートシグネチャで、ピクセルシェーダーだけが違う(IslandRevive.PS.hlsl)
   static PipelineDesc MakeIslandReviveDesc();
   static PipelineDesc MakeCopyImageDesc();

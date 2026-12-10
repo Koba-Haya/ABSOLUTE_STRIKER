@@ -166,7 +166,8 @@
     <ClCompile Include="graphics\particle\CylinderEffect.cpp" />
     <ClCompile Include="graphics\particle\PlaneHitEffect.cpp" />
     <ClCompile Include="graphics\pipeline\UnifiedPipeline.cpp" />
-    <ClCompile Include="graphics\primitive\Cylinder.cpp" />
+    <ClCompile Include="graphics\primitive\GpuMesh.cpp" />
+    <ClCompile Include="graphics\primitive\MeshShapes.cpp" />
     <ClCompile Include="graphics\primitive\PrimitiveDrawer.cpp" />
     <ClCompile Include="graphics\primitive\ArcRing.cpp" />
     <ClCompile Include="graphics\primitive\EnergyOrb.cpp" />
@@ -174,7 +175,7 @@
     <ClCompile Include="graphics\primitive\ShaderQuad.cpp" />
     <ClCompile Include="graphics\primitive\ShieldDome.cpp" />
     <ClCompile Include="graphics\primitive\TornadoMesh.cpp" />
-    <ClCompile Include="graphics\primitive\Ring.cpp" />
+    <ClCompile Include="graphics\primitive\ShapeMesh.cpp" />
     <ClCompile Include="graphics\primitive\RibbonDrawer.cpp" />
     <ClCompile Include="graphics\primitive\RibbonTrail.cpp" />
     <ClCompile Include="graphics\shader\ShaderCompiler.cpp" />
@@ -248,6 +249,8 @@
     <ClInclude Include="editor\InspectorEditTracker.h" />
     <ClInclude Include="graphics\LightTypes.h" />
     <ClInclude Include="graphics\Renderer.h" />
+    <ClInclude Include="graphics\GpuAlignment.h" />
+    <ClInclude Include="graphics\ResourceBarrier.h" />
     <ClInclude Include="graphics\VolumeCloudQuality.h" />
     <ClInclude Include="graphics\cloud\CloudMaskAtlas.h" />
     <ClInclude Include="graphics\cloud\CloudObjectGpuData.h" />
@@ -281,7 +284,9 @@
     <ClInclude Include="graphics\particle\PlaneHitEffect.h" />
     <ClInclude Include="graphics\pipeline\BlendMode.h" />
     <ClInclude Include="graphics\pipeline\UnifiedPipeline.h" />
-    <ClInclude Include="graphics\primitive\Cylinder.h" />
+    <ClInclude Include="graphics\primitive\GpuConstantBuffer.h" />
+    <ClInclude Include="graphics\primitive\GpuMesh.h" />
+    <ClInclude Include="graphics\primitive\MeshShapes.h" />
     <ClInclude Include="graphics\primitive\PrimitiveDrawer.h" />
     <ClInclude Include="graphics\primitive\ArcRing.h" />
     <ClInclude Include="graphics\primitive\EnergyOrb.h" />
@@ -289,7 +294,7 @@
     <ClInclude Include="graphics\primitive\ShaderQuad.h" />
     <ClInclude Include="graphics\primitive\ShieldDome.h" />
     <ClInclude Include="graphics\primitive\TornadoMesh.h" />
-    <ClInclude Include="graphics\primitive\Ring.h" />
+    <ClInclude Include="graphics\primitive\ShapeMesh.h" />
     <ClInclude Include="graphics\primitive\RibbonDrawer.h" />
     <ClInclude Include="graphics\primitive\RibbonTrail.h" />
     <ClInclude Include="graphics\resources\ResourceObject.h" />
@@ -306,6 +311,9 @@
     <ClInclude Include="graphics\texture\CloudNoiseVolume.h" />
     <ClInclude Include="graphics\texture\CloudNoiseTextures.h" />
     <ClInclude Include="math\Method.h" />
+    <ClInclude Include="math\BillboardMath.h" />
+    <ClInclude Include="math\Easing.h" />
+    <ClInclude Include="math\MathUtil.h" />
     <ClInclude Include="math\Spline.h" />
     <ClInclude Include="scene\BaseScene.h" />
     <ClInclude Include="scene\SceneWorld.h" />

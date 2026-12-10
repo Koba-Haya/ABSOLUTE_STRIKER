@@ -392,7 +392,7 @@ bool UnifiedPipeline::Initialize(ID3D12Device *device, IDxcUtils *dxcUtils,
 }
 
 // ===== プリセット =====
-// 位置(float4)、UV(float2)、色(float4)を、1 本の頂点バッファに並べた頂点の入力の形。Ring と Cylinder の Desc が共有する
+// 位置(float4)、UV(float2)、色(float4)を、1 本の頂点バッファに並べた頂点の入力の形。演出用の形のメッシュ(ShapeMesh)の Desc が使う
 static std::vector<D3D12_INPUT_ELEMENT_DESC> MakePosUvColorInputElements() {
   return {
       {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
@@ -653,11 +653,11 @@ PipelineDesc UnifiedPipeline::MakeUnlitEffectDesc() {
   return d;
 }
 
-PipelineDesc UnifiedPipeline::MakeRingDesc() {
+PipelineDesc UnifiedPipeline::MakeShapeMeshDesc(D3D12_CULL_MODE cullMode) {
   PipelineDesc d{};
-  d.inputElements = MakePosUvColorInputElements(); // 位置(float4)、UV、色(float4)の頂点
-  d.vsPath = L"resources/engine/shaders/Ring.VS.hlsl";
-  d.psPath = L"resources/engine/shaders/Ring.PS.hlsl";
+  d.inputElements = MakePosUvColorInputElements(); // 位置(float4)、UV、色(float4)の頂点(ShapeVertex)
+  d.vsPath = L"resources/engine/shaders/ShapeMesh.VS.hlsl";
+  d.psPath = L"resources/engine/shaders/ShapeMesh.PS.hlsl";
   d.usePSMaterial_b0 = true;
   d.useVSTransform_b0 = true;
   d.usePSTextureTable_t0 = true;
@@ -665,7 +665,7 @@ PipelineDesc UnifiedPipeline::MakeRingDesc() {
   d.depthWrite = false;
   d.alphaBlend = true;
   d.blendMode = BlendMode::Add;
-  d.cullMode = D3D12_CULL_MODE_NONE;
+  d.cullMode = cullMode; // 形と独立に選ぶ面の描き方(ShapeCull)。両面なら NONE、表だけなら BACK
   return d;
 }
 
@@ -817,22 +817,6 @@ PipelineDesc UnifiedPipeline::MakeDissolveDesc() {
 
 PipelineDesc UnifiedPipeline::MakeRandomDesc() {
   return MakeFullscreenParamDesc(L"resources/engine/shaders/Random.PS.hlsl"); // b0 = RandomParam
-}
-
-PipelineDesc UnifiedPipeline::MakeCylinderDesc() {
-  PipelineDesc d{};
-  d.inputElements = MakePosUvColorInputElements(); // 位置(float4)、UV、色(float4)の頂点
-  d.vsPath = L"resources/engine/shaders/Cylinder.VS.hlsl";
-  d.psPath = L"resources/engine/shaders/Cylinder.PS.hlsl";
-  d.usePSMaterial_b0 = true;
-  d.useVSTransform_b0 = true;
-  d.usePSTextureTable_t0 = true;
-  d.enableDepth = true;
-  d.depthWrite = false;
-  d.alphaBlend = true;
-  d.blendMode = BlendMode::Add;
-  d.cullMode = D3D12_CULL_MODE_BACK;
-  return d;
 }
 
 PipelineDesc UnifiedPipeline::MakeIslandReviveDesc() {
