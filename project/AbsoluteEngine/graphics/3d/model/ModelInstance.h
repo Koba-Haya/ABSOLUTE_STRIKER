@@ -124,12 +124,12 @@ public:
   void SetWireframe(bool wireframe) { isWireframe_ = wireframe; }
   bool IsWireframe() const { return isWireframe_; }
 
-  void SetOverrideTexture(std::shared_ptr<TextureResource> tex);
+  void SetOverrideTexture(const std::shared_ptr<TextureResource>& tex);
   TextureResource* GetOverrideTexture() const;
 
   // このインスタンスだけが使うディゾルブのマスク(null なら、Renderer が共有で持つマスクを使う)。
   // マスクはモデルの UV で引かれるので、モデル専用の朽ち方(例: 翅の外側から内側へ)を、専用のマスクで作れる
-  void SetDissolveMaskTexture(std::shared_ptr<TextureResource> tex);
+  void SetDissolveMaskTexture(const std::shared_ptr<TextureResource>& tex);
   TextureResource* GetDissolveMaskTexture() const;
 
   void Draw();
@@ -139,7 +139,7 @@ public:
   // blendDuration > 0 の場合、現在再生中のポーズから新しいアニメーションへ
   // blendDuration秒かけてクロスフェード（Lerp/Slerp補間）しながら遷移する。
   // restart: true なら、すでに同じアニメーションを再生中でも、いまのポーズから頭へ戻して再生し直す(既定は false で、何もしない)
-  void PlayAnimation(std::shared_ptr<Animation> animation, bool loop = true, float blendDuration = 0.0f, bool restart = false);
+  void PlayAnimation(const std::shared_ptr<Animation>& animation, bool loop = true, float blendDuration = 0.0f, bool restart = false);
   // 再生中のアニメーションが最後まで再生されたか。ループしないアニメーションが終わったときだけ true
   // (ループ再生中や、何も再生していないときは false)。次のアニメーションへ切り替える合図に使う
   bool IsAnimationFinished() const;

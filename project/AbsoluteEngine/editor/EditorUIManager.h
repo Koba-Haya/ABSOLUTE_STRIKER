@@ -40,7 +40,7 @@ public:
 
   // 現在選択されているオブジェクトを取得
   std::shared_ptr<GameObject> GetSelectedObject() const { return selectedObject_.lock(); }
-  void SetSelectedObject(std::shared_ptr<GameObject> obj) { selectedObject_ = obj; }
+  void SetSelectedObject(const std::shared_ptr<GameObject>& obj) { selectedObject_ = obj; }
 
   // タイムラインマネージャへの非所有ポインタを設定する（タスク15: インスペクタ連携）
   // BaseScene::DrawEditorUI から呼び出してボイントする

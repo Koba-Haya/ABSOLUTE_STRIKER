@@ -3,7 +3,7 @@
 #include "graphics/Renderer.h"
 #include "math/Method.h"
 
-PlaneHitEffect::PlaneHitEffect(std::shared_ptr<ModelResource> modelRes, const Vector3& position)
+PlaneHitEffect::PlaneHitEffect(const std::shared_ptr<ModelResource>& modelRes, const Vector3& position)
     : BaseEffect(kLifetime, position) {
     instance_.Initialize({modelRes, {1.0f, 1.0f, 1.0f, 1.0f}, 0});
 }

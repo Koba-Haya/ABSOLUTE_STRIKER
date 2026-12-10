@@ -2,12 +2,12 @@
 
 namespace AbsoluteEngine {
 
-void CommandManager::ExecuteCommand(std::shared_ptr<ICommand> command) {
+void CommandManager::ExecuteCommand(const std::shared_ptr<ICommand>& command) {
     command->Execute();
     AddCommand(command);
 }
 
-void CommandManager::AddCommand(std::shared_ptr<ICommand> command) {
+void CommandManager::AddCommand(const std::shared_ptr<ICommand>& command) {
     // 現在のインデックスより後の履歴は破棄する（Undo後に新しい操作をした場合）
     if (currentIndex_ < static_cast<int>(history_.size()) - 1) {
         history_.erase(history_.begin() + currentIndex_ + 1, history_.end());

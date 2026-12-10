@@ -4,7 +4,7 @@
 
 class PlaneHitEffect : public BaseEffect {
 public:
-    PlaneHitEffect(std::shared_ptr<ModelResource> modelRes, const Vector3& position);
+    PlaneHitEffect(const std::shared_ptr<ModelResource>& modelRes, const Vector3& position);
     ~PlaneHitEffect() override = default;
 
     void Draw() override;

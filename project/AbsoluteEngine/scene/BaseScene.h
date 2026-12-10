@@ -84,7 +84,7 @@ public:
 
   // エンジンインフラ機能のグローバルアクセス
   GameCamera* GetMainCamera() const { return mainCamera_.get(); }
-  void SetMainCamera(std::shared_ptr<GameCamera> camera) { mainCamera_ = camera; }
+  void SetMainCamera(const std::shared_ptr<GameCamera>& camera) { mainCamera_ = camera; }
   class Input* GetInput() const { return services_.input; }
 
 protected:

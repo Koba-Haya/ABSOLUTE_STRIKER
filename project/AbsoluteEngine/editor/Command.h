@@ -19,7 +19,7 @@ public:
 // Transform変更のコマンド
 class TransformCommand : public ICommand {
 public:
-    TransformCommand(std::shared_ptr<GameObject> target, const Transform& before, const Transform& after)
+    TransformCommand(const std::shared_ptr<GameObject>& target, const Transform& before, const Transform& after)
         : target_(target), before_(before), after_(after) {}
 
     void Execute() override {
@@ -43,10 +43,10 @@ private:
 // オブジェクト生成のコマンド
 class CreateObjectCommand : public ICommand {
 public:
-    CreateObjectCommand(std::shared_ptr<GameObject> target, SceneWorld* world)
+    CreateObjectCommand(const std::shared_ptr<GameObject>& target, SceneWorld* world)
         : target_(target), world_(world) {}
 
-    CreateObjectCommand(std::shared_ptr<GameObject> target, std::shared_ptr<GameObject> parent)
+    CreateObjectCommand(const std::shared_ptr<GameObject>& target, const std::shared_ptr<GameObject>& parent)
         : target_(target), parent_(parent), world_(nullptr) {}
 
     void Execute() override {
@@ -74,10 +74,10 @@ private:
 // オブジェクト削除のコマンド
 class DeleteObjectCommand : public ICommand {
 public:
-    DeleteObjectCommand(std::shared_ptr<GameObject> target, SceneWorld* world)
+    DeleteObjectCommand(const std::shared_ptr<GameObject>& target, SceneWorld* world)
         : target_(target), world_(world) {}
 
-    DeleteObjectCommand(std::shared_ptr<GameObject> target, std::shared_ptr<GameObject> parent)
+    DeleteObjectCommand(const std::shared_ptr<GameObject>& target, const std::shared_ptr<GameObject>& parent)
         : target_(target), parent_(parent), world_(nullptr) {}
 
     void Execute() override {
@@ -105,7 +105,7 @@ private:
 // 汎用コンポーネント状態変更のコマンド
 class ComponentStateCommand : public ICommand {
 public:
-    ComponentStateCommand(std::shared_ptr<GameObject> target, const std::string& componentType, const nlohmann::json& beforeState, const nlohmann::json& afterState)
+    ComponentStateCommand(const std::shared_ptr<GameObject>& target, const std::string& componentType, const nlohmann::json& beforeState, const nlohmann::json& afterState)
         : target_(target), componentType_(componentType), before_(beforeState), after_(afterState) {}
 
     void Execute() override {

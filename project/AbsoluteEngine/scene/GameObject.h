@@ -44,7 +44,7 @@ public:
   }
 
   // 親子関係
-  void AddChild(std::shared_ptr<GameObject> child);
+  void AddChild(const std::shared_ptr<GameObject>& child);
   void RemoveChild(const std::shared_ptr<GameObject>& child);
   
   std::shared_ptr<GameObject> GetParent() const { return parent_.lock(); }

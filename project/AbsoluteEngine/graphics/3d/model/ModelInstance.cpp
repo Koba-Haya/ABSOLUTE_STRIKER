@@ -148,11 +148,11 @@ void ModelInstance::SetCrackParam(const CrackParam &param) {
   cb.crackBreak = param.breakAmount;
 }
 
-void ModelInstance::SetOverrideTexture(std::shared_ptr<TextureResource> tex) {
+void ModelInstance::SetOverrideTexture(const std::shared_ptr<TextureResource>& tex) {
   pImpl_->overrideTexture = tex;
 }
 
-void ModelInstance::SetDissolveMaskTexture(std::shared_ptr<TextureResource> tex) {
+void ModelInstance::SetDissolveMaskTexture(const std::shared_ptr<TextureResource>& tex) {
   pImpl_->dissolveMaskTexture = tex;
 }
 
@@ -264,7 +264,7 @@ T CalculateValue(const std::vector<Keyframe<T>>& keyframes, float time) {
   return (*keyframes.rbegin()).value;
 }
 
-void ModelInstance::PlayAnimation(std::shared_ptr<Animation> animation, bool loop, float blendDuration, bool restart) {
+void ModelInstance::PlayAnimation(const std::shared_ptr<Animation>& animation, bool loop, float blendDuration, bool restart) {
   // 既に同じアニメーションを再生中なら何もしない（ブレンドの再トリガーを防ぐ）。
   // restart が true のときは、同じアニメーションでも頭から再生し直す(連続した被弾で、毎回よろめきを出すため)
   if (!restart && pImpl_->currentAnimation == animation) {

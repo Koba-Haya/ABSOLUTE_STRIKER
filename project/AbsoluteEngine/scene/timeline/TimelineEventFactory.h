@@ -27,7 +27,7 @@ public:
         return instance;
     }
 
-    void Register(const std::string& name, CreatorFunc func) {
+    void Register(const std::string& name, const CreatorFunc& func) {
         creators_[name] = func;
     }
 

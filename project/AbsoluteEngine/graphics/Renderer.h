@@ -142,7 +142,7 @@ public:
   ComPtr<ID3D12Resource> CreateUAVBuffer(size_t size);
 
   // 環境マップ設定（CubeMap）を追加
-  void SetEnvironmentMap(std::shared_ptr<TextureResource> texture) {
+  void SetEnvironmentMap(const std::shared_ptr<TextureResource>& texture) {
     environmentMap_ = texture;
   }
 
@@ -289,7 +289,7 @@ public:
   void SetDepthBasedOutlineParam(const Matrix4x4& projectionInverse);
   void SetRadialBlurParam(const Vector2& center, float blurWidth);
   void SetDissolveParam(float threshold, float edgeRange, const Vector3& edgeColor, const Vector3& maskColor);
-  void SetDissolveMaskTexture(std::shared_ptr<TextureResource> tex) { dissolveMaskTexture_ = tex; }
+  void SetDissolveMaskTexture(const std::shared_ptr<TextureResource>& tex) { dissolveMaskTexture_ = tex; }
   void SetRandomParam(float time);
 
   // --- 平面反射(水面に映る物体) ---

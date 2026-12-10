@@ -10,7 +10,7 @@ GameObject::GameObject(const std::string& name) : name_(name) {
 
 // Removed SetEnvironmentCoefficient
 
-void GameObject::AddChild(std::shared_ptr<GameObject> child) {
+void GameObject::AddChild(const std::shared_ptr<GameObject>& child) {
   if (child) {
     child->parent_ = shared_from_this();
     children_.push_back(child);
