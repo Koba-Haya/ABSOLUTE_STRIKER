@@ -18,7 +18,7 @@ public:
 
   // オブジェクトをシーンへ出す。nullptr は無視する。
   // 実装側が、追加時の追加処理(コールバックの注入など)を行うことがある
-  virtual void Spawn(std::shared_ptr<GameObject> obj) = 0;
+  virtual void Spawn(const std::shared_ptr<GameObject>& obj) = 0;
 };
 
 } // namespace AbsoluteEngine

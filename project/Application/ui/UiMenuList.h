@@ -49,7 +49,7 @@ public:
   void SetScale(float scale) { scale_ = scale; }
 
   /// <summary>項目を入れ替える。選択は先頭に戻る</summary>
-  void SetItems(std::vector<Item> items);
+  void SetItems(const std::vector<Item> &items);
 
   /// <summary>index 番目の項目の文字を変える(範囲外なら何もしない。選択の印を付け替えるなど、選択を動かさずに表示だけ変えるのに使う)</summary>
   void SetItemLabel(int index, const std::string &label);

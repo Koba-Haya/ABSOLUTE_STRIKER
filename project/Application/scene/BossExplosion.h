@@ -85,7 +85,7 @@ public:
   void Initialize(const char *modelPath);
 
   // 演出を始める。shell: ボスの外殻のオブジェクト(ModelComponent を持つ)。crackShape: 球の中心(origin)を、ひび割れの形から取る
-  void Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, const BossCrackShape &crackShape, const BossExplosionSettings &settings);
+  void Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shell, const BossCrackShape &crackShape, const BossExplosionSettings &settings);
 
   // 演出を、始まる前の状態へ戻す(濃さを 0 にして、何も描かれなくする)。読み込んだモデルは残す。
   // Begin の始めと、BossDefeatVisual::Reset(エディタの Stop)から呼ぶ。出ている最中のフラッシュは、自分の寿命で消える

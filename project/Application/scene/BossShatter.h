@@ -74,7 +74,7 @@ public:
   // 位置・向き・大きさは、ボスと同じにしておくこと(欠片の中心の、ワールド座標を求めるため)。
   // info: 欠片の付属データ(どの骨が、どの欠片か)。骨が見つからない欠片は、読み飛ばす。
   // 戻り値: 動かせる欠片が 1 つ以上あれば true。呼んだ直後に、組み立てた状態の骨を書き込む(最初の描画で、骨が未設定にならないように)
-  bool Begin(std::shared_ptr<AbsoluteEngine::GameObject> shardsObject, const BossShardInfo &info, const BossShatterSettings &settings);
+  bool Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shardsObject, const BossShardInfo &info, const BossShatterSettings &settings);
 
   // いまのサブフェーズと、その中の進み具合(0 〜 1)に合わせて、欠片を動かし、骨へ反映する。毎フレーム呼ぶ。
   // deltaTime: 1 フレームの実時間(秒)。欠片の飛び方を積分するのに使う

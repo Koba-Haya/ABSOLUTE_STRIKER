@@ -31,7 +31,7 @@ public:
   void DrawEditorUI();
 
   void SetFactory(std::unique_ptr<ISceneFactory> factory);
-  void SetTransitionResolver(TransitionResolver resolver) { transitionResolver_ = std::move(resolver); }
+  void SetTransitionResolver(const TransitionResolver &resolver) { transitionResolver_ = resolver; }
   void Start(const std::string &firstSceneId);
 
   // シーンの切り替えを要求する。組み合わせの表(TransitionResolver)に遷移があれば、覆ってから入れ替える。
@@ -41,7 +41,7 @@ public:
   // 荷物は、覆いが完全になって次のシーンを作る時点まで預かり、次のシーンの Initialize より前に渡す。
   // エンジンは荷物の中身を知らない(型の取り出しは、受け取るシーンが TryGetLaunchPayload で行う)。
   // 荷物の型はコピーできること(std::any の条件)。要求が無視されたとき(遷移の進行中、要求済み)は、荷物も捨てる
-  void RequestChange(const std::string &nextSceneId, std::any payload) override;
+  void RequestChange(const std::string &nextSceneId, const std::any &payload) override;
   // 遷移の設定を指定して切り替える(デバッグ用など)
   void RequestChange(const std::string &nextSceneId, const TransitionSpec &spec);
   // 遷移なしで、すぐに切り替える。進行中の遷移があれば中断する
@@ -63,11 +63,11 @@ public:
 
 private:
   // 次のシーンを作り、ID と荷物を渡す(荷物は、次のシーンの Initialize より前に渡るようここで設定する)
-  void SetNextSceneById_(const std::string &sceneId, std::any payload = {});
+  void SetNextSceneById_(const std::string &sceneId, const std::any &payload = {});
   // 切り替えの要求を登録する。spec があれば遷移を始め、なければ即座に切り替える状態にする。
   // payload は、入れ替えの時点まで pendingPayload_ に預ける
   void RegisterChange_(const std::string &nextSceneId, const std::optional<TransitionSpec> &spec,
-                       std::any payload = {});
+                       const std::any &payload = {});
 
 private:
   SceneServices services_{};

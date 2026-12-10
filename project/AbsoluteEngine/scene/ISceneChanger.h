@@ -16,7 +16,7 @@ public:
   virtual void RequestChange(const std::string &nextSceneId) = 0;
   // 次のシーンへ渡す荷物つきで、切り替えを要求する。荷物の型はコピーできること。
   // 要求が無視されたときは、荷物も捨てられる
-  virtual void RequestChange(const std::string &nextSceneId, std::any payload) = 0;
+  virtual void RequestChange(const std::string &nextSceneId, const std::any &payload) = 0;
 
   // 画面遷移の進行中か(覆っている、保っている、晴れている途中)
   virtual bool IsTransitioning() const = 0;

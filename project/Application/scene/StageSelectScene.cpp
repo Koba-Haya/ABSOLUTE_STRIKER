@@ -98,7 +98,7 @@ void StageSelectScene::Initialize(const SceneServices &services) {
     }
   }
   if (unlockIndex < 0) unlockStageId_.clear(); // 一覧に無いステージの印は、演出しない
-  menu_.SetItems(std::move(items));
+  menu_.SetItems(items);
 
   // クリアやゲームオーバーから戻ったときは、遊んでいたステージにカーソルを合わせる(荷物が無い、または一覧に無ければ先頭のまま)
   if (const auto *params = TryGetLaunchPayload<StageLaunchParams>()) {

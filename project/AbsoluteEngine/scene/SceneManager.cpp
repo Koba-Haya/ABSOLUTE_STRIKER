@@ -33,7 +33,7 @@ void SceneManager::RequestChange(const std::string &nextSceneId) {
   RequestChange(nextSceneId, std::any{});
 }
 
-void SceneManager::RequestChange(const std::string &nextSceneId, std::any payload) {
+void SceneManager::RequestChange(const std::string &nextSceneId, const std::any &payload) {
   // 遷移の進行中や要求済みのときは無視する(シーン側が毎フレーム呼んでも、二重に始まらない)
   if (transition_.IsActive() || hasPendingChange_) {
     return;
@@ -42,7 +42,7 @@ void SceneManager::RequestChange(const std::string &nextSceneId, std::any payloa
   if (current_ && transitionResolver_) {
     spec = transitionResolver_(currentSceneId_, nextSceneId);
   }
-  RegisterChange_(nextSceneId, spec, std::move(payload));
+  RegisterChange_(nextSceneId, spec, payload);
 }
 
 void SceneManager::RequestChange(const std::string &nextSceneId, const TransitionSpec &spec) {
@@ -58,10 +58,10 @@ void SceneManager::RequestChangeImmediate(const std::string &nextSceneId) {
 }
 
 void SceneManager::RegisterChange_(const std::string &nextSceneId, const std::optional<TransitionSpec> &spec,
-                                   std::any payload) {
+                                   const std::any &payload) {
   hasPendingChange_ = true;
   pendingSceneId_ = nextSceneId;
-  pendingPayload_ = std::move(payload);
+  pendingPayload_ = payload;
   if (spec) {
     // 画面を覆い切るまで、入れ替えは待つ
     switchReady_ = false;
@@ -75,13 +75,13 @@ void SceneManager::RegisterChange_(const std::string &nextSceneId, const std::op
   }
 }
 
-void SceneManager::SetNextSceneById_(const std::string &sceneId, std::any payload) {
+void SceneManager::SetNextSceneById_(const std::string &sceneId, const std::any &payload) {
   assert(factory_ && "SceneManager: factory is null. Call SetFactory().");
   next_ = factory_->Create(sceneId, services_);
   assert(next_ && "SceneManager: factory returned null. Unknown sceneId?");
   next_->SetSceneId(sceneId);
   // 荷物は Initialize より前に渡す(Initialize の中で、読み込むファイルの名前などを決めるときに使えるように)
-  next_->SetLaunchPayload(std::move(payload));
+  next_->SetLaunchPayload(payload);
   nextSceneId_ = sceneId;
 }
 
@@ -92,10 +92,10 @@ void SceneManager::ApplySceneChangeIfNeeded() {
   }
 
   if (hasPendingChange_) {
-    SetNextSceneById_(pendingSceneId_, std::move(pendingPayload_));
+    SetNextSceneById_(pendingSceneId_, pendingPayload_);
     hasPendingChange_ = false;
     pendingSceneId_.clear();
-    pendingPayload_.reset(); // 渡し終えた荷物を、次の要求に持ち越さない(ムーブ後の状態に頼らず、明示的に空にする)
+    pendingPayload_.reset(); // 渡し終えた荷物を、次の要求に持ち越さない(次のシーンへはコピーで渡したので、ここで空にする)
     switchReady_ = false;
   }
 

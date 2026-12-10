@@ -62,11 +62,11 @@ void TimelineHost::Save(const std::string &filePath) const {
 }
 
 bool TimelineHost::DrawEditorWindow(const std::string &timelineFilePath, std::optional<bool> debugCameraState,
-                                    std::function<void()> onModified) {
+                                    const std::function<void()> &onModified) {
   // Debug/Game カメラ切替ボタンの表示に使う、いまの状態を伝える(nullopt ならトグルボタンは出ない)
   editorWindow_->SetDebugCameraState(debugCameraState);
   // トラック/イベントの追加・削除等を、既存のオートセーブ経路に接続する
-  editorWindow_->SetOnModifiedCallback(std::move(onModified));
+  editorWindow_->SetOnModifiedCallback(onModified);
   return editorWindow_->Draw(timelineFilePath);
 }
 

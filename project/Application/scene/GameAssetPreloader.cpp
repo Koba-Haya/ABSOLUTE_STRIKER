@@ -17,10 +17,10 @@ constexpr const char *kHitEffectRingTexture = "resources/app/textures/gradationL
 constexpr const char *kPrefabCubeModel = "resources/app/cube/cube.obj";
 constexpr const char *kPrefabCubeTexture = "resources/app/cube/white100x100.png";
 
-template <typename T> void Hold(std::vector<std::shared_ptr<T>> &list, std::shared_ptr<T> res) {
+template <typename T> void Hold(std::vector<std::shared_ptr<T>> &list, const std::shared_ptr<T> &res) {
   // 読み込みに失敗した(nullptr)ものは保持しない
   if (res) {
-    list.push_back(std::move(res));
+    list.push_back(res);
   }
 }
 } // namespace

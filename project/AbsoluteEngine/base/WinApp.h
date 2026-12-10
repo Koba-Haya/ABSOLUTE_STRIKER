@@ -21,7 +21,7 @@ public:
 	bool ProcessMessage();
 
 	// WinAppはImGuiを知らない。欲しいのは「追加のメッセージ処理」だけ。
-	void SetMessageHandler(MessageHandler handler) { messageHandler_ = std::move(handler); }
+	void SetMessageHandler(const MessageHandler& handler) { messageHandler_ = handler; }
 
 private:
 	static LRESULT CALLBACK StaticWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);

@@ -42,15 +42,15 @@ public:
   using SpawnedCallback = std::function<void(const std::shared_ptr<GameObject>&)>;
 
   // オブジェクトを一覧の末尾へ追加する。nullptr は無視する。追加の通知(SetOnSpawned)は行わない
-  void Add(std::shared_ptr<GameObject> obj);
+  void Add(const std::shared_ptr<GameObject>& obj);
 
   // ISpawner の実装。オブジェクトを一覧へ追加し、そのあと、SetOnSpawned で登録された関数を呼ぶ。nullptr は無視する。
   // 実行中に出てくる弾や敵は、この経路を通る。エディタの追加や、ファイルからの読み込みは通らない(通知されない)
-  void Spawn(std::shared_ptr<GameObject> obj) override;
+  void Spawn(const std::shared_ptr<GameObject>& obj) override;
 
   // Spawn でオブジェクトが追加された直後に呼ぶ関数を登録する(1つだけ。空の関数で解除)。
   // 登録した側(シーン)が、この世界より長く生きている間だけ有効な参照を、関数が持つこと
-  void SetOnSpawned(SpawnedCallback callback) { onSpawned_ = std::move(callback); }
+  void SetOnSpawned(const SpawnedCallback& callback) { onSpawned_ = callback; }
 
   // 指定したオブジェクトを一覧から取り除く(含まれていなければ何もしない)。
   // Objects() の巡回中は呼ばないこと(巡回中に削除するとイテレータが無効になる)

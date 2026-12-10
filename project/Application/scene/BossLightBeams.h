@@ -76,7 +76,7 @@ public:
   // 演出を始める。shell: ボスの外殻のオブジェクト(ModelComponent を持つ)。
   // crackShape: ひび割れの形(外殻の描画に設定したものと同じ値)。crackLineWidth: ひびの線の太さ(外殻の描画に設定したものと同じ値)。
   // crackShape.cellSize が 0 以下なら、光線は出ない
-  void Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, const BossCrackShape &crackShape, float crackLineWidth,
+  void Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shell, const BossCrackShape &crackShape, float crackLineWidth,
              const BossLightBeamSettings &settings);
 
   // いまのサブフェーズと、その中の進み具合(0 〜 1)から、光線を伸ばす。毎フレーム呼ぶ(Begin のあと)

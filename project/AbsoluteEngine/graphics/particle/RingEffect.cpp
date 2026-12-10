@@ -7,8 +7,8 @@
 #include "graphics/texture/TextureResource.h"
 #include "math/Method.h"
 
-RingEffect::RingEffect(std::shared_ptr<TextureResource> texture, const Vector3& position)
-    : BaseEffect(kLifetime, position), texture_(std::move(texture)) {
+RingEffect::RingEffect(const std::shared_ptr<TextureResource>& texture, const Vector3& position)
+    : BaseEffect(kLifetime, position), texture_(texture) {
     // 単位の輪(外径 1、内径 0 の円板)。広がりは、毎フレームの拡大の行列で表す(頂点は作り直さない)
     MeshShapes::RingShapeParams shape;
     shape.divide = kDivide;

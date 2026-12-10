@@ -51,8 +51,8 @@ void UiMenuList::Initialize(BitmapFont *font) {
   lastMoveTime_ = std::chrono::steady_clock::now();
 }
 
-void UiMenuList::SetItems(std::vector<Item> items) {
-  items_ = std::move(items);
+void UiMenuList::SetItems(const std::vector<Item> &items) {
+  items_ = items;
   cursor_ = 0;
   // 先頭がロック中なら、最初のロックでない項目から始める(ロック中の項目には、カーソルを乗せない)
   for (int i = 0; i < GetItemCount(); ++i) {

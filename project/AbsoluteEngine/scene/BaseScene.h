@@ -38,7 +38,7 @@ public:
   void SetSceneId(const std::string& id) { sceneId_ = id; }
   // 前のシーンから渡された荷物を受け取る。SceneManager が、シーンを作った直後、Initialize の前に呼ぶ。
   // 荷物なしの切り替えでは、空の std::any が渡る
-  void SetLaunchPayload(std::any payload) { navigator_.SetPayload(std::move(payload)); }
+  void SetLaunchPayload(const std::any& payload) { navigator_.SetPayload(payload); }
 
   virtual void Initialize(const SceneServices &services);
   virtual void Finalize() {}
@@ -58,7 +58,7 @@ public:
   const std::vector<std::shared_ptr<AbsoluteEngine::GameObject>>& GetRootObjects() const { return world_.Objects(); }
   // 実行中のオブジェクト追加(弾、敵など)。SceneWorld::Spawn を通るので、SetObjectSpawnedCallback で登録された通知も働く。
   // ゲーム固有の追加処理は、派生クラスが上書きするのではなく、通知として登録する
-  void AddRootObject(std::shared_ptr<AbsoluteEngine::GameObject> obj) { world_.Spawn(std::move(obj)); }
+  void AddRootObject(const std::shared_ptr<AbsoluteEngine::GameObject>& obj) { world_.Spawn(obj); }
   // オブジェクトを出す窓口(ISpawner)を返す。イベントや部品へ、シーン全体ではなく「出す機能」だけを渡すために使う。
   // 保持する場合は、このシーンが生きている間だけ有効
   AbsoluteEngine::ISpawner &GetSpawner() { return world_; }
@@ -90,7 +90,7 @@ public:
 protected:
   // オブジェクトが AddRootObject(ISpawner)で追加された直後に呼ぶ関数を登録する。
   // 敵へ撃破時のコールバックを付けるなど、シーン固有の追加処理に使う。派生クラスの Initialize で、最初のオブジェクトを出す前に呼ぶ
-  void SetObjectSpawnedCallback(AbsoluteEngine::SceneWorld::SpawnedCallback callback) { world_.SetOnSpawned(std::move(callback)); }
+  void SetObjectSpawnedCallback(const AbsoluteEngine::SceneWorld::SpawnedCallback& callback) { world_.SetOnSpawned(callback); }
 
   // 部品を作るときに渡す、ゲーム固有の物(弾の定義の表など)を型で引く表。
   // 派生クラスが、最初の部品を作る前(コンストラクタ)に登録する。登録した物は、このシーンより長く生きること
@@ -147,7 +147,7 @@ protected:
   void RequestSceneChange(const std::string &sceneId);
   // 次のシーンへ渡す荷物つきで、シーンの切り替えを要求する。荷物の型はコピーできること。
   // 受け取るシーンは、TryGetLaunchPayload<同じ型>() で取り出す
-  void RequestSceneChange(const std::string &sceneId, std::any payload);
+  void RequestSceneChange(const std::string &sceneId, const std::any &payload);
   // このシーンが受け取った荷物を、そのまま次のシーンへ引き継いで、切り替えを要求する。
   // 荷物を受け取っていなければ、荷物なしの切り替えと同じ。「同じ条件でもう一度」や「前の画面へ戻る」のように、
   // 荷物の中身を知らずに(型を取り出さずに)引き継ぎたいときに使う

@@ -4,8 +4,8 @@
 
 #include "AbsoluteEngine/base/AssetPath.h"
 
-JsonFieldReader::JsonFieldReader(const nlohmann::json& object, std::string where, std::string filePath, std::string label)
-    : object_(&object), where_(std::move(where)), filePath_(std::move(filePath)), label_(std::move(label)) {
+JsonFieldReader::JsonFieldReader(const nlohmann::json& object, const std::string& where, const std::string& filePath, const std::string& label)
+    : object_(&object), where_(where), filePath_(filePath), label_(label) {
     if (!object.is_object()) {
         Fail(where_ + " must be an object");
     }

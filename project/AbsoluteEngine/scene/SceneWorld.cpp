@@ -8,12 +8,12 @@
 
 namespace AbsoluteEngine {
 
-void SceneWorld::Add(std::shared_ptr<GameObject> obj) {
+void SceneWorld::Add(const std::shared_ptr<GameObject>& obj) {
   if (!obj) return;
-  objects_.push_back(std::move(obj));
+  objects_.push_back(obj);
 }
 
-void SceneWorld::Spawn(std::shared_ptr<GameObject> obj) {
+void SceneWorld::Spawn(const std::shared_ptr<GameObject>& obj) {
   if (!obj) return;
   Add(obj);
   // 追加したあとに通知する(通知を受けた側が、一覧に入ったオブジェクトを前提にできるようにする)

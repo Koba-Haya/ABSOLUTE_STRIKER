@@ -6,9 +6,9 @@ void SceneNavigator::RequestChange(const std::string &sceneId) {
   }
 }
 
-void SceneNavigator::RequestChange(const std::string &sceneId, std::any payload) {
+void SceneNavigator::RequestChange(const std::string &sceneId, const std::any &payload) {
   if (changer_) {
-    changer_->RequestChange(sceneId, std::move(payload));
+    changer_->RequestChange(sceneId, payload);
   }
 }
 

@@ -4,10 +4,13 @@
 #include <filesystem>
 #include <Windows.h>
 #include "../../base/AssetPath.h"
-static std::string ToLower_(std::string s) {
-  std::transform(s.begin(), s.end(), s.begin(),
+// s を小文字にした、新しい文字列を返す(s は書き換えない)
+static std::string ToLower_(const std::string &s) {
+  // 書き換え用のコピーを作り、そちらを小文字にする
+  std::string lower = s;
+  std::transform(lower.begin(), lower.end(), lower.begin(),
                  [](unsigned char c) { return (char)std::tolower(c); });
-  return s;
+  return lower;
 }
 
 static std::string GetExtLower_(const std::string &filename) {

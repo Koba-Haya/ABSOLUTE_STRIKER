@@ -1251,7 +1251,7 @@ void GameScene::RequestResultScene_(const std::string &sceneId) {
   if (sceneId == SceneId::Clear) {
     params.result = clearResult_;
   }
-  RequestSceneChange(sceneId, std::move(params));
+  RequestSceneChange(sceneId, params);
 }
 
 

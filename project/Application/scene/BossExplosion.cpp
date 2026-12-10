@@ -61,10 +61,10 @@ void BossExplosion::Reset() {
   phase_ = 0.0f;
 }
 
-void BossExplosion::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, const BossCrackShape &crackShape,
+void BossExplosion::Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shell, const BossCrackShape &crackShape,
                           const BossExplosionSettings &settings) {
   Reset(); // 濃さ、フラッシュ、位相を、前の演出から持ち越さない
-  shell_ = std::move(shell);
+  shell_ = shell;
   crackShape_ = crackShape;
   settings_ = settings;
   // 変わらない見た目(縁の鋭さ、ハロの落ち方、リングの細さと中心の色)は、ここで 1 回だけ設定する。濃さと大きさは、毎フレーム変える

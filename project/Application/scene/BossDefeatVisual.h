@@ -98,7 +98,7 @@ public:
   // shards: 欠片のモデルのオブジェクト(なければ nullptr。あれば、外殻を消して、欠片へ差し替える。位置・向き・大きさは、ボスと同じにしておく)。
   // shardInfo: 欠片の付属データ(shards があるときだけ使う)
   // crackShape: ボロノイのひび割れの形(BossModelSpec::crackShape)。cellSize が 0 以下なら、ひび割れは使わず、ディゾルブだけで消える
-  void Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, std::shared_ptr<AbsoluteEngine::GameObject> shards,
+  void Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shell, const std::shared_ptr<AbsoluteEngine::GameObject> &shards,
              const BossShardInfo &shardInfo, float crackEndThreshold, const BossCrackShape &crackShape,
              const BossDefeatSettings &settings);
 

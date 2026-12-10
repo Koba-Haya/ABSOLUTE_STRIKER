@@ -28,12 +28,12 @@ float Distance(const Vector3 &a, const Vector3 &b) {
 } // namespace
 
 void ItemPickupComponent::Configure(const ItemPickupSettings &settings, const ItemUpgradeSettings &upgrade, const PlayerUpgradeState &upgradeState, float baseScale,
-                                    std::function<void()> onCollected) {
+                                    const std::function<void()> &onCollected) {
   upgrade_ = upgrade;
   upgradeState_ = &upgradeState;
   settings_ = settings;
   baseScale_ = baseScale;
-  onCollected_ = std::move(onCollected);
+  onCollected_ = onCollected;
 }
 
 std::shared_ptr<AbsoluteEngine::GameObject> ItemPickupComponent::FindPlayer_() {

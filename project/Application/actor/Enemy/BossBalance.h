@@ -25,7 +25,7 @@ class BossBalance {
 public:
     // maxHp: 最大 HP。phases: フェーズごとの調整値(BossPhase の順)。shield: シールドの数値。
     // 値の正しさ(フェーズの境目が並び順に小さくなる、攻撃が 1 つ以上あるなど)は、呼び出し側(BossBalanceCatalog)が検証済みであること
-    BossBalance(int maxHp, std::array<BossPhaseBalance, kBossPhaseCount> phases, const BossShieldParams& shield);
+    BossBalance(int maxHp, const std::array<BossPhaseBalance, kBossPhaseCount>& phases, const BossShieldParams& shield);
 
     int GetMaxHp() const { return maxHp_; }
     const BossShieldParams& GetShield() const { return shield_; }

@@ -36,7 +36,7 @@ public:
 
     // トラック/イベントの追加・削除等でシーンが変更された際に呼ばれるコールバックを設定する
     // 既存のオートセーブ経路（EditorUIManager::SetSceneModified）に接続するために使う
-    void SetOnModifiedCallback(std::function<void()> callback) { onModified_ = std::move(callback); }
+    void SetOnModifiedCallback(const std::function<void()>& callback) { onModified_ = callback; }
 
     // 毎フレームUIを描画する（BaseScene::DrawEditorUI から呼ばれる想定）
     // USE_IMGUI マクロが無効な場合は何もしない。

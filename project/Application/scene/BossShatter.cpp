@@ -67,7 +67,7 @@ Vector3 RandomDirection(std::mt19937 &rng) {
 }
 } // namespace
 
-bool BossShatter::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shardsObject, const BossShardInfo &info,
+bool BossShatter::Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shardsObject, const BossShardInfo &info,
                         const BossShatterSettings &settings) {
   shards_.clear();
   object_.reset();
@@ -158,7 +158,7 @@ bool BossShatter::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shardsObject
     shard.angularSpeed = RandomRange(rng, settings_.angularSpeedMin, settings_.angularSpeedMax);
   }
 
-  object_ = std::move(shardsObject);
+  object_ = shardsObject;
   // 組み立てた状態の骨を、すぐ書き込む(最初の描画で、スキニングの行列が未設定のままにならないように)
   WritePose_();
   return true;

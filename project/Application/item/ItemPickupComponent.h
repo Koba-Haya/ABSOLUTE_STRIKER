@@ -28,7 +28,7 @@ public:
   // upgrade: 強化の設定(吸い寄せ範囲の強化の効き目を求めるため、値をコピーして持つ)
   // upgradeState: 自機の強化の状態(吸い寄せ範囲の強化を、毎フレーム読む。所有しない。このコンポーネントより長く生きること)
   void Configure(const ItemPickupSettings &settings, const ItemUpgradeSettings &upgrade, const PlayerUpgradeState &upgradeState, float baseScale,
-                 std::function<void()> onCollected);
+                 const std::function<void()> &onCollected);
 
   void Update(float deltaTime) override;
 

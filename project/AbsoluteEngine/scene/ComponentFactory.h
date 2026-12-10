@@ -31,13 +31,13 @@ public:
     }
 
     // 窓口を要さない部品を登録する。内部では、束を無視する形に包んで、1種類の作り方にそろえて持つ
-    void Register(const std::string& name, CreatorFunc func) {
-        creators_[name] = [func = std::move(func)](const ComponentDeps&) { return func(); };
+    void Register(const std::string& name, const CreatorFunc& func) {
+        creators_[name] = [func](const ComponentDeps&) { return func(); };
     }
 
     // 窓口を要する部品を登録する(束から窓口を取り出して、部品のコンストラクタへ渡す関数を渡す)
-    void Register(const std::string& name, DepsCreatorFunc func) {
-        creators_[name] = std::move(func);
+    void Register(const std::string& name, const DepsCreatorFunc& func) {
+        creators_[name] = func;
     }
 
     // 名前の部品を作る。名前が未登録なら nullptr。deps: 部品へ渡す窓口の束(作る側が設定したもの)

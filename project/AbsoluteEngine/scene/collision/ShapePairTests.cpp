@@ -109,9 +109,11 @@ CollisionResult SphereAabb(const SphereShape& sphere, const ShapePlacement& ps, 
   return PushOutAlongMinAxis(toFace, delta, radius);
 }
 
-CollisionResult Flip(CollisionResult result) {
-  result.normal = {-result.normal.x, -result.normal.y, -result.normal.z};
-  return result;
+CollisionResult Flip(const CollisionResult& result) {
+  // 元の結果は書き換えず、コピーした方の法線だけを反転して返す
+  CollisionResult flipped = result;
+  flipped.normal = {-result.normal.x, -result.normal.y, -result.normal.z};
+  return flipped;
 }
 
 } // namespace ShapePairTests

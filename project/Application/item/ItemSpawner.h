@@ -19,5 +19,5 @@ public:
   // spawner: アイテムを置く窓口。query: 出したアイテムが、自機を探すために持つ窓口。
   // upgradeState: 自機の強化の状態(吸い寄せ範囲の強化を読む。所有しない。アイテムより長く生きること)
   static void Spawn(AbsoluteEngine::ISpawner &spawner, AbsoluteEngine::ISceneQuery &query, const ItemDefinition &item, const ItemPickupSettings &settings, const ItemUpgradeSettings &upgrade, const PlayerUpgradeState &upgradeState, const Vector3 &position,
-                    std::function<void()> onCollected);
+                    const std::function<void()> &onCollected);
 };

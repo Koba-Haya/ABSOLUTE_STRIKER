@@ -18,12 +18,12 @@ constexpr float kThresholdAllGone = 1.0f;
 
 } // namespace
 
-void BossDefeatVisual::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, std::shared_ptr<AbsoluteEngine::GameObject> shards,
+void BossDefeatVisual::Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shell, const std::shared_ptr<AbsoluteEngine::GameObject> &shards,
                              const BossShardInfo &shardInfo, float crackEndThreshold, const BossCrackShape &crackShape,
                              const BossDefeatSettings &settings) {
   // 前の演出の値(光線、欠片、爆破の球、粒の目的地など)を残さない。目的地は、Begin のあとに SetFlightTarget で設定する
   Reset();
-  shell_ = std::move(shell);
+  shell_ = shell;
   crackEnd_ = std::clamp(crackEndThreshold, 0.0f, kThresholdAllGone);
   crackShape_ = crackShape;
   settings_ = settings;
@@ -31,7 +31,7 @@ void BossDefeatVisual::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, 
   // 欠片があれば、外殻を消して、欠片へ差し替える(割る前の外殻と、組み立てた欠片は、同じ形に見える)。
   // 欠片の準備に失敗したときは、shatter_ が有効にならないので、外殻のディゾルブで消える
   if (shards) {
-    shatter_.Begin(std::move(shards), shardInfo, settings_.shatter);
+    shatter_.Begin(shards, shardInfo, settings_.shatter);
   }
   if (shell_) {
     ApplyShell_(false, 0.0f); // 欠片へ差し替えているときは、ここで、外殻が全て消える

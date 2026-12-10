@@ -35,7 +35,7 @@ void ResultMenu::Initialize(float scale) {
   for (const EntryDefinition &entry : kEntries) {
     items.push_back({entry.label, false});
   }
-  menu_.SetItems(std::move(items));
+  menu_.SetItems(items);
 
   // パネルは、画面の下の中央に置く(高さは項目の数で決まる)
   panel_.Initialize(&font_);

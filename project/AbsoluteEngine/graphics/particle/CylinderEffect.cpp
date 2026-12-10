@@ -6,8 +6,8 @@
 #include "graphics/texture/TextureResource.h"
 #include "math/Method.h"
 
-CylinderEffect::CylinderEffect(std::shared_ptr<TextureResource> texture, const Vector3& position)
-    : BaseEffect(kLifetime, position), texture_(std::move(texture)) {
+CylinderEffect::CylinderEffect(const std::shared_ptr<TextureResource>& texture, const Vector3& position)
+    : BaseEffect(kLifetime, position), texture_(texture) {
     // 単位の筒(半径 1、高さ 1)。伸びと広がりは、毎フレームの拡大の行列で表す(頂点は作り直さない)
     MeshShapes::CylinderShapeParams shape;
     shape.divide = kDivide;

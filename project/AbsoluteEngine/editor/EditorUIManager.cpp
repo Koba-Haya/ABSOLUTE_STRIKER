@@ -31,8 +31,8 @@ constexpr float kFallbackPickRadius = 1.0f;
 // どのオブジェクトの、どの部品の変更かは、エディタが知っているので、ここで ComponentStateCommand を作る(部品は履歴の作り方を知らない)
 class ComponentEditRecorder final : public IEditRecorder {
 public:
-  ComponentEditRecorder(CommandManager* commandManager, std::shared_ptr<GameObject> target, std::string componentType)
-      : commandManager_(commandManager), target_(std::move(target)), componentType_(std::move(componentType)) {}
+  ComponentEditRecorder(CommandManager* commandManager, const std::shared_ptr<GameObject>& target, const std::string& componentType)
+      : commandManager_(commandManager), target_(target), componentType_(componentType) {}
 
   void RecordEdit(const nlohmann::json& before, const nlohmann::json& after) override {
     if (!commandManager_) return;

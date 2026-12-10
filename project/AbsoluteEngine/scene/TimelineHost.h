@@ -63,7 +63,7 @@ public:
   // onModified: データが変更されたときに呼ぶ関数(オートセーブ用。空でもよい)
   // 戻り値: Debug/Game カメラの切り替えボタンが押されたか(切り替えは、呼び出し側が行う)
   bool DrawEditorWindow(const std::string &timelineFilePath, std::optional<bool> debugCameraState,
-                        std::function<void()> onModified);
+                        const std::function<void()> &onModified);
   // エディットモード中に毎フレーム呼ぶ。選択したイベントの、仮の敵(プレビュー)の出し入れと書き戻しを行う
   void UpdatePreview(const TimelineEventPreview::AddObjectFunc &addObject,
                      const TimelineEventPreview::SelectObjectFunc &selectObject);

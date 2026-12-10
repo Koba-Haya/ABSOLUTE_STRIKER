@@ -37,9 +37,9 @@ Vector3 TimesV(const Vector3 &v, float s) {
 }
 } // namespace
 
-void BossLightBeams::Begin(std::shared_ptr<AbsoluteEngine::GameObject> shell, const BossCrackShape &crackShape, float crackLineWidth,
+void BossLightBeams::Begin(const std::shared_ptr<AbsoluteEngine::GameObject> &shell, const BossCrackShape &crackShape, float crackLineWidth,
                            const BossLightBeamSettings &settings) {
-  shell_ = std::move(shell);
+  shell_ = shell;
   crackShape_ = crackShape;
   settings_ = settings;
   beams_.clear();

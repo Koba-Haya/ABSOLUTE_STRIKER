@@ -12,7 +12,7 @@ public:
     // texture は shared_ptr で受け取る（RingEffectと同じ理由: EffectManagerはシーンをまたいで
     // 生存するシングルトンのため、呼び出し元が破棄された後もこのEffectが生きている間は
     // テクスチャが解放されないようにする）。デバイスは内部でRenderer::GetInstance()から取得する
-    CylinderEffect(std::shared_ptr<TextureResource> texture, const Vector3& position);
+    CylinderEffect(const std::shared_ptr<TextureResource>& texture, const Vector3& position);
     ~CylinderEffect() override = default;
 
     void Draw() override;

@@ -150,9 +150,9 @@ public:
     // コンストラクタ:
     //   undoAction = Undo時に実行する処理（通常 beforeJson を LoadFromString するラムダ）
     //   redoAction = Redo時に実行する処理（通常 afterJson  を LoadFromString するラムダ）
-    TimelineCommand(std::function<void()> undoAction, std::function<void()> redoAction)
-        : undoAction_(std::move(undoAction))
-        , redoAction_(std::move(redoAction)) {}
+    TimelineCommand(const std::function<void()>& undoAction, const std::function<void()>& redoAction)
+        : undoAction_(undoAction)
+        , redoAction_(redoAction) {}
 
     // Redo / 初回実行
     void Execute() override {

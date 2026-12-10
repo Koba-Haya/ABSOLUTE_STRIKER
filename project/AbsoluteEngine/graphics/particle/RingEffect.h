@@ -13,7 +13,7 @@ public:
     // EffectManagerはシーンをまたいで生存するシングルトンのため、呼び出し元(GameScene等)が
     // 破棄された後もこのEffectが生きている間はテクスチャが解放されないようにするため。
     // デバイスはUpdate()同様、内部でRenderer::GetInstance()から取得するため引数に取らない
-    RingEffect(std::shared_ptr<TextureResource> texture, const Vector3& position);
+    RingEffect(const std::shared_ptr<TextureResource>& texture, const Vector3& position);
     ~RingEffect() override = default;
 
     void Draw() override;

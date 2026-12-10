@@ -13,7 +13,7 @@ class JsonFieldReader {
 public:
     // object: 読むオブジェクト(オブジェクトでなければ、終了する)。where: エラー表示に出す、いまの場所("phases[1]" など)。
     // filePath: エラー表示に出す、読んでいるファイルの場所。label: エラー表示に出す、何のファイルか("boss balance" など)
-    JsonFieldReader(const nlohmann::json& object, std::string where, std::string filePath, std::string label);
+    JsonFieldReader(const nlohmann::json& object, const std::string& where, const std::string& filePath, const std::string& label);
 
     // 数値の項目を読む。無い、数値でない、範囲(minValue 以上、maxValue 以下)の外のときは、終了する
     float Float(const char* key, float minValue, float maxValue = std::numeric_limits<float>::max()) const;

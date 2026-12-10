@@ -8,8 +8,8 @@ namespace {
 constexpr float kHpBoundaryEpsilon = 0.0001f;
 } // namespace
 
-BossBalance::BossBalance(int maxHp, std::array<BossPhaseBalance, kBossPhaseCount> phases, const BossShieldParams& shield)
-    : maxHp_(maxHp), phases_(std::move(phases)), shield_(shield) {}
+BossBalance::BossBalance(int maxHp, const std::array<BossPhaseBalance, kBossPhaseCount>& phases, const BossShieldParams& shield)
+    : maxHp_(maxHp), phases_(phases), shield_(shield) {}
 
 const BossPhaseBalance& BossBalance::GetPhase_(BossPhase phase) const {
     const std::size_t index = static_cast<std::size_t>(phase);

@@ -34,6 +34,9 @@ std::wstring Utf8ToWide(const std::string &str) {
 }
 
 // 先頭が prefix と一致するか(大文字小文字は区別しない。Windows のファイル名に合わせる)
+// 注意: この関数と IsUnderDir の std::wstring_view は、16 バイトでも、意図して値渡しにしている。
+// wstring_view は「文字列の先頭へのポインタと長さ」だけを持つ、文字列を所有しない軽い型で、値渡しで使う前提で作られている。
+// const 参照にすると、参照をたどる手間が増えるだけで、コピーの節約にはならない(int を const 参照にするのと同じ無駄になる)
 bool StartsWithNoCase(std::wstring_view s, std::wstring_view prefix) {
   if (s.size() < prefix.size()) {
     return false;

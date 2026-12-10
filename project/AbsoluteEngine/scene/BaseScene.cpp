@@ -110,8 +110,8 @@ void BaseScene::RequestSceneChange(const std::string &sceneId) {
   navigator_.RequestChange(sceneId);
 }
 
-void BaseScene::RequestSceneChange(const std::string &sceneId, std::any payload) {
-  navigator_.RequestChange(sceneId, std::move(payload));
+void BaseScene::RequestSceneChange(const std::string &sceneId, const std::any &payload) {
+  navigator_.RequestChange(sceneId, payload);
 }
 
 void BaseScene::RequestSceneChangeKeepingPayload(const std::string &sceneId) {
@@ -366,7 +366,7 @@ void BaseScene::DrawTimelineEditorUI() {
     // ボタンが押されたら、状態の持ち主であるシーンが切り替える
     const std::optional<bool> debugCameraState = GetDebugCameraState();
     const bool debugCameraToggled =
-        timeline_->DrawEditorWindow(GetTimelineFilePath(), debugCameraState, std::move(onModified));
+        timeline_->DrawEditorWindow(GetTimelineFilePath(), debugCameraState, onModified);
     if (debugCameraToggled && debugCameraState.has_value()) {
         SetDebugCameraEnabled(!*debugCameraState);
     }
