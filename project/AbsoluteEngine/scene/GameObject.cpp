@@ -17,7 +17,7 @@ void GameObject::AddChild(std::shared_ptr<GameObject> child) {
   }
 }
 
-void GameObject::RemoveChild(std::shared_ptr<GameObject> child) {
+void GameObject::RemoveChild(const std::shared_ptr<GameObject>& child) {
   auto it = std::find(children_.begin(), children_.end(), child);
   if (it != children_.end()) {
     (*it)->parent_.reset();

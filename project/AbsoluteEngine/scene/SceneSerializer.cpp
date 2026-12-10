@@ -204,7 +204,7 @@ bool SceneSerializer::Deserialize(const std::string& filepath, std::vector<std::
   return true;
 }
 
-std::shared_ptr<GameObject> SceneSerializer::CopyGameObject(std::shared_ptr<GameObject> src, const ComponentDeps& deps) {
+std::shared_ptr<GameObject> SceneSerializer::CopyGameObject(const std::shared_ptr<GameObject>& src, const ComponentDeps& deps) {
   if (!src) return nullptr;
   json j = SerializeGameObject(src, true); // コピー時はフルシリアライズ
   return DeserializeGameObject(j, deps);
@@ -229,7 +229,7 @@ bool SceneSerializer::DeserializeFromString(const std::string& jsonString, std::
   return true;
 }
 
-bool SceneSerializer::SavePrefab(const std::string& filepath, std::shared_ptr<GameObject> obj) {
+bool SceneSerializer::SavePrefab(const std::string& filepath, const std::shared_ptr<GameObject>& obj) {
   if (!obj) return false;
   
   json j = SerializeGameObject(obj, true);

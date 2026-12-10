@@ -21,7 +21,7 @@ public:
   // canDrop は「そのアイテムを今出す意味があるか」を返す関数(例: 上限に達したロックオン強化は出さない)。
   // false を返したアイテムは、当たっても出さない。
   template <typename CanDropFn>
-  const ItemDefinition *Roll(const std::string &enemyName, CanDropFn canDrop) {
+  const ItemDefinition *Roll(const std::string &enemyName, const CanDropFn &canDrop) {
     const auto it = rules_.find(enemyName);
     if (it == rules_.end()) return nullptr;
     for (const DropRule &rule : it->second) {

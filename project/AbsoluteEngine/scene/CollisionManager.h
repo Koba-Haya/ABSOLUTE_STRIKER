@@ -18,7 +18,7 @@ public:
     void Update(const std::vector<std::shared_ptr<GameObject>>& rootObjects);
 
 private:
-    void CollectColliders(std::shared_ptr<GameObject> obj, std::vector<ColliderComponent*>& outColliders);
+    void CollectColliders(const std::shared_ptr<GameObject>& obj, std::vector<ColliderComponent*>& outColliders);
     // a と b の衝突を、形状のクラスに調べさせる(結果の法線は、a を押し出す向き)
     CollisionResult CheckCollision(const ColliderComponent& a, const ColliderComponent& b) const;
     void ResolvePenetration(ColliderComponent* a, ColliderComponent* b, const CollisionResult& result);

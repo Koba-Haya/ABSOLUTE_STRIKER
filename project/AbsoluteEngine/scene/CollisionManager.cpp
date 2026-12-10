@@ -9,7 +9,7 @@
 
 namespace AbsoluteEngine {
 
-void CollisionManager::CollectColliders(std::shared_ptr<GameObject> obj, std::vector<ColliderComponent*>& outColliders) {
+void CollisionManager::CollectColliders(const std::shared_ptr<GameObject>& obj, std::vector<ColliderComponent*>& outColliders) {
     if (!obj || !obj->IsActive()) return;
 
     auto collider = obj->GetComponent<ColliderComponent>();

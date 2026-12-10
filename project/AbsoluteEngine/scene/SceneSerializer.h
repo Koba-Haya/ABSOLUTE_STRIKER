@@ -19,11 +19,11 @@ public:
   static bool DeserializeFromString(const std::string& jsonString, std::vector<std::shared_ptr<GameObject>>& outRootObjects, const ComponentDeps& deps);
 
   // プレハブの保存と読み込み
-  static bool SavePrefab(const std::string& filepath, std::shared_ptr<GameObject> obj);
+  static bool SavePrefab(const std::string& filepath, const std::shared_ptr<GameObject>& obj);
   static std::shared_ptr<GameObject> LoadPrefab(const std::string& filepath, const ComponentDeps& deps);
 
   // オブジェクトのディープコピーを作成（シリアライズの仕組みを利用）
-  static std::shared_ptr<GameObject> CopyGameObject(std::shared_ptr<GameObject> src, const ComponentDeps& deps);
+  static std::shared_ptr<GameObject> CopyGameObject(const std::shared_ptr<GameObject>& src, const ComponentDeps& deps);
 };
 
 } // namespace AbsoluteEngine

@@ -453,7 +453,7 @@ void EditorUIManager::HandleMousePicking(const SceneWorld::ObjectList& rootObjec
   }
 }
 
-void EditorUIManager::CheckIntersection(std::shared_ptr<GameObject> obj, const Vector3& rayOrigin, const Vector3& rayDir, std::shared_ptr<GameObject>& hitObject, float& minT) {
+void EditorUIManager::CheckIntersection(const std::shared_ptr<GameObject>& obj, const Vector3& rayOrigin, const Vector3& rayDir, std::shared_ptr<GameObject>& hitObject, float& minT) {
   if (!obj) return;
 
   // レイが当たったら、今までで一番近いものとして覚える
@@ -605,7 +605,7 @@ void EditorUIManager::SelectObject(const std::shared_ptr<GameObject>& obj) {
     }
 }
 
-void EditorUIManager::DrawGameObjectNode(std::shared_ptr<GameObject> obj, SceneWorld& world) {
+void EditorUIManager::DrawGameObjectNode(const std::shared_ptr<GameObject>& obj, SceneWorld& world) {
   if (!obj) return;
 
   ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth;

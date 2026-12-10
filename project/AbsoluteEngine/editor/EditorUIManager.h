@@ -63,14 +63,14 @@ private:
   void DrawAssetBrowser(SceneWorld& world);
   void DrawPrefabsBrowser(SceneWorld& world);
   void DrawHierarchy(SceneWorld& world);
-  void DrawGameObjectNode(std::shared_ptr<GameObject> obj, SceneWorld& world);
+  void DrawGameObjectNode(const std::shared_ptr<GameObject>& obj, SceneWorld& world);
   void DrawInspector(SceneWorld& world);
   void DrawViewport(SceneWorld& world, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix);
   void DrawPostProcessSettings();
   void HandleShortcuts(SceneWorld& world, EditorCamera* camera);
   
   void HandleMousePicking(const SceneWorld::ObjectList& rootObjects, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix);
-  void CheckIntersection(std::shared_ptr<GameObject> obj, const Vector3& rayOrigin, const Vector3& rayDir, std::shared_ptr<GameObject>& hitObject, float& minT);
+  void CheckIntersection(const std::shared_ptr<GameObject>& obj, const Vector3& rayOrigin, const Vector3& rayDir, std::shared_ptr<GameObject>& hitObject, float& minT);
   void DrawColliderDebug(const SceneWorld::ObjectList& rootObjects, const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix, const ImVec2& vMin, const ImVec2& vMax);
 
   // タイムラインイベント選択時のインスペクタ専用UI（タスク15）
