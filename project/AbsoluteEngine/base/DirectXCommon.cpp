@@ -28,39 +28,27 @@ D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandle(
 #include <dxgidebug.h>
 #endif
 
-namespace {
-// 遅延解放で預かっている資源と、フレーム番号。
-// 静的な破棄の順序の問題を避けるため、関数の中の静的変数(使われるときに作られ、プログラムの終わりまで残す)で持つ
-struct DeferredReleaseState {
-  std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> pending;
-  uint64_t frameCounter = 0;
-  bool accepting = false; // DirectXCommon が生きている間だけ true
-};
-
-DeferredReleaseState &GetDeferredState() {
-  static DeferredReleaseState *state = new DeferredReleaseState(); // 破棄しない(終了処理の順序によらず、安全に参照できる)
-  return *state;
-}
-} // namespace
-
 void DirectXCommon::DeferRelease(Microsoft::WRL::ComPtr<ID3D12Resource> resource) {
-  DeferredReleaseState &state = GetDeferredState();
-  if (!resource || !state.accepting) {
-    return; // 預かれない(DirectXCommon がない)ときは、ここで resource が解放される
+  if (!resource || !sLiveInstance_) {
+    return; // 預かれない(DirectXCommon が生きていない)ときは、ここで resource が解放される
   }
-  state.pending.push_back(std::move(resource));
+  // 持ち主を、預かりの一覧へ移す(ComPtr のコピーだと参照の数が一時的に増えるだけなので、move で渡す)
+  sLiveInstance_->deferredReleases_.push_back(std::move(resource));
 }
 
 uint64_t DirectXCommon::GetFrameCounter() {
-  return GetDeferredState().frameCounter;
+  return sLiveInstance_ ? sLiveInstance_->frameCounter_ : kNoFrame;
 }
 
 DirectXCommon::DirectXCommon() {}
 
 DirectXCommon::~DirectXCommon() {
-  // 預かっている資源をここで手放し、以降は預からない(デバイスより長く資源を持たないため)
-  GetDeferredState().pending.clear();
-  GetDeferredState().accepting = false;
+  // 以降は預からない(このあとに渡された資源は、すぐに解放される)。
+  // 預かっている資源は、デバイス(メンバ)より先に、ここで手放す(デバイスより長く資源を持たないため)
+  if (sLiveInstance_ == this) {
+    sLiveInstance_ = nullptr;
+  }
+  deferredReleases_.clear();
   if (fenceEvent_) {
     CloseHandle(fenceEvent_);
     fenceEvent_ = nullptr;
@@ -92,7 +80,10 @@ void DirectXCommon::Initialize(const InitParams &params) {
     }
   }
 
-  GetDeferredState().accepting = true; // 以降、資源の遅延解放を受け付ける
+  // 以降、資源の遅延解放を受け付ける(DeferRelease が、このオブジェクトへ預ける)。
+  // 同時に 2 つの DirectXCommon を動かす作りではないので、すでに別のものがいれば止める
+  assert((sLiveInstance_ == nullptr || sLiveInstance_ == this) && "DirectXCommon: 2 つ目を初期化しようとした");
+  sLiveInstance_ = this;
   CreateDeviceAndFactory_();
   ChooseAdapter_();
   CreateCommandObjects_();
@@ -148,8 +139,8 @@ void DirectXCommon::EndFrame() {
   }
 
   // GPU の完了を待ったあとなので、今フレームの命令が参照していた資源は、もう解放してよい。預かっていた資源を解放し、次のフレームへ進む
-  GetDeferredState().pending.clear();
-  ++GetDeferredState().frameCounter;
+  deferredReleases_.clear();
+  ++frameCounter_;
 
   // GPU の完了を待ったあとなので、この時点で今フレームの計測結果を読める
   gpuTimer_.Collect();

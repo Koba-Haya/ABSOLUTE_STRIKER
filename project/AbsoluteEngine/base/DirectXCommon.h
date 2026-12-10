@@ -28,6 +28,13 @@ public:
 	DirectXCommon();
 	~DirectXCommon();
 
+	// 遅延解放の窓口(static 関数)は、「今生きている DirectXCommon」を指す sLiveInstance_ を通して、このオブジェクトを使う。
+	// コピーや move をすると、指している先と実体が食い違うので、どちらも禁止する
+	DirectXCommon(const DirectXCommon&) = delete;
+	DirectXCommon& operator=(const DirectXCommon&) = delete;
+	DirectXCommon(DirectXCommon&&) = delete;
+	DirectXCommon& operator=(DirectXCommon&&) = delete;
+
 	// スクショ相当の初期化（デバイス/コマンド/スワップチェーン/深度/各種ヒープ/RTV初期化/DSV初期化/フェンス/ビューポート/シザー/DCX）
 	void Initialize(const InitParams& params);
 
@@ -116,9 +123,15 @@ public:
 	// 背景: テクスチャのアップロードの命令は、フレームのコマンドリストに積まれ、実行はフレームの最後。
 	//       その前にテクスチャ(や転送用バッファ)を解放すると、GPU が解放済みのメモリを読み、デバイスが外れる(DEVICE_HUNG)。
 	// 描画の資源を持つクラスのデストラクタが、自分の資源を、解放せずにこれへ渡す。
-	// DirectXCommon の破棄後(終了処理の中)に渡されたものは、すぐに解放する
+	// DirectXCommon が生きていないとき(Initialize の前、破棄の後。終了処理の中で、キャッシュのテクスチャが消えるときなど)に
+	// 渡されたものは、預からずに、すぐに解放する(デバイスがもう無いので、GPU の実行を待つ必要がない)。
+	// static にしている理由: 資源を持つクラス(テクスチャなど)は、キャッシュに入ったまま DirectXCommon より後に消えることがあり、
+	// DirectXCommon への参照を持たせると、消えた後の DirectXCommon を触ってしまうため
 	static void DeferRelease(Microsoft::WRL::ComPtr<ID3D12Resource> resource);
-	// いま積んでいるフレームの番号(EndFrame のたびに 1 増える)。「資源が作られたフレームの中で破棄された」ことの検出に使う
+	// GetFrameCounter が、DirectXCommon が生きていないときに返す値(どのフレームとも一致しない)
+	static constexpr uint64_t kNoFrame = UINT64_MAX;
+	// いま積んでいるフレームの番号(EndFrame のたびに 1 増える)。「資源が作られたフレームの中で破棄された」ことの検出に使う。
+	// DirectXCommon が生きていないときは kNoFrame
 	static uint64_t GetFrameCounter();
 
 	ID3D12Resource* GetCurrentBackBuffer() const {
@@ -187,6 +200,16 @@ private:
 
 	// デバイスが外れたことを、すでにログへ出したか(1 回だけ出すため)
 	bool deviceRemovedLogged_ = false;
+
+	// --- 資源の遅延解放(DeferRelease) ---
+	// 今生きている DirectXCommon(Initialize で自分を入れ、デストラクタで nullptr に戻す。所有しない)。
+	// 生のポインタにしている理由: プログラムの終わりの静的な破棄の中で触られても、ポインタには壊す処理がないので、
+	// 「消えた後のものを触る」ことが起きない(nullptr なら、預からずにすぐ解放する)
+	inline static DirectXCommon* sLiveInstance_ = nullptr;
+	// GPU の実行が終わるまで預かっている資源(EndFrame で、完了を待ったあとに解放する)
+	std::vector<ComPtr<ID3D12Resource>> deferredReleases_;
+	// いま積んでいるフレームの番号(EndFrame のたびに 1 増える)
+	uint64_t frameCounter_ = 0;
 
 	// GPU 時間の計測。frameTimerSlot_ は 1 フレーム全体("Frame")の区間番号
 	GpuTimer gpuTimer_;
