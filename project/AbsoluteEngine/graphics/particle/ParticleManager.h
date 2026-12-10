@@ -18,7 +18,9 @@
 class DirectXCommon;
 class TextureResource;
 #include "UnifiedPipeline.h"
+#include "GpuConstantBuffer.h"
 #include "GpuMesh.h"
+#include "GpuUploadArray.h"
 
 // 加速度フィールド（範囲内の粒子に加速度を与える）
 struct AccelerationField {
@@ -122,77 +124,30 @@ private:
     void EnsureQuadGeometry_();
 
 private:
+    // 1 つのグループ(同じテクスチャ、同じ描き方の粒の集まり)。
+    // GPU の資源(バッファ、ディスクリプタ)は、それぞれを持つ部品(GpuUploadArray、GpuConstantBuffer、SrvHandle)が
+    // 後片付けまで受け持つので、このクラスは、デストラクタもコピーも move も書かない(Rule of Zero)。
+    // コピーは、部品がコピーできないので、自動で禁止になる。move は、コンパイラが部品ごとの move を組み合わせて作る
     struct ParticleGroup {
-        ~ParticleGroup() {
-            if (instanceMapped && instanceBuffer) {
-                instanceBuffer->Unmap(0, nullptr);
-                instanceMapped = nullptr;
-            }
-            if (materialMapped && materialCB) {
-                materialCB->Unmap(0, nullptr);
-                materialMapped = nullptr;
-            }
-            instanceSrv.Reset();
-        }
-
-        ParticleGroup() = default;
-        ParticleGroup(const ParticleGroup&) = delete;
-        ParticleGroup& operator=(const ParticleGroup&) = delete;
-
-        ParticleGroup(ParticleGroup&& other) noexcept
-            : texture(std::move(other.texture)),
-              textureSrvGpu(other.textureSrvGpu),
-              particles(std::move(other.particles)),
-              maxInstances(other.maxInstances),
-              instanceLimit(other.instanceLimit),
-              activeInstanceCount(other.activeInstanceCount),
-              instanceBuffer(std::move(other.instanceBuffer)),
-              instanceMapped(other.instanceMapped),
-              instanceSrv(std::move(other.instanceSrv)),
-              instanceSrvGpu(other.instanceSrvGpu),
-              materialCB(std::move(other.materialCB)),
-              materialMapped(other.materialMapped),
-              softAlpha(other.softAlpha),
-              afterClouds(other.afterClouds) {
-            other.textureSrvGpu = {};
-            other.maxInstances = 0;
-            other.instanceLimit = 0;
-            other.activeInstanceCount = 0;
-            other.instanceMapped = nullptr;
-            other.instanceSrvGpu = {};
-            other.materialMapped = nullptr;
-        }
-
-        ParticleGroup& operator=(ParticleGroup&& other) noexcept {
-            if (this != &other) {
-                this->~ParticleGroup();
-                new (this) ParticleGroup(std::move(other));
-            }
-            return *this;
-        }
-
         std::shared_ptr<TextureResource> texture;
         D3D12_GPU_DESCRIPTOR_HANDLE textureSrvGpu{};
 
         std::list<Particle> particles;
 
-        uint32_t maxInstances = 0;
-        uint32_t instanceLimit = 0;
-        uint32_t activeInstanceCount = 0;
+        uint32_t instanceLimit = 0;       // 今描く粒の上限(instances.Count() 以下。SetGroupInstanceLimit で変える)
+        uint32_t activeInstanceCount = 0; // 今のフレームで instances に書いた粒の数
 
-        // StructuredBuffer (t1)
-        ComPtr<ID3D12Resource> instanceBuffer;
-        ParticleForGPU* instanceMapped = nullptr;
+        // StructuredBuffer (t1)。粒ごとの変換と色。要素の数が、このグループで描ける粒の最大数
+        GpuUploadArray<ParticleForGPU> instances;
         SrvHandle instanceSrv;
         D3D12_GPU_DESCRIPTOR_HANDLE instanceSrvGpu{};
 
         // Material (b0)
-        ComPtr<ID3D12Resource> materialCB;
-        ParticleMaterialData* materialMapped = nullptr;
+        GpuConstantBuffer<ParticleMaterialData> material;
 
-        // 「柔らかいアルファ」のグループか(Draw の filter で選ぶ)。メンバ宣言の順は、上のムーブコンストラクタの初期化の順と合わせる
+        // 「柔らかいアルファ」のグループか(Draw の filter で選ぶ)
         bool softAlpha = false;
-        // 「雲のあとに描く」グループか(Draw の filter で選ぶ)。上のムーブコンストラクタの初期化の順と合わせる
+        // 「雲のあとに描く」グループか(Draw の filter で選ぶ)
         bool afterClouds = false;
     };
 

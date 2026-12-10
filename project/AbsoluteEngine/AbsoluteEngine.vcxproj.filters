@@ -207,6 +207,9 @@
     <ClCompile Include="graphics\primitive\GpuMesh.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
+    <ClCompile Include="graphics\primitive\MappedUploadBuffer.cpp">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClCompile>
     <ClCompile Include="graphics\primitive\MeshShapes.cpp">
       <Filter>engine\graphics\primitive</Filter>
     </ClCompile>
@@ -518,6 +521,12 @@
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\GpuMesh.h">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\primitive\GpuUploadArray.h">
+      <Filter>engine\graphics\primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="graphics\primitive\MappedUploadBuffer.h">
       <Filter>engine\graphics\primitive</Filter>
     </ClInclude>
     <ClInclude Include="graphics\primitive\MeshShapes.h">

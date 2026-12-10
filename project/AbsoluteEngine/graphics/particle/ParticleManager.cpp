@@ -69,7 +69,6 @@ bool ParticleManager::CreateParticleGroup(const std::string& name, const std::st
     ParticleGroup g{};
     g.softAlpha = softAlpha;
     g.afterClouds = afterClouds;
-    g.maxInstances = maxInstances;
     g.instanceLimit = maxInstances;
     g.activeInstanceCount = 0;
 
@@ -78,13 +77,15 @@ bool ParticleManager::CreateParticleGroup(const std::string& name, const std::st
     assert(g.texture);
     g.textureSrvGpu = g.texture->GetSrvGpu();
 
-    // StructuredBuffer (t1)
-    g.instanceBuffer = CreateBufferResource(device_, sizeof(ParticleForGPU) * maxInstances);
-    g.instanceBuffer->Map(0, nullptr, reinterpret_cast<void**>(&g.instanceMapped));
+    // StructuredBuffer (t1): 粒ごとの変換と色。描く前に Update が書くが、念のため単位行列と白で埋めておく
+    if (!g.instances.Initialize(device_.Get(), maxInstances)) {
+        assert(false && "ParticleManager: 粒のバッファを作れない");
+        return false;
+    }
     for (uint32_t i = 0; i < maxInstances; ++i) {
-        g.instanceMapped[i].WVP = MakeIdentity4x4();
-        g.instanceMapped[i].World = MakeIdentity4x4();
-        g.instanceMapped[i].color = { 1,1,1,1 };
+        g.instances[i].WVP = MakeIdentity4x4();
+        g.instances[i].World = MakeIdentity4x4();
+        g.instances[i].color = { 1,1,1,1 };
     }
 
     D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -92,27 +93,27 @@ bool ParticleManager::CreateParticleGroup(const std::string& name, const std::st
     srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
     srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
     srvDesc.Buffer.FirstElement = 0;
-    srvDesc.Buffer.NumElements = maxInstances;
-    srvDesc.Buffer.StructureByteStride = sizeof(ParticleForGPU);
+    srvDesc.Buffer.NumElements = g.instances.Count();
+    srvDesc.Buffer.StructureByteStride = g.instances.Stride();
     srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
 
     SrvAllocator* alloc = &dx_->GetSrvAllocator();
     uint32_t index = alloc->Allocate();
     g.instanceSrv = SrvHandle(alloc, index);
-    device_->CreateShaderResourceView(g.instanceBuffer.Get(), &srvDesc, alloc->Cpu(index));
+    device_->CreateShaderResourceView(g.instances.GetResource(), &srvDesc, alloc->Cpu(index));
     g.instanceSrvGpu = alloc->Gpu(index);
 
-    // Material CB (b0)
-    {
-        g.materialCB = CreateBufferResource(device_, sizeof(ParticleMaterialData));
-
-        g.materialCB->Map(0, nullptr, reinterpret_cast<void**>(&g.materialMapped));
-        g.materialMapped->color = { 1,1,1,1 };
-        g.materialMapped->enableLighting = 0;
-        g.materialMapped->pad[0] = g.materialMapped->pad[1] = g.materialMapped->pad[2] = 0.0f;
-        g.materialMapped->uvTransform = MakeIdentity4x4();
+    // Material CB (b0)。作ると中身は 0 で埋まるので、0 でない値だけを書く
+    if (!g.material.Initialize(device_.Get())) {
+        assert(false && "ParticleManager: 粒の見た目の定数バッファを作れない");
+        return false;
     }
+    ParticleMaterialData* material = g.material.Get();
+    material->color = { 1,1,1,1 };
+    material->enableLighting = 0;
+    material->uvTransform = MakeIdentity4x4();
 
+    // g の部品(バッファ、ディスクリプタ)の持ち主を、一覧の中の要素へ移す(コピーはできないので move)
     groups_.emplace(name, std::move(g));
     return true;
 }
@@ -123,7 +124,7 @@ void ParticleManager::SetGroupInstanceLimit(const std::string& name, uint32_t li
         return;
     }
     ParticleGroup& g = it->second;
-    g.instanceLimit = std::min(limit, g.maxInstances);
+    g.instanceLimit = std::min(limit, g.instances.Count());
 }
 
 void ParticleManager::ClearParticleGroup(const std::string& name) {
@@ -180,7 +181,7 @@ void ParticleManager::Update(float deltaTime) {
 
     for (auto& kv : groups_) {
         ParticleGroup& g = kv.second;
-        if (!g.instanceMapped) {
+        if (!g.instances.IsReady()) {
             continue;
         }
 
@@ -215,9 +216,9 @@ void ParticleManager::Update(float deltaTime) {
                 const Vector3 scale = p.changesScale ? Lerp(p.transform.scale, p.endScale, t) : p.transform.scale;
                 Matrix4x4 world = MakeBillboardMatrix_(scale, p.transform.rotate, p.transform.translate, view);
                 Matrix4x4 wvp = Multiply(world, Multiply(view, proj));
-                g.instanceMapped[gpuIndex].World = world;
-                g.instanceMapped[gpuIndex].WVP = wvp;
-                g.instanceMapped[gpuIndex].color = { p.color.x, p.color.y, p.color.z, alpha };
+                g.instances[gpuIndex].World = world;
+                g.instances[gpuIndex].WVP = wvp;
+                g.instances[gpuIndex].color = { p.color.x, p.color.y, p.color.z, alpha };
                 ++gpuIndex;
             }
 
@@ -255,7 +256,7 @@ void ParticleManager::DrawInternal(ID3D12GraphicsCommandList* cmdList, ParticleD
 
         // RootParameter の並びは UnifiedPipeline::MakeParticleDesc に対応
         // 0: CBV(b0) / 1: Texture(t0) / 2: Instancing(t1)
-        cmdList->SetGraphicsRootConstantBufferView(0, g.materialCB->GetGPUVirtualAddress());
+        cmdList->SetGraphicsRootConstantBufferView(0, g.material.GetGpuAddress());
         cmdList->SetGraphicsRootDescriptorTable(1, g.textureSrvGpu);
         cmdList->SetGraphicsRootDescriptorTable(2, g.instanceSrvGpu);
 

@@ -1,9 +1,9 @@
 #pragma once
 #include <d3d12.h>
-#include <wrl.h>
+#include <type_traits>
 
-#include "DirectXResourceUtils.h"
 #include "GpuAlignment.h"
+#include "MappedUploadBuffer.h"
 
 /// <summary>
 /// 型 T の内容を、GPU のシェーダへ渡す定数バッファ(1 つ分)。
@@ -13,47 +13,33 @@
 /// 書き込む型を間違えられないようにした。
 ///
 /// 使い方: Initialize(1 回)-> Get() で書き込む(毎フレーム)-> GetGpuAddress() をルートパラメータに渡す。
-/// 注意: 作ったときに 1 回だけ Map し、壊すまで Map したまま使う(アップロード用のヒープなので、Map したままでよい)。
+/// 注意: 作ったときに 1 回だけ Map し、壊すまで Map したまま使う(Map と Unmap の管理は MappedUploadBuffer に任せる)。
 ///       エンジンは毎フレームの終わりに GPU を待つので、毎フレーム書き換えてよい。ただし、1 フレームのうちに、
 ///       同じ定数バッファを、違う値で 2 回描くことはできない(最後に書いた値で、両方が描かれる)。
+///       コピーはできない。move はできる(持っているクラスを、vector や map に入れて動かせる)。
 /// </summary>
 template <typename T> class GpuConstantBuffer {
-public:
-  GpuConstantBuffer() = default;
-  ~GpuConstantBuffer() {
-    if (buffer_ && mapped_) {
-      buffer_->Unmap(0, nullptr);
-    }
-  }
-  // Map した先のポインタを 2 つが持つと、片方を壊したときに、もう片方が壊れた先へ書くので、コピーは禁止する
-  GpuConstantBuffer(const GpuConstantBuffer &) = delete;
-  GpuConstantBuffer &operator=(const GpuConstantBuffer &) = delete;
+  // GPU へは、メモリの中身をそのまま渡すので、コピーの処理を持たない(memcpy してよい)型だけを受け付ける
+  static_assert(std::is_trivially_copyable_v<T>, "GpuConstantBuffer: T must be trivially copyable");
 
+public:
   /// <summary>定数バッファを作って、Map する。中身は T の既定の値(値初期化)で埋める</summary>
   /// <returns>作れたら true</returns>
   bool Initialize(ID3D12Device *device) {
-    buffer_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(static_cast<UINT64>(sizeof(T))));
-    if (!buffer_) {
+    if (!buffer_.Create(device, GpuAlignment::AlignConstantBuffer(static_cast<UINT64>(sizeof(T))))) {
       return false;
     }
-    void *mapped = nullptr;
-    if (FAILED(buffer_->Map(0, nullptr, &mapped)) || !mapped) {
-      buffer_.Reset();
-      return false;
-    }
-    mapped_ = static_cast<T *>(mapped);
-    *mapped_ = T{};
+    *Get() = T{};
     return true;
   }
 
   /// 書き込み先(Initialize の前、または失敗したときは nullptr)
-  T *Get() { return mapped_; }
+  T *Get() { return static_cast<T *>(buffer_.GetMapped()); }
   /// シェーダへ渡すアドレス(Initialize の前は 0)
-  D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const { return buffer_ ? buffer_->GetGPUVirtualAddress() : 0; }
+  D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const { return buffer_.GetGpuAddress(); }
   /// 使える状態か
-  bool IsReady() const { return mapped_ != nullptr; }
+  bool IsReady() const { return buffer_.IsReady(); }
 
 private:
-  Microsoft::WRL::ComPtr<ID3D12Resource> buffer_;
-  T *mapped_ = nullptr;
+  MappedUploadBuffer buffer_; // バッファと Map の持ち主(デストラクタ、move は、これに任せる)
 };

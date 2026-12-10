@@ -167,6 +167,7 @@
     <ClCompile Include="graphics\particle\PlaneHitEffect.cpp" />
     <ClCompile Include="graphics\pipeline\UnifiedPipeline.cpp" />
     <ClCompile Include="graphics\primitive\GpuMesh.cpp" />
+    <ClCompile Include="graphics\primitive\MappedUploadBuffer.cpp" />
     <ClCompile Include="graphics\primitive\MeshShapes.cpp" />
     <ClCompile Include="graphics\primitive\PrimitiveDrawer.cpp" />
     <ClCompile Include="graphics\primitive\ArcRing.cpp" />
@@ -287,6 +288,8 @@
     <ClInclude Include="graphics\pipeline\UnifiedPipeline.h" />
     <ClInclude Include="graphics\primitive\GpuConstantBuffer.h" />
     <ClInclude Include="graphics\primitive\GpuMesh.h" />
+    <ClInclude Include="graphics\primitive\GpuUploadArray.h" />
+    <ClInclude Include="graphics\primitive\MappedUploadBuffer.h" />
     <ClInclude Include="graphics\primitive\MeshShapes.h" />
     <ClInclude Include="graphics\primitive\PrimitiveDrawer.h" />
     <ClInclude Include="graphics\primitive\ArcRing.h" />
