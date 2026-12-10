@@ -1,4 +1,5 @@
 #include "TornadoMesh.h"
+#include "DirectXResourceUtils.h"
 #include "GpuAlignment.h"
 
 #include "Method.h"
@@ -13,26 +14,6 @@ constexpr uint32_t kAroundSegments = 48;
 constexpr uint32_t kAlongSegments = 20;
 
 } // namespace
-
-Microsoft::WRL::ComPtr<ID3D12Resource> TornadoMesh::CreateUploadBuffer_(ID3D12Device* device, UINT64 size) {
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-
-    D3D12_RESOURCE_DESC desc{};
-    desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    desc.Width = size;
-    desc.Height = 1;
-    desc.DepthOrArraySize = 1;
-    desc.MipLevels = 1;
-    desc.SampleDesc.Count = 1;
-    desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-    Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
-    const HRESULT hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-        D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&buffer));
-    if (FAILED(hr)) return nullptr;
-    return buffer;
-}
 
 bool TornadoMesh::Initialize(ID3D12Device* device) {
     if (!device) return false;
@@ -59,19 +40,14 @@ bool TornadoMesh::Initialize(ID3D12Device* device) {
 
     const UINT64 vertexBytes = sizeof(Vector2) * vertices.size();
     const UINT64 indexBytes = sizeof(uint16_t) * indices.size();
-    vertexBuffer_ = CreateUploadBuffer_(device, vertexBytes);
-    indexBuffer_ = CreateUploadBuffer_(device, indexBytes);
-    transformCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-    paramsCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
+    vertexBuffer_ = TryCreateUploadBuffer(device, vertexBytes);
+    indexBuffer_ = TryCreateUploadBuffer(device, indexBytes);
+    transformCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
+    paramsCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
     if (!IsReady()) return false;
 
-    void* mapped = nullptr;
-    vertexBuffer_->Map(0, nullptr, &mapped);
-    std::memcpy(mapped, vertices.data(), vertexBytes);
-    vertexBuffer_->Unmap(0, nullptr);
-    indexBuffer_->Map(0, nullptr, &mapped);
-    std::memcpy(mapped, indices.data(), indexBytes);
-    indexBuffer_->Unmap(0, nullptr);
+    FillUploadBuffer(vertexBuffer_.Get(), vertices.data(), vertexBytes);
+    FillUploadBuffer(indexBuffer_.Get(), indices.data(), indexBytes);
     transformCB_->Map(0, nullptr, reinterpret_cast<void**>(&transformMapped_));
     paramsCB_->Map(0, nullptr, reinterpret_cast<void**>(&paramsMapped_));
 

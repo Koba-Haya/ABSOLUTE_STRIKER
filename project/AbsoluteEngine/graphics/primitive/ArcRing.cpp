@@ -1,4 +1,5 @@
 #include "ArcRing.h"
+#include "DirectXResourceUtils.h"
 #include "GpuAlignment.h"
 #include "BillboardMath.h"
 #include "Method.h"
@@ -14,26 +15,6 @@ constexpr UINT kQuadIndexCount = 6;
 constexpr float kQuadHalf = 1.0f;
 }
 
-Microsoft::WRL::ComPtr<ID3D12Resource> ArcRing::CreateUploadBuffer_(ID3D12Device* device, UINT64 size) {
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-
-    D3D12_RESOURCE_DESC desc{};
-    desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    desc.Width = size;
-    desc.Height = 1;
-    desc.DepthOrArraySize = 1;
-    desc.MipLevels = 1;
-    desc.SampleDesc.Count = 1;
-    desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-    Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
-    const HRESULT hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-        D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&buffer));
-    if (FAILED(hr)) return nullptr;
-    return buffer;
-}
-
 bool ArcRing::Initialize(ID3D12Device* device) {
     if (!device) return false;
 
@@ -46,23 +27,18 @@ bool ArcRing::Initialize(ID3D12Device* device) {
     };
     const uint32_t indices[kQuadIndexCount] = { 0, 1, 2, 2, 1, 3 };
 
-    vertexBuffer_ = CreateUploadBuffer_(device, sizeof(vertices));
-    indexBuffer_ = CreateUploadBuffer_(device, sizeof(indices));
-    transformCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-    paramsCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
+    vertexBuffer_ = TryCreateUploadBuffer(device, sizeof(vertices));
+    indexBuffer_ = TryCreateUploadBuffer(device, sizeof(indices));
+    transformCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
+    paramsCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
     if (!IsReady()) return false;
 
-    void* mapped = nullptr;
-    vertexBuffer_->Map(0, nullptr, &mapped);
-    std::memcpy(mapped, vertices, sizeof(vertices));
-    vertexBuffer_->Unmap(0, nullptr);
+    FillUploadBuffer(vertexBuffer_.Get(), vertices, sizeof(vertices));
     vbView_.BufferLocation = vertexBuffer_->GetGPUVirtualAddress();
     vbView_.SizeInBytes = static_cast<UINT>(sizeof(vertices));
     vbView_.StrideInBytes = sizeof(Vertex);
 
-    indexBuffer_->Map(0, nullptr, &mapped);
-    std::memcpy(mapped, indices, sizeof(indices));
-    indexBuffer_->Unmap(0, nullptr);
+    FillUploadBuffer(indexBuffer_.Get(), indices, sizeof(indices));
     ibView_.BufferLocation = indexBuffer_->GetGPUVirtualAddress();
     ibView_.SizeInBytes = static_cast<UINT>(sizeof(indices));
     ibView_.Format = DXGI_FORMAT_R32_UINT;

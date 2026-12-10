@@ -1,4 +1,5 @@
 #include "Skybox.h"
+#include "DirectXResourceUtils.h"
 #include "GpuAlignment.h"
 #include "Renderer.h"
 #include "../resources/AssetManager.h"
@@ -17,18 +18,12 @@ bool Skybox::Initialize(const std::string &texturePath) {
   // 1. 頂点バッファ
   const size_t vbSize = sizeof(Vertex) * vertices.size();
   vb_ = renderer->CreateUploadBuffer(vbSize);
-  void *vbData = nullptr;
-  vb_->Map(0, nullptr, &vbData);
-  std::memcpy(vbData, vertices.data(), vbSize);
-  vb_->Unmap(0, nullptr);
+  FillUploadBuffer(vb_.Get(), vertices.data(), vbSize);
 
   // 2. インデックスバッファ
   const size_t ibSize = sizeof(uint32_t) * indices.size();
   ib_ = renderer->CreateUploadBuffer(ibSize);
-  void *ibData = nullptr;
-  ib_->Map(0, nullptr, &ibData);
-  std::memcpy(ibData, indices.data(), ibSize);
-  ib_->Unmap(0, nullptr);
+  FillUploadBuffer(ib_.Get(), indices.data(), ibSize);
 
   // 3. 定数バッファ
   materialCB_ = renderer->CreateUploadBuffer(GpuAlignment::AlignConstantBuffer(sizeof(MaterialCB)));

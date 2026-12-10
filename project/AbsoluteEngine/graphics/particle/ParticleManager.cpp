@@ -104,23 +104,7 @@ bool ParticleManager::CreateParticleGroup(const std::string& name, const std::st
 
     // Material CB (b0)
     {
-        D3D12_HEAP_PROPERTIES heapProps{};
-        heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-
-        D3D12_RESOURCE_DESC resDesc{};
-        resDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        resDesc.Width = sizeof(ParticleMaterialData);
-        resDesc.Height = 1;
-        resDesc.DepthOrArraySize = 1;
-        resDesc.MipLevels = 1;
-        resDesc.SampleDesc.Count = 1;
-        resDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-        HRESULT hr = device_->CreateCommittedResource(
-            &heapProps, D3D12_HEAP_FLAG_NONE, &resDesc,
-            D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(&g.materialCB));
-        assert(SUCCEEDED(hr));
+        g.materialCB = CreateBufferResource(device_, sizeof(ParticleMaterialData));
 
         g.materialCB->Map(0, nullptr, reinterpret_cast<void**>(&g.materialMapped));
         g.materialMapped->color = { 1,1,1,1 };
@@ -302,26 +286,9 @@ void ParticleManager::EnsureQuadGeometry_() {
     // VB
     {
         const UINT vbSize = static_cast<UINT>(sizeof(quad));
-        D3D12_HEAP_PROPERTIES heap{ D3D12_HEAP_TYPE_UPLOAD };
-        D3D12_RESOURCE_DESC desc{};
-        desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        desc.Width = vbSize;
-        desc.Height = 1;
-        desc.DepthOrArraySize = 1;
-        desc.MipLevels = 1;
-        desc.SampleDesc.Count = 1;
-        desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        vb_ = CreateBufferResource(device_, vbSize);
 
-        HRESULT hr = device_->CreateCommittedResource(
-            &heap, D3D12_HEAP_FLAG_NONE, &desc,
-            D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(&vb_));
-        assert(SUCCEEDED(hr));
-
-        void* mapped = nullptr;
-        vb_->Map(0, nullptr, &mapped);
-        std::memcpy(mapped, quad, vbSize);
-        vb_->Unmap(0, nullptr);
+        FillUploadBuffer(vb_.Get(), quad, vbSize);
 
         vbView_.BufferLocation = vb_->GetGPUVirtualAddress();
         vbView_.StrideInBytes = sizeof(Vtx);
@@ -331,26 +298,9 @@ void ParticleManager::EnsureQuadGeometry_() {
     // IB
     {
         const UINT ibSize = static_cast<UINT>(sizeof(idx));
-        D3D12_HEAP_PROPERTIES heap{ D3D12_HEAP_TYPE_UPLOAD };
-        D3D12_RESOURCE_DESC desc{};
-        desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        desc.Width = ibSize;
-        desc.Height = 1;
-        desc.DepthOrArraySize = 1;
-        desc.MipLevels = 1;
-        desc.SampleDesc.Count = 1;
-        desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        ib_ = CreateBufferResource(device_, ibSize);
 
-        HRESULT hr = device_->CreateCommittedResource(
-            &heap, D3D12_HEAP_FLAG_NONE, &desc,
-            D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(&ib_));
-        assert(SUCCEEDED(hr));
-
-        void* mapped = nullptr;
-        ib_->Map(0, nullptr, &mapped);
-        std::memcpy(mapped, idx, ibSize);
-        ib_->Unmap(0, nullptr);
+        FillUploadBuffer(ib_.Get(), idx, ibSize);
 
         ibView_.BufferLocation = ib_->GetGPUVirtualAddress();
         ibView_.Format = DXGI_FORMAT_R16_UINT;

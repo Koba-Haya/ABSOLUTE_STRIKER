@@ -85,7 +85,6 @@ private:
         float alpha;
     };
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> CreateUploadBuffer_(ID3D12Device* device, UINT64 size);
 
     Microsoft::WRL::ComPtr<ID3D12Resource> vertexBuffer_;
     Microsoft::WRL::ComPtr<ID3D12Resource> indexBuffer_;

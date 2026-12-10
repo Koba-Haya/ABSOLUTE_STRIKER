@@ -1,4 +1,5 @@
 #include "ShieldDome.h"
+#include "DirectXResourceUtils.h"
 #include "GpuAlignment.h"
 #include "Method.h"
 #include <algorithm>
@@ -36,26 +37,6 @@ float FaceRandom(uint32_t index) {
     word = (word >> kHashShift) ^ word;
     return static_cast<float>(word) / kHashRange;
 }
-}
-
-Microsoft::WRL::ComPtr<ID3D12Resource> ShieldDome::CreateUploadBuffer_(ID3D12Device* device, UINT64 size) {
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-
-    D3D12_RESOURCE_DESC desc{};
-    desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    desc.Width = size;
-    desc.Height = 1;
-    desc.DepthOrArraySize = 1;
-    desc.MipLevels = 1;
-    desc.SampleDesc.Count = 1;
-    desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-    Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
-    const HRESULT hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-        D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&buffer));
-    if (FAILED(hr)) return nullptr;
-    return buffer;
 }
 
 bool ShieldDome::Initialize(ID3D12Device* device) {
@@ -101,15 +82,12 @@ bool ShieldDome::Initialize(ID3D12Device* device) {
     vertexCount_ = static_cast<UINT>(vertices.size());
 
     const UINT64 vertexBytes = sizeof(Vertex) * vertices.size();
-    vertexBuffer_ = CreateUploadBuffer_(device, vertexBytes);
-    transformCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
-    paramsCB_ = CreateUploadBuffer_(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
+    vertexBuffer_ = TryCreateUploadBuffer(device, vertexBytes);
+    transformCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(TransformCB)));
+    paramsCB_ = TryCreateUploadBuffer(device, GpuAlignment::AlignConstantBuffer(sizeof(ParamsCB)));
     if (!IsReady()) return false;
 
-    void* mapped = nullptr;
-    vertexBuffer_->Map(0, nullptr, &mapped);
-    std::memcpy(mapped, vertices.data(), vertexBytes);
-    vertexBuffer_->Unmap(0, nullptr);
+    FillUploadBuffer(vertexBuffer_.Get(), vertices.data(), vertexBytes);
     vbView_.BufferLocation = vertexBuffer_->GetGPUVirtualAddress();
     vbView_.SizeInBytes = static_cast<UINT>(vertexBytes);
     vbView_.StrideInBytes = sizeof(Vertex);

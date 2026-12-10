@@ -1,4 +1,5 @@
 #include "EnergyRibbon.h"
+#include "DirectXResourceUtils.h"
 #include <algorithm>
 #include <cstring>
 
@@ -10,21 +11,8 @@ constexpr UINT64 kSlotSize = 256;
 bool EnergyRibbonParamsRing::Initialize(ID3D12Device* device, uint32_t maxSlots) {
     if (!device || maxSlots == 0) return false;
 
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-
-    D3D12_RESOURCE_DESC desc{};
-    desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    desc.Width = kSlotSize * maxSlots;
-    desc.Height = 1;
-    desc.DepthOrArraySize = 1;
-    desc.MipLevels = 1;
-    desc.SampleDesc.Count = 1;
-    desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-    const HRESULT hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-        D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&buffer_));
-    if (FAILED(hr)) return false;
+    buffer_ = TryCreateUploadBuffer(device, kSlotSize * maxSlots);
+    if (!buffer_) return false;
 
     void* mapped = nullptr;
     if (FAILED(buffer_->Map(0, nullptr, &mapped)) || !mapped) return false;

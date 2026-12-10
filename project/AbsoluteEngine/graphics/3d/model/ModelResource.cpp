@@ -1,4 +1,5 @@
 #include "ModelResource.h"
+#include "DirectXResourceUtils.h"
 #include "ModelUtils.h"
 #include "Renderer.h"
 #include "DirectXCommon.h"
@@ -56,11 +57,7 @@ bool ModelResource::Initialize(const CreateInfo &ci) {
   if (!pImpl_->vb)
     return false;
 
-  void *mapped = nullptr;
-  if (SUCCEEDED(pImpl_->vb->Map(0, nullptr, &mapped))) {
-    std::memcpy(mapped, vertices.data(), vbBufferSize);
-    pImpl_->vb->Unmap(0, nullptr);
-  }
+  FillUploadBuffer(pImpl_->vb.Get(), vertices.data(), vbBufferSize);
 
   pImpl_->vbAddress = pImpl_->vb->GetGPUVirtualAddress();
   pImpl_->vbSize = static_cast<unsigned int>(vbBufferSize);
@@ -89,11 +86,7 @@ bool ModelResource::Initialize(const CreateInfo &ci) {
     const size_t ibBufferSize = sizeof(uint32_t) * indices.size();
     pImpl_->ib = renderer->CreateUploadBuffer(ibBufferSize);
     if (pImpl_->ib) {
-      void *ibMapped = nullptr;
-      if (SUCCEEDED(pImpl_->ib->Map(0, nullptr, &ibMapped))) {
-        std::memcpy(ibMapped, indices.data(), ibBufferSize);
-        pImpl_->ib->Unmap(0, nullptr);
-      }
+      FillUploadBuffer(pImpl_->ib.Get(), indices.data(), ibBufferSize);
       pImpl_->ibAddress = pImpl_->ib->GetGPUVirtualAddress();
       pImpl_->ibSize = static_cast<unsigned int>(ibBufferSize);
       pImpl_->ib->SetName(L"ModelResource::IndexBuffer");
@@ -131,11 +124,7 @@ bool ModelResource::Initialize(const CreateInfo &ci) {
     const size_t vbBoneBufferSize = sizeof(VertexBoneData) * skinningData.size();
     pImpl_->vbBone = renderer->CreateUploadBuffer(vbBoneBufferSize);
     if (pImpl_->vbBone) {
-      void *boneMapped = nullptr;
-      if (SUCCEEDED(pImpl_->vbBone->Map(0, nullptr, &boneMapped))) {
-        std::memcpy(boneMapped, skinningData.data(), vbBoneBufferSize);
-        pImpl_->vbBone->Unmap(0, nullptr);
-      }
+      FillUploadBuffer(pImpl_->vbBone.Get(), skinningData.data(), vbBoneBufferSize);
       pImpl_->vbBoneAddress = pImpl_->vbBone->GetGPUVirtualAddress();
       pImpl_->vbBoneSize = static_cast<unsigned int>(vbBoneBufferSize);
       pImpl_->vbBoneStride = sizeof(VertexBoneData);

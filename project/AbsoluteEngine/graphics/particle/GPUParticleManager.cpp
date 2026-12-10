@@ -1,5 +1,6 @@
 ﻿#define NOMINMAX
 #include "GPUParticleManager.h"
+#include "DirectXResourceUtils.h"
 #include "ResourceBarrier.h"
 #include "GpuAlignment.h"
 #include "DirectXCommon.h"
@@ -925,20 +926,14 @@ void GPUParticleManager::CreateQuad() {
     uint16_t idx[6] = { 0,1,2, 2,1,3 };
 
     vb_ = renderer->CreateUploadBuffer(sizeof(quad));
-    void* vbMapped = nullptr;
-    vb_->Map(0, nullptr, &vbMapped);
-    std::memcpy(vbMapped, quad, sizeof(quad));
-    vb_->Unmap(0, nullptr);
+    FillUploadBuffer(vb_.Get(), quad, sizeof(quad));
 
     vbView_.BufferLocation = vb_->GetGPUVirtualAddress();
     vbView_.StrideInBytes = sizeof(Vtx);
     vbView_.SizeInBytes = sizeof(quad);
 
     ib_ = renderer->CreateUploadBuffer(sizeof(idx));
-    void* ibMapped = nullptr;
-    ib_->Map(0, nullptr, &ibMapped);
-    std::memcpy(ibMapped, idx, sizeof(idx));
-    ib_->Unmap(0, nullptr);
+    FillUploadBuffer(ib_.Get(), idx, sizeof(idx));
 
     ibView_.BufferLocation = ib_->GetGPUVirtualAddress();
     ibView_.Format = DXGI_FORMAT_R16_UINT;

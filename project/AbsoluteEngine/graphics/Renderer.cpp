@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "Renderer.h"
+#include "DirectXResourceUtils.h"
 #include "ResourceBarrier.h"
 #include "GpuAlignment.h"
 #include "Camera.h"
@@ -1947,15 +1948,7 @@ void Renderer::BindLightAndCameraCBs_(ID3D12GraphicsCommandList *cmdList) {
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
 Renderer::CreateUploadBuffer(size_t size) {
-  auto device = dx_->GetDevice();
-  Microsoft::WRL::ComPtr<ID3D12Resource> res;
-  D3D12_HEAP_PROPERTIES heapProps{};
-  heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-  const D3D12_RESOURCE_DESC desc = MakeBufferDesc(size);
-  device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-                                  D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                  IID_PPV_ARGS(&res));
-  return res;
+  return TryCreateUploadBuffer(dx_->GetDevice(), size);
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource> Renderer::CreateBuffer(size_t size) {

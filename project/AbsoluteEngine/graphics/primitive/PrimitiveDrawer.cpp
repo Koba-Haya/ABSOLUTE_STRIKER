@@ -1,4 +1,5 @@
 #include "PrimitiveDrawer.h"
+#include "DirectXResourceUtils.h"
 #include "DirectXCommon.h"
 #include <d3d12.h>
 #include <wrl.h>
@@ -32,20 +33,7 @@ void PrimitiveDrawer::Initialize(DirectXCommon *dx, uint32_t maxVertices) {
   size_t sizeInBytes = sizeof(PrimitiveVertex) * maxVertices;
 
   auto device = dx->GetDevice();
-  D3D12_HEAP_PROPERTIES heapProps{};
-  heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
-  D3D12_RESOURCE_DESC desc{};
-  desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  desc.Width = sizeInBytes;
-  desc.Height = 1;
-  desc.DepthOrArraySize = 1;
-  desc.MipLevels = 1;
-  desc.SampleDesc.Count = 1;
-  desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-  device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-                                  D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                  IID_PPV_ARGS(&pImpl_->vertBuff));
+  pImpl_->vertBuff = TryCreateUploadBuffer(device, sizeInBytes);
 
   pImpl_->vertBuff->Map(0, nullptr,
                         reinterpret_cast<void **>(&pImpl_->mappedVertices));

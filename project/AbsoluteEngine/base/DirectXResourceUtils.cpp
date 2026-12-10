@@ -1,5 +1,6 @@
 #include "DirectXResourceUtils.h"
 #include <cassert>
+#include <cstring>
 
 ComPtr<ID3D12DescriptorHeap>
 CreateDescriptorHeap(const ComPtr<ID3D12Device> &device,
@@ -64,14 +65,15 @@ GetGPUDescriptorHandle(const ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
 }
 
 // 追加実装
-ComPtr<ID3D12Resource> CreateBufferResource(const ComPtr<ID3D12Device> &device,
-                                            size_t sizeInBytes) {
+ComPtr<ID3D12Resource> TryCreateUploadBuffer(ID3D12Device *device, UINT64 size) {
+  if (!device) return nullptr;
+
   D3D12_HEAP_PROPERTIES uploadHeapProperties{};
   uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
 
   D3D12_RESOURCE_DESC desc{};
   desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  desc.Width = sizeInBytes;
+  desc.Width = size;
   desc.Height = 1;
   desc.DepthOrArraySize = 1;
   desc.MipLevels = 1;
@@ -79,9 +81,25 @@ ComPtr<ID3D12Resource> CreateBufferResource(const ComPtr<ID3D12Device> &device,
   desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
 
   ComPtr<ID3D12Resource> res;
-  HRESULT hr = device->CreateCommittedResource(
+  const HRESULT hr = device->CreateCommittedResource(
       &uploadHeapProperties, D3D12_HEAP_FLAG_NONE, &desc,
       D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&res));
-  assert(SUCCEEDED(hr));
+  if (FAILED(hr)) return nullptr;
   return res;
+}
+
+ComPtr<ID3D12Resource> CreateBufferResource(const ComPtr<ID3D12Device> &device,
+                                            size_t sizeInBytes) {
+  ComPtr<ID3D12Resource> res = TryCreateUploadBuffer(device.Get(), sizeInBytes);
+  assert(res);
+  return res;
+}
+
+bool FillUploadBuffer(ID3D12Resource *buffer, const void *data, size_t size) {
+  if (!buffer || !data) return false;
+  void *mapped = nullptr;
+  if (FAILED(buffer->Map(0, nullptr, &mapped)) || !mapped) return false;
+  std::memcpy(mapped, data, size);
+  buffer->Unmap(0, nullptr);
+  return true;
 }

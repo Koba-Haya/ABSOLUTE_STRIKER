@@ -1,4 +1,5 @@
 #include "SpriteResource.h"
+#include "DirectXResourceUtils.h"
 #include "Renderer.h"
 #include "../../resources/AssetManager.h"
 #include "TextureResource.h"
@@ -31,16 +32,10 @@ bool SpriteResource::Initialize(const std::string &texturePath) {
   uint16_t indices[6] = {0, 1, 2, 2, 1, 3};
 
   pImpl_->vertexBuffer = renderer->CreateUploadBuffer(sizeof(vertices));
-  void *vbData = nullptr;
-  pImpl_->vertexBuffer->Map(0, nullptr, &vbData);
-  std::memcpy(vbData, vertices, sizeof(vertices));
-  pImpl_->vertexBuffer->Unmap(0, nullptr);
+  FillUploadBuffer(pImpl_->vertexBuffer.Get(), vertices, sizeof(vertices));
 
   pImpl_->indexBuffer = renderer->CreateUploadBuffer(sizeof(indices));
-  void *ibData = nullptr;
-  pImpl_->indexBuffer->Map(0, nullptr, &ibData);
-  std::memcpy(ibData, indices, sizeof(indices));
-  pImpl_->indexBuffer->Unmap(0, nullptr);
+  FillUploadBuffer(pImpl_->indexBuffer.Get(), indices, sizeof(indices));
 
   return true;
 }

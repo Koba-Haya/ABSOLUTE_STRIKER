@@ -104,7 +104,6 @@ private:
         Vector4 hits[kMaxHits]; // xyz = 向き、w = 経過秒
     };
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> CreateUploadBuffer_(ID3D12Device* device, UINT64 size);
 
     // SetParams で受け取った、砕ける値(SetTransform が、変換の定数バッファへ書く)
     float breakProgress_ = 0.0f;
