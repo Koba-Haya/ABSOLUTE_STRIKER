@@ -15,8 +15,9 @@
 
 class AbsoluteFrameWork {
 public:
-	// コンストラクタ
-	AbsoluteFrameWork() = default;
+	// コンストラクタ(定義は FrameWork.cpp。comScope_ の型の中身が、ヘッダからは見えないため。
+	// ヘッダに書くと、派生クラスを作る場所で、失敗したときの後片付け(comScope_ の解放)を作ろうとして、コンパイルエラーになる)
+	AbsoluteFrameWork();
 	// 仮想デストラクタ
 	virtual ~AbsoluteFrameWork();
 
@@ -56,14 +57,17 @@ private:
 	void FinalizeEngine_();
 
 private:
+	// COM の初期化(CoInitializeEx)と終了(CoUninitialize)を持つ部品。中身は FrameWork.cpp だけに書き、
+	// Windows の COM のヘッダを、このヘッダを読むすべてのファイルへ広げない
 	struct ComScope;
-	static void DeleteComScope_(ComScope* p) noexcept;
 
 private:
 	// 終了要求フラグ
 	bool endRequest_ = false;
 
-	std::unique_ptr<ComScope, void(*)(ComScope*)> comScope_{ nullptr, &DeleteComScope_ };
+	// InitializeEngine_ で作り、FinalizeEngine_ で消す(COM を使う間だけ、初期化しておく)。
+	// 型の中身はヘッダから見えないので、unique_ptr で持つ(解放は、型の中身が見える FrameWork.cpp のデストラクタで行われる)
+	std::unique_ptr<ComScope> comScope_;
 
 	WinApp winApp_;
 	DirectXCommon dx_;

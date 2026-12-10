@@ -8,6 +8,7 @@
 #include <sstream>
 #include <cstdarg>
 #include <iostream>
+#include <vector>
 
 #pragma comment(lib, "dxguid.lib")
 #pragma comment(lib, "DbgHelp.lib")
@@ -194,12 +195,17 @@ void Logger::CheckDirectXErrors(ID3D12Device* device) {
     Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
     if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
         UINT64 numMessages = infoQueue->GetNumStoredMessagesAllowedByRetrievalFilter();
+        // メッセージの受け取り先。D3D12_MESSAGE の後ろに本文の文字列が続くので、大きさはメッセージごとに違う。
+        // vector に任せて、確保と解放を手で書かない(ループの間は使い回し、足りないときだけ広げる)。
+        // vector<std::byte> の中身は、new と同じく、どの基本の型にも合う境界にそろうので、D3D12_MESSAGE として読んでよい
+        std::vector<std::byte> messageBuffer;
         for (UINT64 i = 0; i < numMessages; ++i) {
             SIZE_T messageLength = 0;
             infoQueue->GetMessage(i, nullptr, &messageLength);
-            
+
             if (messageLength > 0) {
-                D3D12_MESSAGE* message = (D3D12_MESSAGE*)malloc(messageLength);
+                messageBuffer.resize(messageLength);
+                D3D12_MESSAGE* message = reinterpret_cast<D3D12_MESSAGE*>(messageBuffer.data());
                 if (infoQueue->GetMessage(i, message, &messageLength) == S_OK) {
                     if (message->Severity == D3D12_MESSAGE_SEVERITY_ERROR || 
                         message->Severity == D3D12_MESSAGE_SEVERITY_CORRUPTION) {
@@ -208,7 +214,6 @@ void Logger::CheckDirectXErrors(ID3D12Device* device) {
                         Log("D3D12 WARNING: %s", message->pDescription);
                     }
                 }
-                free(message);
             }
         }
         if (numMessages > 0) {

@@ -81,14 +81,12 @@ struct AbsoluteFrameWork::ComScope {
 	ComScope& operator=(ComScope&&) = delete;
 };
 
-void AbsoluteFrameWork::DeleteComScope_(ComScope* p) noexcept {
-	delete p;
-}
-
+// コンストラクタとデストラクタは、ComScope の中身が見えるここで定義する(unique_ptr<ComScope> の解放には、型の中身が要るため)
+AbsoluteFrameWork::AbsoluteFrameWork() = default;
 AbsoluteFrameWork::~AbsoluteFrameWork() = default;
 
 void AbsoluteFrameWork::InitializeEngine_() {
-	comScope_.reset(new ComScope());
+	comScope_ = std::make_unique<ComScope>();
 
 	winApp_.Initialize();
 
@@ -123,7 +121,7 @@ void AbsoluteFrameWork::FinalizeEngine_() {
 
 	winApp_.Finalize();
 
-	comScope_.reset(nullptr);
+	comScope_.reset(); // ここで CoUninitialize が呼ばれる
 }
 
 void AbsoluteFrameWork::Run() {
